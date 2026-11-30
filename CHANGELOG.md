@@ -4,7 +4,7 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
-## v1.3 – beta (b13), 30 november 2026
+## v1.3 – beta (b14), 30 november 2026
 
 Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 
@@ -17,7 +17,10 @@ Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 - Läst klart behåller hur du läste boken: källa (bibliotek, Lokal fil, Köpt, Lånad), format (EPUB eller fysisk bok) och lånedatum. Statistik har ett nytt kort, Format.
 - Bibliotek: Lägg till bibliotek. Köer och lån räknas per bibliotek.
 - Böcker: Status hämtas från Tillgång (Lånad, I kö, Pausad kö, Notify, Finns på bibliotek, Lokal fil finns, Bok finns, Ska köpas, Kanske, Ingen tillgång). Nytt filter per bibliotek.
-- Waitlist räknas som I kö.
+- Waitlist betyder att boken finns på biblioteket (med kö på titeln) och visas som Finns.
+- Tillgång visar bara bibliotek med något ifyllt; övriga ligger som knappar under "Andra bibliotek".
+- Böcker: Libby-listan borttagen (Status täcker den), "Har tillgång till nu" ligger bredvid de andra listorna, "Alla typer". Bara aktiva bibliotek i biblioteksfiltret.
+- ISBN visas inte längre. Raden "Genre: ingen uppgift" visas inte.
 - Kanske är en ruta på bokkortet.
 - Statistik, Källa: format och varifrån, t.ex. "EPUB från Broward", "Bok, köpt".
 

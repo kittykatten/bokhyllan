@@ -27,6 +27,7 @@ Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1
 - Fakta räknas som vanliga böcker i målen, inte som en egen räkning som noveller.
 
 ## Senare
+- När v1.3 är klar: skicka alla böcker med Waitlist (och olästa "Lånad" utan bibliotek) till Inkorgen, så att rätt Tillgång kan klickas i.
 - Fakta-förslag från Google Books kategorier via Inkorgen (ingick i v1.3-planen men är inte byggt).
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 
