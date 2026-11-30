@@ -1553,7 +1553,9 @@ function goalData(Y){
   const ISO=/^\d{4}-\d{2}-\d{2}$/;
   const wasBacklog=(b,d)=>{ const a=String(b.added||""); const st=ISO.test(b.started||"")&&b.started<=d?b.started:d; return ISO.test(a) && (new Date(st+"T12:00:00")-new Date(a+"T12:00:00"))/864e5>730; };
   const {pages:pm}=monthCounts(); const sumY=y=>(pm[y]||[]).reduce((a,c)=>a+c,0);
-  const prevY=[Y-3,Y-2,Y-1].map(sumY).filter(v=>v>0); const pageTarget=prevY.length?Math.round((prevY.reduce((a,c)=>a+c,0)/prevY.length)/100)*100:0;
+  const prevNovels=S.books.flatMap(b=>allReads(b).filter(d=>String(d)>=(Y-3)+"-01-01" && String(d)<=(Y-1)+"-12-31").map(()=>b)).filter(b=>isNovel(b) && +b.pages>0);
+  const avgPages=prevNovels.length?Math.round(prevNovels.reduce((a,b)=>a+(+b.pages),0)/prevNovels.length):0;
+  const pageTarget=Math.round((T.novels*avgPages)/100)*100;
   // planned, not read: this month onward in the year
   const kNow=cur?yymm(new Date()):(today<from?String(Y).slice(2)+"01":"9999");
   const planned=[]; Object.entries(S.plans||{}).forEach(([k,items])=>{ if(k.slice(0,2)!==String(Y).slice(2) || k<kNow) return; (items||[]).forEach(it=>{ const b=findBook(it.title); if(b && ["tbr","reading"].includes(phase(b))) planned.push(b); }); });
@@ -1561,7 +1563,7 @@ function goalData(Y){
   // languages
   const langSet=[...new Set(reads.map(r=>langName(r.b.origLang||r.b.lang)).filter(Boolean))];
   const hasSv=langSet.includes("Svenska"), hasEn=langSet.includes("Engelska"), others=langSet.filter(l=>l!=="Svenska"&&l!=="Engelska");
-  const langDone=(hasSv?1:0)+(hasEn?1:0)+Math.min(2,others.length);
+  const langDone=Math.min(T.langs, langSet.length);
   // prizes: Goodreads Choice Y-1, Hugo Y, Nebula Y. A winner from that year's list + one more from the same prize (any year).
   const readT=new Map(reads.map(r=>[norm(r.b.title),r.b]));
   const lists=[
@@ -1578,7 +1580,7 @@ function goalData(Y){
   const feas=(done,target)=>{ const left=target-done; if(left<=0) return "done"; if(left<=Math.max(monthsLeft,0.0001)) return "green"; return left<=2*monthsLeft?"yellow":"red"; };
   const goals=[
     {key:"novels", name:"Romaner", done:novels, target:T.novels, unit:"romaner", st:pace(novels,T.novels), plan:uniqP.filter(isNovel).length, bar:true, mark:true},
-    {key:"pages", name:"Sidor", done:pages, target:pageTarget, unit:"sidor", st:pace(pages,pageTarget), plan:uniqP.reduce((s2,b)=>s2+(+b.pages||0),0), bar:true, mark:true},
+    {key:"pages", name:"Sidor", done:pages, target:pageTarget, unit:"sidor", st:pace(pages,pageTarget), plan:uniqP.reduce((s2,b)=>s2+(+b.pages||0),0), bar:true, mark:true, note:avgPages?`${T.novels} romaner × ${avgPages} sidor, ditt snitt per roman ${Y-3}–${Y-1}`:""},
     {key:"list", name:"Listan ska inte växa", st:listDiff==null||today<from?"grey":listDiff<=0?(today>to?"done":"green"):"red", from:a&&a.end?MON_SV[a.end.getMonth()]+" "+a.end.getFullYear():"–", to:z&&z.end?MON_SV[z.end.getMonth()]+" "+z.end.getFullYear():"–", diff:listDiff},
     {key:"backlog", name:"Från backloggen", done:backlog, target:T.backlog, unit:"från backloggen", st:feas(backlog,T.backlog), plan:uniqP.filter(b=>wasBacklog(b,today)).length, bar:true},
     {key:"langs", name:"Fyra originalspråk", done:langDone, target:T.langs, unit:"originalspråk", st:feas(langDone,T.langs), langs:langSet, sv:hasSv, en:hasEn, others},
@@ -1605,9 +1607,9 @@ function goalCard(Y){
     return g.plan?`<span class="small muted" style="margin-right:10px">+${fmtN(g.plan)} i planen</span>`:""; };
   const mute=t=>`<span class="muted">${t}</span>`;
   const body=g=>{
-    if(g.bar) return bar(g);
+    if(g.bar) return bar(g)+(g.note?`<div class="small muted" style="margin-top:4px">${esc(g.note)}</div>`:"");
     if(g.key==="langs"){ const ls=[g.sv?"Svenska":null,g.en?"Engelska":null,...g.others].filter(Boolean); const left=g.target-g.done;
-      return `<div class="small">${ls.length?esc(ls.join(", ")):mute("Inga än")}${left>0?` · ${mute(left===1?"ett språk kvar":left+" språk kvar")}`:""}${!g.sv?` · ${mute("svenska saknas")}`:""}${!g.en?` · ${mute("engelska saknas")}`:""}</div>`; }
+      return `<div class="small">${g.langs.length?esc([...g.langs].sort((a,b)=>a.localeCompare(b,"sv")).join(", ")):mute("Inga än")}${left>0?` · ${mute(left===1?"ett språk kvar":left+" språk kvar")}`:""}</div>`; }
     if(g.key==="prizes") return g.rows.map(r=>`<div class="row small" style="gap:8px;padding:3px 0;flex-wrap:wrap"><span class="muted" style="width:170px">${esc(r.name)}</span><span style="width:260px">Vinnare: ${r.win?esc(r.win):mute(r.winPending?r.pending:"–")}</span><span>Valfri: ${r.any?esc(r.any):mute("–")}</span></div>`).join("");
     return ""; };
   const sumLine=d.future?`${gdotHtml("grey")}Börjar 1 januari ${Y}`:`${gdotHtml(ok===d.goals.length?"green":ok>=d.goals.length-2?"yellow":"red")}${d.late?done+" av "+d.goals.length+" klara":ok+" av "+d.goals.length+" i fas"}`;
@@ -1743,7 +1745,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b19)";
+const APP_VERSION = "v1.3 beta (b20)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
