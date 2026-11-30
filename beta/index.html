@@ -1628,8 +1628,12 @@ function readingStrip(reading, Y, M){
 function homeView(){
   const now=new Date(); const Y=now.getFullYear(); const M=now.getMonth();
   const reading=S.books.filter(b=>phase(b)==="reading").sort((a,b)=>String(b.started).localeCompare(String(a.started)));
-  const loans=S.books.filter(b=>LOAN_ST.includes(b.status) && phase(b)==="tbr").sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9")));
-  const holds=S.books.filter(b=>HOLD_ST.includes(b.status) && phase(b)==="tbr").sort((a,b)=>(a.status==="Suspended")-(b.status==="Suspended") || String(holdEst(a)||"9").localeCompare(String(holdEst(b)||"9")));
+  // Loans, queues and notify come from Tillgång: one row per entry, so a book can be in two queues.
+  const avRows=[]; S.books.filter(b=>phase(b)==="tbr").forEach(b=>{ const av=availOf(b); const extra=av.some(x=>x.type==="fil")?"lokal fil finns":av.some(x=>x.type==="fysisk")?"fysisk bok finns":"";
+    av.forEach(e=>{ if(["lan","ko","notify"].includes(e.type)) avRows.push({b,e,extra}); }); });
+  const dueOf=r=>r.e.due||(r.e.loaned&&loanDaysLib(r.e.lib)?addDaysISO(r.e.loaned,loanDaysLib(r.e.lib)):"");
+  const loans=avRows.filter(r=>r.e.type==="lan").sort((x,y)=>String(dueOf(x)||"9").localeCompare(String(dueOf(y)||"9")));
+  const holds=avRows.filter(r=>r.e.type!=="lan").sort((x,y)=>(x.e.type==="notify")-(y.e.type==="notify") || (!!x.e.paused)-(!!y.e.paused) || String(availEst(x.e)||"9").localeCompare(String(availEst(y.e)||"9")));
   const {books,pages,nov}=monthCounts(); const sum=(a,n=12)=>(a||[]).slice(0,n).reduce((x,y)=>x+y,0);
   const yb=sum(books[Y]), yp=sum(pages[Y]), lb=sum(books[Y-1],M+1), lp=sum(pages[Y-1],M+1), yn=sum(nov[Y]);
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
@@ -1637,15 +1641,18 @@ function homeView(){
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
   const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
-  const holdsByLib={}; holds.forEach(b=>{ (holdsByLib[b.source||"Okänt bibliotek"] ||= []).push(b); });
+  const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
+  const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
+  const avSub=r=>{ const e=r.e; let t=e.type==="notify"?"Notify":e.paused?"Pausad kö":"I kö"; const est=availEst(e); if(est) t+=` · <b>ca ${esc(shortDate(est))}</b> <span class="muted">(${+e.weeks} v)</span>`; return t+(r.extra?" · "+r.extra:""); };
+  const avRow=r=>miniRow(r.b,avSub(r)).replace(/<\/div>$/,`<button class="chip" data-act="${r.e.type==="notify"?"avqueue":"avloan"}" data-id="${esc(r.b.id)}" data-e="${esc(r.e.id)}" style="align-self:center;margin-left:auto;flex:none">${r.e.type==="notify"?"I kö":"Lånad"}</button></div>`);
   const gy=Math.max(Y+1>2027?Y:2027, 2027); const gs=goalStatus();
   const planRows=items=>items.length?items.map(it=>{ const b=findBook(it.title); const p=b?phase(b):"tbr"; return b?dragRow(b,`<span class="dot ph-${p}" style="display:inline-block"></span> ${PHASE_LABEL[p]}`):`<div class="mini"><span class="cover ph">${esc(it.title.charAt(0))}</span><div><div class="t">${esc(it.title)}</div><div class="s">Finns inte i listan</div></div></div>`; }).join(""):`<p class="muted small">Inget planerat. <a href="#plan">Planera månaden</a></p>`;
   const notices=(()=>{ const ISO=/^\d{4}-\d{2}-\d{2}$/; const soon=S.books.filter(b=>phase(b)==="tbr").map(b=>{ const r=ISO.test(b.release||"")?b.release:""; return r?{b,r,d:daysUntil(r)}:null; }).filter(x=>x && x.d<=7 && x.d>=-7).sort((x,y)=>x.d-y.d);
     return soon.map(({b,d,r})=>`<div class="notice row" data-book="${esc(b.id)}" role="button" tabindex="0" style="cursor:pointer">${d<=0?"🎉":"⏳"} <span class="grow"><b>${esc(b.title)}</b> av ${esc(b.author)}: ${d>0?(d===1?"släpps imorgon":"släpps om "+d+" dagar"):d===0?"släpps idag!":"har släppts ("+esc(fmtDate(r))+")"}</span></div>`).join(""); })();
   const inbox=nIssues?`<a class="notice" href="#stada" style="text-decoration:none;color:inherit;display:block">Du har ${nIssues} ${nIssues===1?"sak":"saker"} i Inkorgen. <b>Gå till Inkorgen →</b></a>`:"";
   const queueCard=`<div class="card"><div class="sec-h"><h3>${loans.length?"Lån och köer":"I kö"}</h3><span class="muted small">${holds.length+loans.length}</span></div>
-      ${loans.length?`<div class="small muted" style="margin:2px 0 4px">Lånade, inte påbörjade</div>${loans.map(b=>dragRow(b,dueTxt(b))).join("")}<div class="small muted" style="margin:10px 0 0">Köer</div>`:""}
-      ${holds.length?Object.entries(holdsByLib).map(([lib,list])=>`<div class="muted small" style="margin-top:6px">${esc(lib)} · ${list.length}${(()=>{const l=S.libs.find(x=>norm(x.name)===norm(lib));return l&&l.holds?" av "+l.holds+" köplatser":"";})()}</div>${list.map(b=>holdRow(b,holdText(b))).join("")}`).join(""):`<p class="muted small">Inga köer.</p>`}</div>`;
+      ${loans.length?`<div class="small muted" style="margin:2px 0 4px">Lånade, inte påbörjade</div>${loans.map(r=>dragRow(r.b,loanTxt(r))).join("")}<div class="small muted" style="margin:10px 0 0">Köer</div>`:""}
+      ${holds.length?Object.entries(holdsByLib).map(([lib,list])=>`<div class="muted small" style="margin-top:6px">${esc(lib)} · ${list.filter(r=>r.e.type==="ko").length}${(()=>{const l=S.libs.find(x=>norm(x.name)===norm(lib));return l&&l.holds?" av "+l.holds+" köplatser":"";})()}</div>${list.map(r=>avRow(r)).join("")}`).join(""):`<p class="muted small">Inga köer.</p>`}</div>`;
   const GY=goalsActiveYear(); const gd=GY?goalData(GY):null;
   const goalTiles=gd?`<div class="tiles gtiles">${gd.goals.map(g=>`<a class="tile" href="#plan" style="text-decoration:none;color:inherit"><div class="v" style="font-size:24px">${gdotHtml(g.st)}${g.key==="list"?esc(g.to):fmtN(g.done)+" / "+fmtN(g.target)}</div><div class="l">${g.key==="list"?"hela listan, var "+esc(g.from):g.key==="pages"?"sidor":esc(g.unit)}</div></a>`).join("")}<a class="tile" href="#plan" style="text-decoration:none;color:var(--accent);display:flex;align-items:center">Se målen i Plan →</a></div>`:"";
   const desktop=`<div class="only-desktop" style="display:flex;flex-direction:column;gap:16px">
@@ -1666,7 +1673,7 @@ function homeView(){
   // Phone: what you do on the go. Status line, what you read, this month's unread plan, loans and queues, quick buttons.
   const planLeft=plan.map(it=>findBook(it.title)).filter(b=>b && ["tbr","reading"].includes(phase(b)));
   const planMissing=plan.filter(it=>!findBook(it.title));
-  const watch=[...loans.map(b=>({b,key:b.due||"9",sub:dueTxt(b)})), ...holds.map(b=>({b,key:holdEst(b)||(b.status==="Suspended"?"99":"98"),sub:holdText(b)}))].sort((x,y)=>String(x.key).localeCompare(String(y.key)));
+  const watch=[...loans.map(r=>({r,key:dueOf(r)||"9",loan:true})), ...holds.map(r=>({r,key:availEst(r.e)||(r.e.type==="notify"?"999":r.e.paused?"99":"98")}))].sort((x,y)=>String(x.key).localeCompare(String(y.key)));
   const mobile=`<div class="only-mobile">
     <div class="card" style="padding:12px 14px"><div class="row small" style="gap:10px;flex-wrap:wrap"><span><b>${yb}</b> böcker ${Y}</span><span class="muted">·</span><span>${gs?`<span class="gdot" style="background:${gs.color}"></span>Läsmål ${esc(gs.word.toLowerCase())}`:"Läsmål "+gy+": inte satta än"}</span><a href="#statistik" class="small" style="margin-left:auto">Statistik ›</a></div></div>
     ${notices}${inbox}
@@ -1679,7 +1686,7 @@ function homeView(){
       ${planMissing.map(it=>`<div class="mini"><span class="cover ph">${esc(it.title.charAt(0))}</span><div><div class="t">${esc(it.title)}</div><div class="s">Finns inte i listan</div></div></div>`).join("")}
       ${!planLeft.length&&!planMissing.length?`<p class="muted small" style="margin:0">${plan.length?"Allt i planen är läst.":"Inget planerat."}</p>`:""}
       <div class="small muted" style="margin-top:8px">${planRead} av ${plan.length} lästa · <a href="#plan">${MON_SV_LONG[nd.getMonth()].charAt(0).toUpperCase()+MON_SV_LONG[nd.getMonth()].slice(1)}: ${plan2.length} ${plan2.length===1?"bok":"böcker"} ›</a></div></div>
-    ${watch.length?`<div class="card"><div class="sec-h"><h3>${loans.length?"Lån och köer":"I kö"}</h3><span class="muted small">${watch.length}</span></div>${watch.slice(0,4).map(x=>HOLD_ST.includes(x.b.status)?holdRow(x.b,x.sub):dragRow(x.b,x.sub)).join("")}${watch.length>4?`<div class="small muted" style="margin-top:8px"><a href="#bibliotek">${watch.length-4} till ›</a></div>`:""}</div>`:""}
+    ${watch.length?`<div class="card"><div class="sec-h"><h3>${loans.length?"Lån och köer":"I kö"}</h3><span class="muted small">${watch.length}</span></div>${watch.slice(0,4).map(x=>x.loan?dragRow(x.r.b,loanTxt(x.r)):avRow(x.r)).join("")}${watch.length>4?`<div class="small muted" style="margin-top:8px"><a href="#bibliotek">${watch.length-4} till ›</a></div>`:""}</div>`:""}
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="chip" data-act="new">Ny bok</button><a class="chip" href="#bocker" style="text-decoration:none;color:inherit">Sök</a><a class="chip" href="#bocker" data-act="gopick" style="text-decoration:none;color:inherit">🎲 Slumpa nästa</a></div>
   </div>`;
   return desktop+mobile;
@@ -1687,7 +1694,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.2.1 beta (b6)";
+const APP_VERSION = "v1.3 beta (b7)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1996,7 +2003,7 @@ function openBook(id){
   const b = id ? {...S.books.find(x=>x.id===id)} : {kind:"bok",title:"",author:"",added:todayISO(),rating:0,extra:{}};
   if(!b) return;
   if(id && !b.series){ const si=seriesInfo(b); if(si&&si.series){ b.series=si.series; if(!b.num) b.num=si.num; } }
-  S.edit=b; S.found=null; S.editMeta=false; S.dropAsk=false; renderModal();
+  S.edit=b; S.found=null; S.editMeta=false; S.dropAsk=false; S.avForm=null; renderModal();
 }
 function renderModal(){
   const b=S.edit; const m=$("#modal");
@@ -2052,12 +2059,13 @@ function renderModal(){
       <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)==="bok"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option><option value="fakta" ${kindOf(b)==="fakta"?"selected":""}>Fakta</option></select></label>
       `:""}
       ${!b.series&&seriesOf(b)?`<p class="small muted" style="grid-column:1/-1;margin:0">Förslag från ${esc(seriesOf(b).src||"Series-fliken")}: <b>${esc(seriesOf(b).name)}</b> <button type="button" class="btn small" data-act="useseries" style="font-size:13px;padding:4px 8px">Använd</button></p>`:""}
+      ${b.id&&["tbr","reading"].includes(phase(b))?availCard(b)+`<label>Status<select id="e_status">${INTENT_ST.map(s2=>`<option ${b.status===s2?"selected":""} value="${esc(s2)}">${s2||"–"}</option>`).join("")}</select></label>`:`
       <label>Format<select id="e_format">${[...new Set(["","EPUB","Bok",b.format||""])].map(v=>`<option value="${esc(v)}" ${String(b.format||"")===v?"selected":""}>${v==="Bok"?"Fysisk bok":v||"–"}</option>`).join("")}</select></label>
       <label>Status<select id="e_status">${statusOpts(b).map(s=>`<option ${b.status===s?"selected":""} value="${esc(s)}">${s||"–"}</option>`).join("")}</select></label>
       <label>Källa<select id="e_source">${sourceOpts(b).map(s=>`<option ${String(b.source||"")===s?"selected":""} value="${esc(s)}">${s?esc(s==="Köpt"||s==="Lånad"?s+" (fysisk bok)":s):"–"}</option>`).join("")}</select></label>
       ${showLibby(b)?`<label style="grid-column:1">Libby<select id="e_libby"><option value="">Vet inte</option><option value="ja" ${b.libby==="ja"?"selected":""}>Ja, finns</option><option value="nej" ${b.libby==="nej"?"selected":""}>Nej</option><option value="notify" ${b.libby==="notify"?"selected":""}>🔔 Notify</option></select></label>`:""}
       ${showLoan(b)?(showLibby(b)?inp:inpFirst)("loaned","Lånedatum","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"'):""}
-      ${b.status==="On hold"?inp("holdWeeks","Väntetid (veckor)","number",'min="0" step="1" placeholder="t.ex. 6"'):""}
+      ${b.status==="On hold"?inp("holdWeeks","Väntetid (veckor)","number",'min="0" step="1" placeholder="t.ex. 6"'):""}`}
       ${!showLoan(b)?"":loanDays(b)?(b.loaned&&/^\d{4}-\d{2}-\d{2}$/.test(b.loaned)?`<p class="small muted" style="grid-column:1/-1;margin:0">Lämnas tillbaka ${esc(fmtDate(addDaysISO(b.loaned,loanDays(b))))} (${loanDays(b)} dagars lånetid på ${esc(b.source)}).</p>`:(b.due?`<p class="small muted" style="grid-column:1/-1;margin:0">Lämnas tillbaka ${esc(fmtDate(b.due))}.</p>`:"")):inp("due","Lämnas tillbaka","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}" title="Källan har ingen lånetid inlagd under Bibliotek, så skriv datumet själv"')}
       ${!b.read?planSelect(b):""}
       ${(b.read?inpFirst:inp)("started","Började läsa","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"')}
@@ -2075,6 +2083,107 @@ function renderModal(){
 const EPUB_ST=["","Ska lånas","Waitlist","On hold","Suspended","Lånad","Lokal fil","Kanske"];
 const BOK_ST=["","Ska köpas","Köpt","Lånad","Kanske"];
 function isBok(b){ return String(b.format||"").trim().toLowerCase()==="bok"; }
+// ---- Börja läsa / Läst klart ----
+function viaLabel(v){ return !v?"":(v.type==="lan"||v.type==="ko")?"Lån · "+(v.lib||""):v.type==="fil"?"Lokal fil":"Fysisk bok"; }
+function viaSource(v){ return !v?"":(v.type==="lan"||v.type==="ko")?(v.lib||""):v.type==="fil"?(v.how==="köpt"?"Köpt":"Lokal fil"):"Köpt"; }
+function readOptions(b){ return availSorted(availOf(b)).filter(e=>e.type!=="notify"); }
+function chooseHtml(){
+  const c=S.choice; if(!c) return ""; const b=S.books.find(x=>x.id===c.id); if(!b) return "";
+  const opts=readOptions(b);
+  return `<div class="overlay" data-act="choicebg"><div class="dialog" role="dialog" aria-modal="true" style="max-width:420px">
+    <div style="font-weight:600;font-size:17px">${c.kind==="start"?"Börja läsa":"Läst klart"}: ${esc(b.title)}</div><div class="small muted" style="margin:4px 0 12px">${c.kind==="start"?"Hur läser du den?":"Hur läste du den?"}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${opts.map((e,i)=>`<label class="row" style="gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;cursor:pointer"><input type="radio" name="via" value="${esc(e.id)}" ${i===0?"checked":""}><span class="grow">${esc(availLabel(e)==="I kö"||availLabel(e)==="Pausad kö"?"Lån":availLabel(e))}${e.lib?" · "+esc(e.lib):""}</span><span class="small muted">${e.type==="ko"?"blir lånad idag":e.type==="lan"?"lånad":""}</span></label>`).join("")}</div>
+    <div class="row" style="gap:8px;margin-top:14px"><button class="chip" data-act="choiceok" style="background:var(--accent);color:#fff;border-color:var(--accent)">${c.kind==="start"?"Börja":"Spara"}</button><button class="chip" data-act="choicecancel">Avbryt</button></div></div></div>`;
+}
+function renderChoice(){ let el=$("#choice"); if(!el){ el=document.createElement("div"); el.id="choice"; document.body.appendChild(el); } el.innerHTML=chooseHtml(); }
+async function startReading(b, entryId){
+  const opts=readOptions(b);
+  if(entryId===undefined && opts.length>1){ S.choice={kind:"start", id:b.id}; renderChoice(); return; }
+  const e=entryId?opts.find(x=>x.id===entryId):opts[0];
+  let list=availOf(b); const patch={started:todayISO(), dropped:null};
+  if(b.status==="Gav upp") patch.status="";
+  if(e){ patch.via={type:e.type==="ko"?"lan":e.type, lib:e.lib||"", how:e.how||""};
+    if(e.type==="ko") list=list.map(x=>x.id===e.id?{id:x.id,type:"lan",lib:x.lib,libby:x.libby,loaned:todayISO(),due:""}:x); }
+  Object.assign(patch,{avail:list},legacyFromAvail({...b,...patch},list));
+  Object.assign(b,patch); if(S.edit&&S.edit.id===b.id){ Object.assign(S.edit,patch); renderModal(); }
+  if(await batchUpdate({[b.id]:patch})) toast("Du läser nu "+b.title+(e?" ("+viaLabel(patch.via).toLowerCase()+")":"")+"."); render();
+}
+async function finishBook(b, entryId){
+  let via=b.via||null;
+  if(!via){ const opts=readOptions(b);
+    if(entryId===undefined && opts.length>1){ S.choice={kind:"finish", id:b.id}; renderChoice(); return; }
+    const e=entryId?opts.find(x=>x.id===entryId):opts[0]; if(e) via={type:e.type==="ko"?"lan":e.type, lib:e.lib||"", how:e.how||""}; }
+  // Library rows are done with once the book is read; local file and physical book stay.
+  const list=availOf(b).filter(x=>x.type==="fil"||x.type==="fysisk");
+  const today=todayISO();
+  const patch={read:today, started:b.started||today, dropped:null, reread:false, progress:{pct:100,date:today}, via, avail:list, loaned:"", due:"", holdWeeks:"", holdSet:""};
+  if(via) patch.source=viaSource(via);
+  patch.status=""; if(via && via.type==="lan") patch.format=b.format||"EPUB";
+  Object.assign(b,patch);
+  if(await batchUpdate({[b.id]:patch})){ openBook(b.id); toast("Läst klart. Sätt gärna ett betyg."); }
+}
+// ---- Tillgång: several ways to get hold of a book ----
+// Entry types: ko (queue; paused), notify, lan (loan), fil (local file), fysisk (physical book). Library first.
+// b.avail is the truth for unread books; the old fields (status, source, format, libby, loaned, due, holdWeeks, holdSet)
+// are filled in from the first entry so filters, Bibliotek and statistics keep working.
+const INTENT_ST=["","Ska lånas","Ska köpas","Waitlist","Kanske"];
+const AV_ORDER={lan:0,ko:1,notify:2,fil:3,fysisk:4};
+function availOf(b){
+  if(Array.isArray(b.avail)) return b.avail;
+  const out=[]; const st=b.status||"", src=String(b.source||"").trim(), lib=src&&!["Köpt","Lånad","Lokal fil"].includes(src)?src:"";
+  const libby=b.libby==="ja";
+  if(st==="Lånad" && src!=="Lokal fil") out.push({id:"a1",type:"lan",lib, loaned:b.loaned||"", due:b.due||"", libby, fmt:isBok(b)?"bok":""});
+  if(st==="On hold"||st==="Suspended") out.push({id:"a2",type:"ko",lib, paused:st==="Suspended", weeks:b.holdWeeks||"", set:b.holdSet||"", libby});
+  if(b.libby==="notify" && !out.length) out.push({id:"a3",type:"notify",lib});
+  if(st==="Lokal fil"||src==="Lokal fil") out.push({id:"a4",type:"fil",fmt:"EPUB"});
+  if(st==="Köpt") out.push(isBok(b)?{id:"a5",type:"fysisk",how:"köpt"}:{id:"a5",type:"fil",fmt:"EPUB",how:"köpt"});
+  return out;
+}
+function availSorted(list){ return list.slice().sort((x,y)=>(AV_ORDER[x.type]-AV_ORDER[y.type]) || ((x.type==="ko"&&y.type==="ko")?String(availEst(x)||"9").localeCompare(String(availEst(y)||"9")):0)); }
+function availEst(e){ return e.type==="ko" && !e.paused && +e.weeks>0 && /^\d{4}-\d{2}-\d{2}$/.test(e.set||"") ? addDaysISO(e.set, Math.round(+e.weeks*7)) : ""; }
+function availLabel(e){ return e.type==="lan"?"Lån":e.type==="ko"?(e.paused?"Pausad kö":"I kö"):e.type==="notify"?"Notify":e.type==="fil"?"Lokal fil":"Fysisk bok"; }
+function availSub(e){ const p=[];
+  if(["lan","ko","notify"].includes(e.type) && e.libby) p.push("Libby");
+  if(e.type==="lan"){ if(e.fmt==="bok") p.push("fysisk bok"); const d=e.due||(e.loaned&&loanDaysLib(e.lib)?addDaysISO(e.loaned,loanDaysLib(e.lib)):""); if(d) p.push("tillbaka "+shortDate(d)); else if(e.loaned) p.push("lånad "+shortDate(e.loaned)); }
+  if(e.type==="ko"){ const est=availEst(e); if(est) p.push("ca "+shortDate(est)+" ("+(+e.weeks)+" v)"); }
+  if(e.type==="notify") p.push("biblioteket har inte boken än");
+  if(e.type==="fil") p.push(e.fmt||"EPUB"); if(e.how) p.push(e.how);
+  return p.join(" · "); }
+function loanDaysLib(lib){ const l=S.libs.find(x=>norm(x.name)===norm(lib||"")); return l&&+l.days||0; }
+function legacyFromAvail(b, list){
+  const L=availSorted(list), top=L[0]; const o={};
+  const intent=INTENT_ST.includes(b.status)?b.status:"";
+  if(!top){ Object.assign(o,{status:intent, source:"", loaned:"", due:"", holdWeeks:"", holdSet:""}); return o; }
+  const libs=L.filter(e=>["lan","ko","notify"].includes(e.type));
+  o.libby=libs.some(e=>e.type==="notify")&&!libs.some(e=>e.libby)?"notify":libs.some(e=>e.libby)?"ja":(b.libby||"");
+  o.loaned=""; o.due=""; o.holdWeeks=""; o.holdSet="";
+  if(top.type==="lan"){ o.status="Lånad"; o.source=top.lib||""; o.format=top.fmt==="bok"?"Bok":"EPUB"; o.loaned=top.loaned||""; const ld=loanDaysLib(top.lib); o.due=top.due||(top.loaned&&ld?addDaysISO(top.loaned,ld):""); }
+  else if(top.type==="ko"){ o.status=top.paused?"Suspended":"On hold"; o.source=top.lib||""; o.format="EPUB"; o.holdWeeks=top.weeks||""; o.holdSet=top.set||""; }
+  else if(top.type==="notify"){ o.status=intent; o.source=top.lib||""; o.format="EPUB"; }
+  else if(top.type==="fil"){ o.status=top.how==="köpt"?"Köpt":"Lokal fil"; o.source=top.how==="köpt"?"Köpt":"Lokal fil"; o.format="EPUB"; }
+  else { o.status="Köpt"; o.source="Köpt"; o.format="Bok"; }
+  return o;
+}
+async function saveAvail(b, list, extra={}){ const patch={avail:list, ...legacyFromAvail(b,list), ...extra}; Object.assign(b,patch); if(S.edit&&S.edit.id===b.id) Object.assign(S.edit,patch); render(); if(S.edit) renderModal(); return await batchUpdate({[b.id]:patch}); }
+function availCard(b){
+  const list=availSorted(availOf(b)); const f=S.avForm&&S.avForm.book===b.id?S.avForm:null;
+  const libs=S.libs.filter(x=>x.active!==false).map(x=>x.name);
+  const btn=(act,l,e)=>`<button type="button" class="chip" data-act="${act}" data-e="${esc(e.id)}">${l}</button>`;
+  const form=()=>{ const e=f.entry; const t=e.type;
+    const libSel=`<label>Bibliotek<select data-av="lib">${[...new Set(["",...libs,e.lib||""])].map(v=>`<option ${v===(e.lib||"")?"selected":""} value="${esc(v)}">${esc(v||"–")}</option>`).join("")}</select></label>`;
+    return `<div class="avform" style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end">
+      <b style="grid-column:1/-1">${f.isNew?"Lägg till":"Ändra"}: ${availLabel(e)}</b>
+      ${["ko","notify","lan"].includes(t)?libSel+`<label class="row" style="gap:6px"><input type="checkbox" data-av="libby" ${e.libby?"checked":""}> Finns i Libby</label>`:""}
+      ${t==="ko"?`<label>Väntetid (veckor)<input data-av="weeks" type="number" min="0" value="${esc(e.weeks||"")}"></label><label class="row" style="gap:6px"><input type="checkbox" data-av="paused" ${e.paused?"checked":""}> Pausad</label>`:""}
+      ${t==="lan"?`<label>Lånedatum<input data-av="loaned" value="${esc(e.loaned||todayISO())}" placeholder="ÅÅÅÅ-MM-DD"></label><label class="row" style="gap:6px"><input type="checkbox" data-av="fmtbok" ${e.fmt==="bok"?"checked":""}> Fysisk bok</label>`:""}
+      ${t==="fil"?`<label>Format<input data-av="fmt" value="${esc(e.fmt||"EPUB")}"></label>`:""}
+      ${t==="fysisk"||t==="fil"?`<label>Hur<select data-av="how">${["","köpt","lånad av vän"].map(v=>`<option ${v===(e.how||"")?"selected":""} value="${v}">${v||"–"}</option>`).join("")}</select></label>`:""}
+      <div class="row" style="gap:8px;grid-column:1/-1"><button type="button" class="chip" data-act="avsave" style="background:var(--accent);color:#fff;border-color:var(--accent)">Spara</button><button type="button" class="chip" data-act="avcancel">Avbryt</button></div></div>`; };
+  return `<div class="card" style="padding:12px 16px;grid-column:1/-1"><div class="sec-h"><h3>Tillgång</h3><span class="small muted">${list.length||""}</span></div>
+    ${list.length?list.map(e=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap"><div class="grow"><b style="font-weight:600">${esc(availLabel(e))}${e.lib?" · "+esc(e.lib):""}</b>${availSub(e)?`<span class="small muted"> · ${esc(availSub(e))}</span>`:""}</div>
+      ${e.type==="ko"?btn("avloan","Lånad",e):e.type==="notify"?btn("avqueue","I kö",e):""}${btn("avedit","Ändra",e)}${btn("avdel","Ta bort",e)}</div>`).join(""):`<p class="small muted" style="margin:4px 0">Inget än.</p>`}
+    ${f?form():`<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="small muted">Lägg till:</span>${[["ko","Kö"],["notify","Notify"],["lan","Lån"],["fil","Lokal fil"],["fysisk","Fysisk bok"]].map(([t,l])=>`<button type="button" class="chip" data-act="avadd" data-t="${t}">${l}</button>`).join("")}</div>`}</div>`;
+}
 function statusOpts(b){ const l=isBok(b)?BOK_ST:EPUB_ST; return b.status&&!l.includes(b.status)?[...l,b.status]:l; }
 function sourceOpts(b){
   if(isBok(b)) return ["","Köpt","Lånad"];
@@ -2300,6 +2409,8 @@ async function saveBook(close=true){
   const planTo=b.plan; const planFrom=b.id?planOf(S.books.find(x=>x.id===b.id)||b):"";
   for(const k of ["gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","year","pages","libby","loaned","release"]) if(item[k]==null) item[k]="";
   if(!b.id){ const k=authorKey(item.author); const pv=(S.authorPref||{})[k]; if(["nej","vetej","avliden"].includes(pv) || authorMore()[k]<=2) item.ownPick=true; }
+  if(item.id!==undefined) delete item.id;
+  if(!item.read && !(item.dropped&&item.dropped.date) && item.kind!=="removed"){ const av=availOf(item); item.avail=av; Object.assign(item, legacyFromAvail(item, av)); }
   item.rating=+item.rating||0; item.extra=item.extra||{}; item.genres=item.genres||[]; item.ratingForm=item.ratingForm||{}; item.moreAuthor=+item.moreAuthor||0; item.num=firstNum(item.num);
   { const a=String(item.added||""); if(/^\d{4}-\d{2}-\d{2}$/.test(a) && a>todayISO() && !item.release) item.release=a; }
   if(/^\d{4}-\d{2}-\d{2}$/.test(String(item.release||""))){ if(!item.year) item.year=+item.release.slice(0,4); if(!item.read && !item.started) item.added=item.release; }
@@ -2718,7 +2829,7 @@ document.addEventListener("dragover", e=>{ if(!dragInfo) return; const t=e.targe
 document.addEventListener("dragleave", e=>{ const t=e.target.closest&&e.target.closest("[data-drop]"); if(t && !t.contains(e.relatedTarget)) t.classList.remove("drop-over"); });
 document.addEventListener("drop", async e=>{ if(!dragInfo) return; const t=e.target.closest&&e.target.closest("[data-drop]"); if(!t) return; e.preventDefault(); t.classList.remove("drop-over"); const info=dragInfo; dragInfo=null;
   if(t.dataset.drop==="month"){ const k=t.dataset.planmonth; try{ await movePlan(info.title,k); toast(info.title+" flyttad till "+planLabel(k)+"."); }catch(_){} }
-  if(t.dataset.drop==="reading" && info.id){ const b=S.books.find(x=>x.id===info.id); if(b && !b.started){ if(await batchUpdate({[b.id]:{started:todayISO(), dropped:null}})) toast("Du läser nu "+b.title+"."); } }
+  if(t.dataset.drop==="reading" && info.id){ const b=S.books.find(x=>x.id===info.id); if(b && !b.started) await startReading(b); }
 });
 document.addEventListener("toggle", e=>{ if(e.target.matches && e.target.matches("[data-moreopen]")) S.moreOpen=e.target.open; }, true);
 document.addEventListener("change", e=>{
@@ -2756,7 +2867,7 @@ document.addEventListener("click", async e=>{
   const t=e.target.closest("[data-act],[data-phase],[data-book],[data-rate],[data-scope],[data-ser],[data-serread],[data-aw],[data-plan],[data-planrm],[data-planadd],[data-q],[data-genre],[data-awsrc],[data-ng],[data-planmonth],[data-py],[data-more],[data-author],[data-af],[data-seropen],[data-cleanopen],[data-fixauthor],[data-undotitle],[data-libsave],[data-libretire],[data-abandon],[data-apply],[data-skip],[data-gotoseries],[data-dupch],[data-pickfound],[data-ignore],[data-dropf],[data-addnew],[data-drill],[data-nbinfo],[data-bl],[data-nomore],[data-apref],[data-prefreview],[data-universe],[data-seradd]");
   if(!t) return;
   const d=t.dataset;
-  if(d.act==="close-bg" && e.target!==t) return;
+  if((d.act==="close-bg"||d.act==="choicebg") && e.target!==t) return;
   if(d.rate!=null){ readForm(); S.edit.rating=+d.rate; renderModal(); return; }
   if(d.q){ readForm(); const a={...(S.edit.ratingForm||{})}; a[d.q]=+d.v; S.edit.ratingForm=a; S.edit.rating=formScore(a); renderModal(); return; }
   if(d.genre){ readForm(); const g=new Set(S.edit.genres||[]); g.has(d.genre)?g.delete(d.genre):g.add(d.genre); S.edit.genres=GENRES.filter(x=>g.has(x)); renderModal(); return; }
@@ -2823,11 +2934,29 @@ document.addEventListener("click", async e=>{
         const pr={pct, date:todayISO()}; b.progress=pr; render();
         if(await batchUpdate({[b.id]:{progress:pr}})) toast(Math.round(pct)+" % läst."); return; }
       case "goalpreview": { S.goalPreview=!S.goalPreview; try{ localStorage.setItem("goalPreview",S.goalPreview?"1":""); }catch(_){} render(); return; }
-      case "homefinish": { openBook(d.id); readForm(); S.edit.dropped=null; S.edit.progress={pct:100, date:todayISO()}; setEdit({read:todayISO()}); S.edit.reread=false; if(!S.edit.started) setEdit({started:todayISO()}); if(S.edit.status==="Gav upp") setEdit({status:""});
-        saveBook(false).then(()=>{ renderModal(); toast("Markerad som läst. Sätt gärna ett betyg."); }); return; }
+      case "avadd": { const b=S.edit; if(!b) return; readForm(); S.avForm={book:b.id, isNew:true, entry:{id:uid("a"), type:d.t, set:todayISO(), loaned:d.t==="lan"?todayISO():""}}; renderModal(); return; }
+      case "avedit": { const b=S.edit; if(!b) return; readForm(); const e=availOf(b).find(x=>x.id===d.e); if(e) S.avForm={book:b.id, isNew:false, entry:{...e}}; renderModal(); return; }
+      case "avcancel": { readForm(); S.avForm=null; renderModal(); return; }
+      case "avsave": { const b=S.books.find(x=>x.id===(S.avForm&&S.avForm.book)); if(!b) return; readForm(); const e={...S.avForm.entry}; const box=document.querySelector(".avform");
+        const v=k=>{ const el=box&&box.querySelector(`[data-av="${k}"]`); return el?(el.type==="checkbox"?el.checked:el.value.trim()):undefined; };
+        if(v("lib")!==undefined) e.lib=v("lib"); if(v("libby")!==undefined) e.libby=v("libby");
+        if(v("weeks")!==undefined){ if(String(v("weeks"))!==String(e.weeks||"")) e.set=todayISO(); e.weeks=v("weeks"); } if(v("paused")!==undefined) e.paused=v("paused");
+        if(v("loaned")!==undefined){ const ld=parseLooseDate(v("loaned")); if(v("loaned")&&!ld){ toast("Skriv lånedatum som ÅÅÅÅ-MM-DD."); return; } e.loaned=ld; e.due=""; }
+        if(v("fmtbok")!==undefined) e.fmt=v("fmtbok")?"bok":""; if(v("fmt")!==undefined) e.fmt=v("fmt"); if(v("how")!==undefined) e.how=v("how");
+        if(["ko","notify","lan"].includes(e.type) && !e.lib){ toast("Välj bibliotek."); return; }
+        const list=availOf(b).filter(x=>x.id!==e.id).concat([e]); S.avForm=null; await saveAvail(b,list); return; }
+      case "avdel": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm(); await saveAvail(b, availOf(b).filter(x=>x.id!==d.e)); return; }
+      case "avloan": { const b=S.books.find(x=>x.id===(d.id||(S.edit&&S.edit.id))); if(!b) return; if(S.edit) readForm();
+        const list=availOf(b).map(x=>x.id===d.e?{id:x.id, type:"lan", lib:x.lib, libby:x.libby, loaned:todayISO(), due:""}:x); await saveAvail(b,list); toast(b.title+" är lånad idag."); return; }
+      case "avqueue": { const b=S.books.find(x=>x.id===(d.id||(S.edit&&S.edit.id))); if(!b) return; if(S.edit) readForm();
+        const list=availOf(b).map(x=>x.id===d.e?{id:x.id, type:"ko", lib:x.lib, libby:x.libby, weeks:"", set:todayISO()}:x); await saveAvail(b,list); toast(b.title+": i kö."); return; }
+      case "homefinish": { const b=S.books.find(x=>x.id===d.id); if(b) await finishBook(b); return; }
+      case "choicebg": case "choicecancel": { S.choice=null; renderChoice(); return; }
+      case "choiceok": { const c=S.choice; const r=document.querySelector('#choice input[name="via"]:checked'); S.choice=null; renderChoice(); const b=c&&S.books.find(x=>x.id===c.id); if(!b) return;
+        if(c.kind==="start") await startReading(b, r?r.value:null); else await finishBook(b, r?r.value:null); return; }
       case "homedrop": { openBook(d.id); S.dropAsk=true; renderModal(); return; }
       case "gopick": { location.hash="#bocker"; setTimeout(()=>{ const ids=[...document.querySelectorAll("#main [data-book]")].map(x=>x.dataset.book); if(ids.length){ S.pickId=ids[Math.floor(Math.random()*ids.length)]; render(); } },300); return; }
-      case "startbook": { const b=S.books.find(x=>x.id===d.id); if(b && !b.started && await batchUpdate({[b.id]:{started:todayISO(), dropped:null}})) toast("Du läser nu "+b.title+"."); return; }
+      case "startbook": { const b=S.books.find(x=>x.id===d.id); if(b && !b.started) await startReading(b); return; }
       case "editmeta": { readForm(); S.editMeta=!S.editMeta; renderModal(); return; }
       case "useseries": { readForm(); const sr=seriesOf(S.edit); if(sr){ S.edit.series=sr.name; if(!S.edit.num && sr.num) S.edit.num=sr.num; } renderModal(); return; }
       case "usesugg": { readForm(); const sg=genreSuggest(S.edit); if(sg) S.edit.genres=sg.list.slice(); renderModal(); return; }
@@ -2858,9 +2987,12 @@ document.addEventListener("click", async e=>{
         saveBook(true).then(()=>toast("Flyttad till Bortvalda: "+(e.dropped.reason||"")+".")); return; }
       case "undrop": { readForm(); const e=S.edit; e.dropped=null; if(e.status==="Gav upp") e.status=""; if(e.kind==="removed") e.kind="bok"; saveBook(false).then(()=>{ renderModal(); toast("Tillbaka bland Att läsa."); }); return; }
       case "reread": { readForm(); const e=S.edit; e.reads=[...(e.reads||[]), {started:e.started||"", read:e.read}]; e.started=""; e.read=""; e.reread=true; saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
-      case "loan": readForm(); setEdit({status:"Lånad", loaned:todayISO()}); saveBook(false).then(()=>{ renderModal(); toast(loanDays(S.edit)?"Lånad idag. Lämnas tillbaka "+fmtDate(addDaysISO(S.edit.loaned,loanDays(S.edit)))+".":"Lånad idag. Välj källa så räknas återlämningsdatumet ut."); }); return;
-      case "start": readForm(); S.edit.dropped=null; setEdit({started:todayISO()}); if(S.edit.status==="Gav upp") setEdit({status:""}); saveBook(); return;
-      case "finish": readForm(); S.edit.dropped=null; S.edit.progress={pct:100, date:todayISO()}; setEdit({read:todayISO()}); S.edit.reread=false; if(!S.edit.started) setEdit({started:todayISO()}); if(S.edit.status==="Gav upp") setEdit({status:""}); saveBook(false).then(()=>{ renderModal(); toast("Markerad som läst. Sätt gärna ett betyg."); }); return;
+      case "loan": { readForm(); const b=S.books.find(x=>x.id===S.edit.id); if(!b) return; const q=availSorted(availOf(b)).find(x=>x.type==="ko"||x.type==="notify");
+        if(q){ const list=availOf(b).map(x=>x.id===q.id?{id:x.id,type:"lan",lib:x.lib,libby:x.libby,loaned:todayISO(),due:""}:x); await saveAvail(b,list); toast(b.title+" är lånad idag."); }
+        else { S.avForm={book:b.id, isNew:true, entry:{id:uid("a"), type:"lan", loaned:todayISO()}}; renderModal(); }
+        return; }
+      case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
+      case "finish": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await finishBook(b); return; }
       case "del": S.confirmDel=true; readForm(); renderModal(); return;
       case "del-no": S.confirmDel=false; readForm(); renderModal(); return;
       case "del-yes": { const b=S.edit; try{ await removeItem(b.id,b._doc); toast("Borttagen"); S.edit=null; S.confirmDel=false; renderModal(); }catch(_){} return; }

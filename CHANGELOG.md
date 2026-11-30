@@ -4,6 +4,23 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
+## v1.3 – beta (testas på https://kittykatten.github.io/bokhyllan/beta/)
+
+**Läsmål**
+- Läsmål 2027 under Plan: romaner, sidor, listan, backloggen, originalspråk, prisböcker och facklitteratur, med markering, streck för var du borde vara och ljus del för planerade böcker. Klarade mål visar "Klart · N över".
+- Toppraden på Hem blir läsmålen när de gäller.
+- Förhandsvisning: under Plan 2026 kan målen visas räknade på dina böcker från 2026.
+- Ny bok-typ: Fakta.
+
+**Plan**
+- Prick efter sidantalet när en månad har mer än du brukar hinna (gul över 30 %, röd över 60 %).
+
+**Tillgång**
+- Bokkortet visar alla sätt att få tag i boken: kö, notify, lån, lokal fil, fysisk bok. Samma typ kan finnas flera gånger. Ersätter Format, Källa, Libby, Lånedatum och Väntetid för olästa böcker; Status har kvar Ska lånas, Ska köpas, Waitlist och Kanske.
+- Börja läsa frågar hur du läser boken när det finns flera sätt. En kö blir ett lån från idag.
+- Läst klart frågar inte igen. Bibliotekets köer och lån tas bort, lokal fil och fysisk bok ligger kvar. Statistikens Källa blir det du läste via.
+- Lån och köer på Hem visar en rad per kö och lån, med "lokal fil finns", knappen Lånad för köer och I kö för notify.
+
 ## v1.2.1 – 28 november 2026
 
 **Buggfix**

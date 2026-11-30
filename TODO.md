@@ -2,7 +2,7 @@
 
 Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar släpps direkt.
 
-## Till v1.3 (läsmålen och flera sätt att få tag i en bok, klar till nyår)
+## Till v1.3 (byggd, testas i beta: /beta/)
 - Läsmål 2027 (bestämda 30 nov):
   1. 50 romaner (noveller räknas inte).
   2. Sidor: minst snittet för de tre senaste åren (räknas ut av appen).
@@ -26,6 +26,7 @@ Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1
 - Flytt av data: lästa böcker behåller sin källa som Läst via; olästa får sin nuvarande status, källa, format, Libby, lånedatum och väntetid som första tillgång. Testas i beta.
 
 ## Senare
+- Fakta-förslag från Google Books kategorier via Inkorgen (ingick i v1.3-planen men är inte byggt).
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 
 - Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, när vinnarna är klara (påminnelse 10 december).
