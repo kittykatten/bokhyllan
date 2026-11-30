@@ -1744,7 +1744,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.2 (b24)";
+const APP_VERSION = "v1.3.3 (b25)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1976,7 +1976,7 @@ async function applyProposals(which, alsoTbr){
 }
 // Unread books whose old status/source can't be turned into Tillgång on their own. Gone once Tillgång is saved or hidden.
 function avReview(){ const ign=S.cleanIgnore||{};
-  const keep=S.avKeep||{};
+  const keep=S.avKeep||(S.avKeep={});
   return S.books.filter(b=>["tbr","reading"].includes(phase(b)) && (!Array.isArray(b.avail)||keep[b.id]) && !ign["av:"+b.id]).map(b=>{
     if(keep[b.id]) return {...keep[b.id], b};
     const st=b.status||"", src=String(b.source||"").trim(); const lib=src&&!["Köpt","Lånad","Lokal fil"].includes(src)?src:"";
@@ -1985,7 +1985,10 @@ function avReview(){ const ign=S.cleanIgnore||{};
     if((st==="On hold"||st==="Suspended") && !lib) return {b, why:(st==="On hold"?"I kö":"Pausad kö")+", men inget bibliotek angivet. Var?", pick:"ko"};
     if(b.libby==="notify" && !lib) return {b, why:"Notify i Libby, men inget bibliotek angivet. Var?", pick:"notify"};
     if(st==="Ska lånas" && !lib) return {b, why:"Ska lånas. Var finns den?", pick:"finns"};
-    return null; }).filter(Boolean).map(r=>{ if(!keep[r.b.id]) S.avKeep={...(S.avKeep||{}), [r.b.id]:{why:r.why, lib:r.lib, opts:r.opts, pick:r.pick||"finns"}}; return r; }); }
+    return null; }).filter(Boolean)
+    // Fixed order: alphabetical the first time a book shows up, then it keeps its place while you click.
+    .sort((x,y)=>{ const a=keep[x.b.id], c=keep[y.b.id]; if(a&&c) return a.n-c.n; if(a) return -1; if(c) return 1; return String(x.b.title).localeCompare(String(y.b.title),"sv"); })
+    .map(r=>{ if(!keep[r.b.id]){ S.avSeq=(S.avSeq||0)+1; keep[r.b.id]={why:r.why, lib:r.lib, opts:r.opts, pick:r.pick||"finns", n:S.avSeq}; S.avKeep=keep; } return r; }); }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames();
   return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Välj det som gäller, så sparas det under Tillgång. Öppna boken för fler val.</p>`+L.slice(0,200).map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
