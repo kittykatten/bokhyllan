@@ -272,7 +272,7 @@ const S = {
   db:null, mcp:null, user:null, isOwner:null,
   docs:{}, loaded:false, error:null,
   books:[], series:[], awards:[], plans:{}, meta:null,
-  f:{q:"", phase:"", status:"", kind:"", sort:"title", limit:150, ser:"", auth:"", avail:false, libby:false, nextSer:false, genre:"", lang:"", maxPages:"", gender:""},
+  f:{q:"", phase:"", status:"", kind:"", sort:"title", limit:150, ser:"", auth:"", avail:false, lib:"", libby:false, nextSer:false, genre:"", lang:"", maxPages:"", gender:""},
   serQ:"", serFilter:"open", awQ:"", awFilter:"winners", planKey:null,
   importing:null, covers:new Set(), ol:{}, enrichDone:false, gc:[], awSrc:"h", gcCat:"",
   next:{avail:true, genre:"", lang:"", maxPages:"", kind:"", gender:"", series:false, sort:"plan", auth:""}, pickId:null,
@@ -1002,7 +1002,8 @@ function filteredBooks(){
   const serNext=(f.nextSer||f.sort==="plan")?seriesNextMap():{}; const planT=new Set((S.plans[yymm(new Date())]||[]).map(i=>norm(i.title)));
   let list=S.books.filter(b=>{
     if(phase(b)==="dnf") return false;
-    if(f.avail && !AVAILABLE.includes(b.status)) return false;
+    if(f.avail && !hasAccess(b)) return false;
+    if(f.lib && !libMatch(b,f.lib)) return false;
     if(f.libby && !libbyMatch(b,f.libby)) return false;
     if(f.genre && !genresOf(b).includes(f.genre)) return false;
     if(f.lang && langName(b.lang)!==f.lang) return false;
@@ -1013,7 +1014,7 @@ function filteredBooks(){
     else if(f.phase==="backlog"){ if(!isBacklog(b)) return false; }
     else if(f.phase==="tbr"){ if(phase(b)!=="tbr" || isUnreleased(b)) return false; }
     else if(f.phase && phase(b)!==f.phase) return false;
-    if(f.status && ((b.status||"")!==f.status || ["read","dnf"].includes(phase(b)))) return false;
+    if(f.status && (!availTags(b).includes(f.status) || ["read","dnf"].includes(phase(b)))) return false;
     if(f.kind && kindOf(b)!==f.kind) return false;
     if(f.ser==="in" && !seriesOf(b)) return false;
     if(f.ser==="noname" && !(b.num && !b.series && !seriesTabFor(b))) return false;
@@ -1022,7 +1023,7 @@ function filteredBooks(){
     if(q && !norm(b.title+" "+b.author+" "+(b.series||"")+" "+(b.comment||"")+" "+genresOf(b).join(" ")).includes(q)) return false;
     return true;
   });
-  const score=b=>(planT.has(norm(b.title))?100:0)+(serNext[norm(b.title)]?50:0)+(AVAILABLE.includes(b.status)?20:0)+(b.libby==="ja"?10:0)+((AMall[authorKey(b.author)]||3)-3)*10+(b.reread?5:0);
+  const score=b=>(planT.has(norm(b.title))?100:0)+(serNext[norm(b.title)]?50:0)+(hasAccess(b)?20:0)+(b.libby==="ja"?10:0)+((AMall[authorKey(b.author)]||3)-3)*10+(b.reread?5:0);
   if(!sortOk(f.sort,f.phase)) f.sort=f.phase==="read"?"read":"plan";
   const by={plan:score, short:b=>-(+b.pages||9999), old:b=>"~"+String(b.added||"9"), added:b=>b.added||"",read:b=>b.read||b.started||"",title:b=>norm(b.title),author:b=>norm(b.author),pages:b=>+b.pages||0,year:b=>+b.year||0,rating:b=>ratingOf(b)}[f.sort];
   const desc=["added","read","pages","year","rating","plan","short"].includes(f.sort);
@@ -1045,7 +1046,8 @@ function booksView(){
   </div>
   <div class="chips">${chip("tbr","Att läsa",counts.tbr)}${chip("reading","Läser",counts.reading)}${chip("unreleased","Kommande",counts.unrel)}${chip("backlog","Backlog",counts.backlog)}${chip("read","Lästa",counts.read)}${chip("","Alla",S.books.length-counts.dnf)}</div>
   <div class="row small">
-    <select id="fStatus" aria-label="Status"><option value="">Alla statusar</option>${STATUSES.filter(Boolean).map(s=>`<option ${f.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
+    <select id="fStatus" aria-label="Status"><option value="">Alla statusar</option>${AV_TAGS.map(s=>`<option ${f.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
+    <select id="fLib" aria-label="Bibliotek"><option value="">Alla bibliotek</option>${libNames().map(l=>`<option ${f.lib===l?"selected":""}>${esc(l)}</option>`).join("")}</select>
     <select id="fKind" aria-label="Typ"><option value="">Romaner och noveller</option><option value="bok" ${f.kind==="bok"?"selected":""}>Bara romaner</option><option value="novella" ${f.kind==="novella"?"selected":""}>Bara noveller</option></select>
     <select id="fSer" aria-label="Serie"><option value="">Med och utan serie</option><option value="in" ${f.ser==="in"?"selected":""}>Bara serieböcker</option><option value="none" ${f.ser==="none"?"selected":""}>Fristående</option></select>
     <select id="fSort" aria-label="Sortering">${[["plan","Bäst förslag först"],["short","Kortast först"],["old","Längst på listan"],["added","Senast tillagd"],["read","Senast läst"],["title","Titel A–Ö"],["author","Författare A–Ö"],["rating","Betyg"],["pages","Flest sidor"],["year","Nyast utgiven"]].filter(([v])=>sortOk(v,f.phase)).map(([v,l])=>`<option value="${v}" ${f.sort===v?"selected":""}>${l}</option>`).join("")}</select>
@@ -1077,7 +1079,7 @@ function moreFilters(f){
         <select id="nPages" aria-label="Längd"><option value="">Alla längder</option>${[150,250,350,450].map(v=>`<option value="${v}" ${+f.maxPages===v?"selected":""}>Högst ${v} sidor</option>`).join("")}</select>
         <select id="nGender" aria-label="Författarens kön"><option value="">Alla kön</option>${Object.entries(GENDER).map(([k,v])=>`<option value="${k}" ${f.gender===k?"selected":""}>${v}</option>`).join("")}</select>
       </div>
-      <p class="muted small" style="margin:0">"Har tillgång till nu" betyder status Köpt, Lånad eller Lokal fil. Genre finns för ungefär hälften av böckerna. "Bäst förslag först" lyfter det som ligger i månadens plan, nästa del i serier, det du har tillgång till och författare du vill läsa mer av.</p>
+      <p class="muted small" style="margin:0">"Har tillgång till nu" betyder lånad, lokal fil eller en egen fysisk bok. Genre finns för ungefär hälften av böckerna. "Bäst förslag först" lyfter det som ligger i månadens plan, nästa del i serier, det du har tillgång till och författare du vill läsa mer av.</p>
     </div></details>`;
 }
 function bookRow(b){
@@ -1731,7 +1733,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b12)";
+const APP_VERSION = "v1.3 beta (b13)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2184,7 +2186,7 @@ function availOf(b){
   const lib=src&&!["Köpt","Lånad","Lokal fil"].includes(src)?src:"";
   if(lib){
     if(st==="Lånad") out.push({id:"m1",type:"lan",lib,loaned:b.loaned||"",due:b.due||""});
-    else if(st==="On hold"||st==="Suspended") out.push({id:"m1",type:"ko",lib,paused:st==="Suspended",weeks:b.holdWeeks||"",set:b.holdSet||""});
+    else if(st==="On hold"||st==="Suspended"||st==="Waitlist") out.push({id:"m1",type:"ko",lib,paused:st==="Suspended",weeks:b.holdWeeks||"",set:b.holdSet||""});
     else if(b.libby==="notify") out.push({id:"m1",type:"notify",lib});
     else out.push({id:"m1",type:"finns",lib});
   }
@@ -2195,6 +2197,18 @@ function availOf(b){
   // de-duplicate fil
   const seen=new Set(); return out.filter(e=>{ const k=LIB_TYPES.includes(e.type)?"lib:"+e.lib:e.type; if(seen.has(k)) return false; seen.add(k); return true; });
 }
+// Status in Böcker comes from Tillgång; nothing to fill in by hand.
+const AV_TAGS=["Lånad","I kö","Pausad kö","Notify","Finns på bibliotek","Lokal fil finns","Bok finns","Ska köpas","Kanske","Ingen tillgång"];
+function isMaybe(b){ return b.maybe!==undefined ? !!b.maybe : b.status==="Kanske"; }
+function availTags(b){ const t=new Set();
+  for(const e of availOf(b)){ if(e.type==="lan") t.add("Lånad"); else if(e.type==="ko") t.add(e.paused?"Pausad kö":"I kö"); else if(e.type==="notify") t.add("Notify"); else if(e.type==="finns") t.add("Finns på bibliotek"); else if(e.type==="fil") t.add("Lokal fil finns"); else if(owned(e)) t.add("Bok finns"); else t.add("Ska köpas"); }
+  if(!t.size) t.add("Ingen tillgång"); if(isMaybe(b)) t.add("Kanske"); return [...t]; }
+function hasAccess(b){ return availOf(b).some(e=>e.type==="lan"||e.type==="fil"||(e.type==="fysisk"&&owned(e))); }
+function libNames(){ return [...new Set([...S.libs.map(l=>l.name), ...S.books.flatMap(b=>availOf(b).filter(e=>LIB_TYPES.includes(e.type)).map(e=>e.lib))].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv")); }
+function libMatch(b,lib){ return phase(b)==="read" ? norm(b.source)===norm(lib) : availOf(b).some(e=>LIB_TYPES.includes(e.type)&&norm(e.lib)===norm(lib)) || norm(b.source)===norm(lib); }
+// Källa in Statistik: format and where it came from, e.g. "EPUB från Broward", "Bok, köpt".
+function srcLabel(b){ const s=String(b.source||"").trim(); if(!s) return ""; const f=b.format==="Bok"?"Bok":"EPUB";
+  if(s==="Lokal fil") return "EPUB, lokal fil"; if(["Köpt","Lånad","Annat"].includes(s)) return f+", "+s.toLowerCase(); return f+" från "+s; }
 function availSorted(list){ return list.slice().sort((x,y)=>(owned(y)-owned(x)) || (AV_ORDER[x.type]-AV_ORDER[y.type]) || ((x.type==="ko"&&y.type==="ko")?String(availEst(x)||"9").localeCompare(String(availEst(y)||"9")):0)); }
 function availEst(e){ return e.type==="ko" && !e.paused && +e.weeks>0 && /^\d{4}-\d{2}-\d{2}$/.test(e.set||"") ? addDaysISO(e.set, Math.round(+e.weeks*7)) : ""; }
 function availLabel(e){ return e.type==="lan"?"Lånad":e.type==="ko"?(e.paused?"Pausad kö":"I kö"):e.type==="notify"?"Notify":e.type==="finns"?"Finns":e.type==="fil"?"Lokal fil":"Fysisk bok"; }
@@ -2229,7 +2243,8 @@ function availCard(b){
   return `<div class="card" style="padding:12px 16px;grid-column:1/-1"><div class="sec-h"><h3>Tillgång</h3></div>
     <div class="small muted">Bibliotek</div>${libs.length?libs.map(libRow).join(""):`<p class="small muted" style="margin:4px 0">Inga bibliotek. Lägg till under Mer → Bibliotek.</p>`}
     <div class="small muted" style="margin-top:14px">Annat</div>${ownRow("fil")}${ownRow("fysisk")}
-    ${missing.length?`<div class="row" style="gap:8px;margin-top:10px"><span class="small muted">Lägg till:</span>${missing.map(t=>`<button type="button" class="chip" data-act="avown" data-t="${t}">${t==="fil"?"Lokal fil":"Fysisk bok"}</button>`).join("")}</div>`:""}</div>`;
+    ${missing.length?`<div class="row" style="gap:8px;margin-top:10px"><span class="small muted">Lägg till:</span>${missing.map(t=>`<button type="button" class="chip" data-act="avown" data-t="${t}">${t==="fil"?"Lokal fil":"Fysisk bok"}</button>`).join("")}</div>`:""}
+    <label style="display:flex;flex-direction:row;align-items:center;gap:8px;margin-top:14px;color:inherit"><input type="checkbox" id="e_maybe" ${isMaybe(b)?"checked":""}> Kanske (osäker på om jag vill läsa den)</label></div>`;
 }
 function statusOpts(b){ const l=isBok(b)?BOK_ST:EPUB_ST; return b.status&&!l.includes(b.status)?[...l,b.status]:l; }
 function sourceOpts(b){
@@ -2447,6 +2462,7 @@ function readForm(){
   for(const k of ["title","author","gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","isbn","libby","loaned","release","holdWeeks"]) b[k]=g(k);
   { const el=$("#e_plan"); if(el) b.plan=el.value; }
   { const el=$("#e_fakta"); if(el) b.fakta=el.checked; }
+  { const el=$("#e_maybe"); if(el && el.checked!==isMaybe(b)) b.maybe=el.checked; }
   { const el=$("#e_type"); if(el){ const auto=kindOf({...b,type:""}); b.type = el.value===auto ? "" : el.value; } }
   b.year = g("year")?+g("year"):""; b.pages=g("pages")?+g("pages"):"";
 }
@@ -2543,7 +2559,7 @@ function statsView(){
   const dec=b=>{ const y=+b.year; if(!y) return ""; if(y<1920) return "före 1920"; return Math.floor(y/10)*10+"-talet"; };
   const decEntries = tally(base,dec,20).sort((a,b)=>(a[0]==="före 1920"?0:parseInt(a[0]))-(b[0]==="före 1920"?0:parseInt(b[0])));
   const gl=GENDER;
-  const DIM={author:b=>noAuthor(b.author)?"":String(b.author||"").replace(/\s+/g," ").trim(), lang:b=>langName(b.lang), orig:b=>langName(b.origLang), gender:b=>gl[b.gender]||"", dec, genre:b=>genresOf(b), source:b=>b.source, format:b=>b.format==="Bok"?"Fysisk bok":b.format?"EPUB":"", rating:b=>ratingOf(b)?String(Math.round(ratingOf(b))):""};
+  const DIM={author:b=>noAuthor(b.author)?"":String(b.author||"").replace(/\s+/g," ").trim(), lang:b=>langName(b.lang), orig:b=>langName(b.origLang), gender:b=>gl[b.gender]||"", dec, genre:b=>genresOf(b), source:srcLabel, format:b=>b.format==="Bok"?"Fysisk bok":b.format?"EPUB":"", rating:b=>ratingOf(b)?String(Math.round(ratingOf(b))):""};
   const T={author:"Författare", rec:"Rekord", lang:"Språk jag läste på", orig:"Originalspråk", gender:"Författarens kön", dec:"Utgivningsdecennium", genre:"Genre", source:"Källa", format:"Format", rating:"Betyg", rated:"Betygsatta böcker "+sel};
   // Records. Days are counted inclusive (start and finish the same day = 1 day).
   const ISOd=/^\d{4}-\d{2}-\d{2}$/; const dd=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
@@ -2610,7 +2626,7 @@ function statsView(){
     <div class="card"><div class="sec-h"><h3>Författarens kön</h3></div>${hbars(tally(base,b=>gl[b.gender]||""),base.length,"gender")}</div>
     <div class="card"><div class="sec-h"><h3>Utgivningsdecennium</h3></div>${hbars(decEntries,base.length,"dec")}</div>
     <div class="card"><div class="sec-h"><h3>Genre</h3></div>${hbars(tally(base.flatMap(b=>genresOf(b).map(g=>({g}))),x=>x.g,10),base.length,"genre")}<p class="muted small">Från Goodreads Choice eller Open Library. En bok kan ha två genrer, och böcker utan uppgift räknas inte.</p></div>
-    <div class="card"><div class="sec-h"><h3>Källa</h3></div>${hbars(tally(base,b=>b.source),base.length,"source")}</div>
+    <div class="card"><div class="sec-h"><h3>Källa</h3></div>${hbars(tally(base,srcLabel),base.length,"source")}</div>
     <div class="card"><div class="sec-h"><h3>Format</h3></div>${hbars(tally(base,DIM.format),base.length,"format")}</div>
     <div class="card"><div class="sec-h"><h3>Mest lästa författare</h3></div>${hbars(tally(base,DIM.author,10,true),base.length,"author")}</div>
     <div class="card"><div class="sec-h"><h3>Betyg</h3></div>${hbars([5,4,3,2,1].map(r=>[stars(r),base.filter(b=>ratingOf(b)&&Math.round(ratingOf(b))===r).length,String(r)]),base.length,"rating")}<p class="muted small">${base.filter(b=>!b.rating && String(b.read)>=RATING_FROM).length} lästa sedan november 2026 utan betyg</p></div>
@@ -2749,7 +2765,7 @@ function nextView(){
   const serNext=seriesNextMap();
   const langs=[...new Set(S.books.filter(b=>phase(b)==="tbr"||phase(b)==="reading").map(b=>langName(b.lang)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv"));
   let list=S.books.filter(b=>phase(b)==="tbr");
-  if(n.avail) list=list.filter(b=>AVAILABLE.includes(b.status));
+  if(n.avail) list=list.filter(hasAccess);
   if(n.libby) list=list.filter(b=>libbyMatch(b,n.libby));
   if(n.genre) list=list.filter(b=>genresOf(b).includes(n.genre));
   if(n.lang) list=list.filter(b=>langName(b.lang)===n.lang);
@@ -2766,7 +2782,7 @@ function nextView(){
     if(b.reread) r.push("Läsa om");
     if(AVAILABLE.includes(b.status)) r.push(b.status); else if(b.status) r.push(b.status);
     if(b.libby==="ja") r.push("Finns i Libby"); else if(b.libby==="notify") r.push("🔔 Notify i Libby"); return r; };
-  const score=b=>(planT.has(norm(b.title))?100:0)+(serNext[norm(b.title)]?50:0)+(AVAILABLE.includes(b.status)?20:0)+(b.libby==="ja"?10:0)+(b.ownPick?0:((AM[authorKey(b.author)]||3)-3)*10);
+  const score=b=>(planT.has(norm(b.title))?100:0)+(serNext[norm(b.title)]?50:0)+(hasAccess(b)?20:0)+(b.libby==="ja"?10:0)+(b.ownPick?0:((AM[authorKey(b.author)]||3)-3)*10);
   const sorts={plan:(a,b)=>score(b)-score(a)||String(a.added).localeCompare(String(b.added)), short:(a,b)=>(+a.pages||9999)-(+b.pages||9999), old:(a,b)=>String(a.added||"9").localeCompare(String(b.added||"9")), new:(a,b)=>(+b.year||0)-(+a.year||0)};
   list.sort(sorts[n.sort]||sorts.plan);
   if(S.pickId){ const i=list.findIndex(b=>b.id===S.pickId); if(i>0) list.unshift(list.splice(i,1)[0]); }
@@ -2890,6 +2906,7 @@ document.addEventListener("change", e=>{
       if(f==="loaned"){ const v=parseLooseDate(e.target.value); if(!v){ toast("Skriv datumet som ÅÅÅÅ-MM-DD."); return x; } y.loaned=v; y.due=""; }
       return y; });
     saveAvail(b, list); return; }
+  if(id==="fLib"){ S.f.lib=e.target.value; render(); }
   if(id==="fStatus"){ S.f.status=e.target.value; if(e.target.value) S.f.phase=""; render(); }
   if(id==="fKind"){ S.f.kind=e.target.value; render(); }
   if(id==="fSort"){ S.f.sort=e.target.value; render(); }
