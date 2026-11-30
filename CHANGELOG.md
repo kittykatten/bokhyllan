@@ -4,7 +4,7 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
-## v1.3 – beta (b17), 30 november 2026
+## v1.3 – beta (b18), 30 november 2026
 
 Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 
@@ -16,6 +16,7 @@ Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 - Förhandsvisningen av läsmålen står som förhandsvisning på Hem.
 - Läsmål i Plan är ihopfällda som standard med en rad sammanfattning; appen minns om du fäller ut dem. Ett år som inte har börjat visar "Börjar 1 januari" i stället för klara mål.
 - Hem visar lån och köer, inte Notify.
+- Lästa böcker: bara Format och Källa under Redigera (Status och Libby behövs inte). Fysisk bok kan ha källan Annat.
 - Fysisk bok kan vara Ska köpas. Valet Plan på bokkortet är borttaget.
 - Läst klart behåller hur du läste boken: källa (bibliotek, Lokal fil, Köpt, Lånad), format (EPUB eller fysisk bok) och lånedatum. Statistik har ett nytt kort, Format.
 - Bibliotek: Lägg till bibliotek. Köer och lån räknas per bibliotek.
