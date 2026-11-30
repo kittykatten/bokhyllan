@@ -1691,7 +1691,7 @@ function homeView(){
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
-  const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
   const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
   const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
@@ -1746,7 +1746,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b21)";
+const APP_VERSION = "v1.3 beta (b22)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1976,6 +1976,23 @@ async function applyProposals(which, alsoTbr){
   if(!Object.keys(patches).length && !Object.keys(ignore).length){ toast("Inget att godkänna."); return; }
   if(!Object.keys(patches).length || await batchUpdate(patches)){ S.dupChoice={}; toast(list.length+" ändringar genomförda."); }
 }
+// Unread books whose old status/source can't be turned into Tillgång on their own. Gone once Tillgång is saved or hidden.
+function avReview(){ const ign=S.cleanIgnore||{};
+  return S.books.filter(b=>["tbr","reading"].includes(phase(b)) && !Array.isArray(b.avail) && !ign["av:"+b.id]).map(b=>{
+    const st=b.status||"", src=String(b.source||"").trim(); const lib=src&&!["Köpt","Lånad","Lokal fil"].includes(src)?src:"";
+    if(st==="Waitlist") return lib?{b, why:"Waitlist på "+lib+". Står du i kö, finns den, eller notify?", lib, opts:[["finns","Finns"],["ko","I kö"],["notify","Notify"],["lan","Lånad"]]}:{b, why:"Waitlist utan bibliotek. Var finns den?", pick:"finns"};
+    if(st==="Lånad" && !lib && !isBok(b)) return {b, why:"Lånad, men inget bibliotek angivet. Var är den lånad?", pick:"lan"};
+    if((st==="On hold"||st==="Suspended") && !lib) return {b, why:(st==="On hold"?"I kö":"Pausad kö")+", men inget bibliotek angivet. Var?", pick:"ko"};
+    if(b.libby==="notify" && !lib) return {b, why:"Notify i Libby, men inget bibliotek angivet. Var?", pick:"notify"};
+    if(st==="Ska lånas" && !lib) return {b, why:"Ska lånas. Var finns den?", pick:"finns"};
+    return null; }).filter(Boolean); }
+function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
+  const libs=libNames();
+  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Välj det som gäller, så sparas det under Tillgång. Öppna boken för fler val.</p>`+L.slice(0,200).map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="av:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button></div>
+    <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
+    <div class="chips">${r.opts?r.opts.map(([v,l])=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}">${l}</button>`).join(""):libs.map(n=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}">${esc(n)}</button>`).join("")}</div></div>`).join(""));
+}
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
   const GT={dead:"Avlidna författare", awards:"Nya i Hugo och Nebula", sermissing:"Böcker som saknas i dina serier", wdseries:"Serier från Wikidata", names:"Författarnamn till Förnamn Efternamn", authors:"Samma författare skriven på olika sätt", dups:"Dubbletter och omläsningar", gender:"Författarens kön saknas", lang:"Språk saknas"};
@@ -2014,7 +2031,8 @@ function cleanView(){
       return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"ny bok":"nya böcker"}`:""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${noMoreSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
-  ${info?`<h3 style="font-size:17px;margin-top:8px">Att titta på själv</h3>${info}`:(P.length||newBookList().length||backlogAsk().length||noMoreAsk().length||authorPrefList().length?"":`<p class="muted">Inkorgen är tom. ✨</p>`)}`;
+  ${avReviewSec(sec)}
+  ${info?`<h3 style="font-size:17px;margin-top:8px">Att titta på själv</h3>${info}`:(P.length||newBookList().length||backlogAsk().length||noMoreAsk().length||authorPrefList().length||avReview().length?"":`<p class="muted">Inkorgen är tom. ✨</p>`)}`;
 }
 /* --- author --- */
 function authorView(){
@@ -2222,8 +2240,8 @@ function hasAccess(b){ return availOf(b).some(e=>e.type==="lan"||e.type==="fil"|
 function libNames(){ return S.libs.filter(l=>l.active!==false).map(l=>l.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"sv")); }
 function libMatch(b,lib){ return phase(b)==="read" ? norm(b.source)===norm(lib) : availOf(b).some(e=>LIB_TYPES.includes(e.type)&&norm(e.lib)===norm(lib)) || norm(b.source)===norm(lib); }
 // Källa in Statistik: format and where it came from, e.g. "EPUB från Broward", "Bok, köpt".
-function srcLabel(b){ const s=String(b.source||"").trim(); if(!s) return ""; const f=b.format==="Bok"?"Bok":"EPUB";
-  if(s==="Lokal fil") return "EPUB, lokal fil"; if(["Köpt","Lånad","Annat"].includes(s)) return f+", "+s.toLowerCase(); return f+" från "+s; }
+function srcLabel(b){ const s=String(b.source||"").trim(); if(!s) return ""; const bok=b.format==="Bok";
+  if(s==="Köpt") return bok?"Köpt bok":"Köpt EPUB"; if(s==="Lånad") return "Lånad bok"; return s; }
 function availSorted(list){ return list.slice().sort((x,y)=>(owned(y)-owned(x)) || (AV_ORDER[x.type]-AV_ORDER[y.type]) || ((x.type==="ko"&&y.type==="ko")?String(availEst(x)||"9").localeCompare(String(availEst(y)||"9")):0)); }
 function availEst(e){ return e.type==="ko" && !e.paused && +e.weeks>0 && /^\d{4}-\d{2}-\d{2}$/.test(e.set||"") ? addDaysISO(e.set, Math.round(+e.weeks*7)) : ""; }
 function availLabel(e){ return e.type==="lan"?"Lånad":e.type==="ko"?(e.paused?"Pausad kö":"I kö"):e.type==="notify"?"Notify":e.type==="finns"?"Finns":e.type==="fil"?"Lokal fil":"Fysisk bok"; }
@@ -3049,6 +3067,12 @@ document.addEventListener("click", async e=>{
         const list=S.libs.map(l=>({...l})); const i=list.findIndex(l=>norm(l.name)===norm(name)); const v={days:+g("days")||0, holds:+g("holds")||0, loans:+g("loans")||0};
         if(i>=0){ if(list[i].active!==false){ toast(name+" finns redan."); return; } list[i]={...list[i], ...v, active:true}; } else list.push({name, ...v, validTo:""});
         try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); S.libs=list; toast(name+" är tillagt."); render(); }catch(e){ dbFail(e); } return; }
+      case "avfix": { const b=S.books.find(x=>x.id===d.id); if(!b) return; const st=b.status;
+        const e={id:uid("a"), type:d.v, lib:d.lib};
+        if(d.v==="ko") Object.assign(e,{weeks:b.holdWeeks||"", set:b.holdSet||todayISO(), paused:st==="Suspended"});
+        if(d.v==="lan") Object.assign(e,{loaned:b.loaned||todayISO(), due:b.due||""});
+        const list=availOf(b).filter(x=>!(LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib))).concat([e]);
+        if(await saveAvail(b, list, d.v==="notify"?{libby:"notify"}:{})) toast(b.title+": "+availLabel(e)+" · "+d.lib); return; }
       case "avlib": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm();
         const list=availOf(b), old=list.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib)); if((old?old.type:"")===d.v) return;
         let rest=list.filter(x=>x!==old); const extra={};

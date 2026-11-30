@@ -2,7 +2,7 @@
 
 Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar släpps direkt.
 
-## Till v1.3 (byggd, testas i beta: /beta/)
+## v1.3 (släppt 30 november 2026)
 - Läsmål 2027 (bestämda 30 nov):
   1. 50 romaner (noveller räknas inte).
   2. Sidor: minst snittet för de tre senaste åren (räknas ut av appen).
@@ -27,7 +27,6 @@ Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1
 - Fakta räknas som vanliga böcker i målen, inte som en egen räkning som noveller.
 
 ## Senare
-- När v1.3 är klar: skicka alla böcker med Waitlist (och olästa "Lånad" utan bibliotek) till Inkorgen, så att rätt Tillgång kan klickas i.
 - Fakta-förslag från Google Books kategorier via Inkorgen (ingick i v1.3-planen men är inte byggt).
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 

@@ -4,9 +4,7 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
-## v1.3 – beta (b21), 30 november 2026
-
-Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
+## v1.3 – 30 november 2026
 
 - Läsmål på Hem, Plan och Statistik (romaner, backlog, språk, prisböcker, fakta), staplar med planerade böcker och prick för överfulla månader.
 - Genre går att välja själv under Redigera (Skönlitteratur, Historisk roman, Mystery & thriller, Fantasy, Science fiction, Skräck, Facklitteratur, gärna flera, och egna genrer). Egen genre går före den hämtade. Facklitteratur räknas som vanliga böcker i totalen.
@@ -30,7 +28,8 @@ Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 - Kanske är en ruta på bokkortet.
 - Statistik: korten under Fördelning går att flytta genom att dra dem (på datorn). Ordningen sparas och gäller på alla enheter.
 - Statistik: Språk jag läste på, Format och Författarens kön visas som en delad stapel med andelar. Klick visar böckerna.
-- Statistik, Källa: format och varifrån, t.ex. "EPUB från Broward", "Bok, köpt".
+- Statistik, Källa: bibliotekets namn, Lokal fil, Köpt bok eller Lånad bok.
+- Inkorgen: ny sektion "Tillgång att se över" för olästa böcker där den gamla statusen inte räcker (Waitlist, Lånad eller kö utan bibliotek, Ska lånas utan bibliotek). Ett klick sparar Tillgång.
 
 ## v1.2.2 – 30 november 2026
 
