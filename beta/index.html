@@ -1594,8 +1594,8 @@ function gdotHtml(st){ return `<span class="gdot" style="background:${GCOL[st]||
 function goalStatus(){ const Y=goalsActiveYear(); if(!Y) return null; const d=goalData(Y); if(!d) return null;
   const ok=d.goals.filter(g=>g.st==="green"||g.st==="done").length, done=d.goals.filter(g=>g.st==="done").length;
   const col=ok===d.goals.length?"#3c9a5f":ok>=d.goals.length-2?"#d9a23a":"#c8553d";
-  const pv=GOALS[Y]?"":` · förhandsvisning på ${Y}`; if(d.future) return {color:GCOL.grey, word:"Börjar 1 januari "+Y, sub:"", data:d};
-  return {color:col, word:ok+" av "+d.goals.length+" i fas"+(d.late?"":pv), sub:d.late?done+" av "+d.goals.length+" klara"+pv:"", data:d}; }
+  const pv=GOALS[Y]?"":`förhandsvisning på ${Y}`; if(d.future) return {color:GCOL.grey, word:"Börjar 1 januari "+Y, sub:"", data:d};
+  return {color:col, word:ok+" av "+d.goals.length+" i fas", sub:[d.late?done+" av "+d.goals.length+" klara":"", pv].filter(Boolean).join(" · "), data:d}; }
 function goalValue(g){ return g.key==="list"?`${esc(g.from)} → ${esc(g.to)}`:`${fmtN(g.done)} / ${fmtN(g.target)}`; }
 function goalCard(Y){
   const d=goalData(Y);
@@ -1705,15 +1705,13 @@ function homeView(){
   const queueCard=`<div class="card"><div class="sec-h"><h3>${loans.length?"Lån och köer":"I kö"}</h3><span class="muted small">${holds.length+loans.length}</span></div>
       ${loans.length?`<div class="small muted" style="margin:2px 0 4px">Lånade, inte påbörjade</div>${loans.map(r=>dragRow(r.b,loanTxt(r))).join("")}<div class="small muted" style="margin:10px 0 0">Köer</div>`:""}
       ${holds.length?Object.entries(holdsByLib).map(([lib,list])=>`<div class="muted small" style="margin-top:6px">${esc(lib)} · ${list.filter(r=>r.e.type==="ko").length}${(()=>{const l=S.libs.find(x=>norm(x.name)===norm(lib));return l&&l.holds?" av "+l.holds+" köplatser":"";})()}</div>${list.map(r=>avRow(r)).join("")}`).join(""):`<p class="muted small">Inga köer.</p>`}</div>`;
-  const GY=goalsActiveYear(); const gd=GY?goalData(GY):null;
-  const goalTiles=gd?`<div class="tiles gtiles">${gd.goals.map(g=>`<a class="tile" href="#plan" style="text-decoration:none;color:inherit"><div class="v" style="font-size:24px">${gdotHtml(g.st)}${g.key==="list"?esc(g.to):fmtN(g.done)+" / "+fmtN(g.target)}</div><div class="l">${g.key==="list"?"hela listan, var "+esc(g.from):g.key==="pages"?"sidor":esc(g.unit)}</div></a>`).join("")}<a class="tile" href="#plan" style="text-decoration:none;color:var(--accent);display:flex;align-items:center">Se målen i Plan →</a></div>`:"";
   const desktop=`<div class="only-desktop" style="display:flex;flex-direction:column;gap:16px">
-  ${goalTiles}<div class="tiles" ${gd?'style="display:none"':""}>
+  <div class="tiles">
     <div class="tile"><div class="v">${yb}</div><div class="l">böcker lästa ${Y}${yn?` · ${yb-yn} romaner, ${yn} ${yn===1?"novell":"noveller"}`:""}</div>${delta(yb,lb)}</div>
     <div class="tile"><div class="v">${fmtN(yp)}</div><div class="l">sidor ${Y}</div>${delta(yp,lp)}</div>
     <div class="tile"><div class="v">${planRead} / ${plan.length}</div><div class="l">av ${MON_SV_LONG[M]}s plan lästa</div></div>
     ${(()=>{ const e=listEstimate(); return e?`<div class="tile" title="${esc(e.how)}"><div class="v">${esc(e.text)}</div><div class="l">att läsa hela listan i din takt · ${e.n} böcker, ${fmtN(e.pages)} sidor<div class="l">klart ungefär <b>${esc(e.end)}</b></div></div></div>`:""; })()}
-    <a class="tile" href="#plan" style="text-decoration:none;color:inherit"><div class="v" style="font-size:22px">${gs?`<span class="gdot" style="background:${gs.color}"></span>${esc(gs.word)}`:"Inte satta än"}</div><div class="l">Läsmål ${gy}${gs?" · "+esc(gs.sub):""}</div><div class="delta" style="color:var(--accent)">Se målen i Plan →</div></a>
+    <a class="tile" href="#plan" style="text-decoration:none;color:inherit"><div class="v" style="font-size:22px">${gs?`<span class="gdot" style="background:${gs.color}"></span>${esc(gs.word)}`:"Inte satta än"}</div><div class="l">Läsmål ${gy}${gs&&gs.sub?" · "+esc(gs.sub):""}</div><div class="delta" style="color:var(--accent)">Se målen i Plan →</div></a>
   </div>
   ${notices}${inbox}
   ${readingStrip(reading, Y, M)}
@@ -1746,7 +1744,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b22)";
+const APP_VERSION = "v1.3.1 beta (b23)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
