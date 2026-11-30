@@ -139,6 +139,7 @@ input[type=search]{flex:1;min-width:180px}
 .hbars{display:flex;flex-direction:column;gap:6px}
 .segbar{display:flex;gap:2px;height:22px;margin:4px 0 10px} .segbar .seg{border-radius:4px;min-width:4px;cursor:pointer}
 .seglegend{display:flex;flex-wrap:wrap;gap:4px 10px} .segkey{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 6px;cursor:pointer} .segkey:hover,.segkey[aria-pressed="true"]{background:var(--accent-soft)} .segkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.goalcard summary::-webkit-details-marker{display:none} .goalcard:not([open]) summary{margin-bottom:0}
 .hbar{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:14px}
 .hbar .track{height:12px;background:var(--accent-soft);border-radius:4px;overflow:hidden}
 .hbar .fill{height:100%;background:var(--accent);border-radius:0 4px 4px 0}
@@ -271,6 +272,7 @@ const QUESTIONS = [
 ];
 
 const S = {
+  goalOpen:(()=>{ try{ return localStorage.getItem("goalOpen")==="1"; }catch(_){ return false; } })(),
   goalPreview:(()=>{ try{ return localStorage.getItem("goalPreview")==="1"; }catch(_){ return false; } })(),
   db:null, mcp:null, user:null, isOwner:null,
   docs:{}, loaded:false, error:null,
@@ -1577,19 +1579,19 @@ function goalData(Y){
   const goals=[
     {key:"novels", name:"Romaner", done:novels, target:T.novels, unit:"romaner", st:pace(novels,T.novels), plan:uniqP.filter(isNovel).length, bar:true, mark:true},
     {key:"pages", name:"Sidor", done:pages, target:pageTarget, unit:"sidor", st:pace(pages,pageTarget), plan:uniqP.reduce((s2,b)=>s2+(+b.pages||0),0), bar:true, mark:true},
-    {key:"list", name:"Listan ska inte växa", st:listDiff==null?"grey":listDiff<=0?(cur?"green":"done"):"red", from:a&&a.end?MON_SV[a.end.getMonth()]+" "+a.end.getFullYear():"–", to:z&&z.end?MON_SV[z.end.getMonth()]+" "+z.end.getFullYear():"–", diff:listDiff},
+    {key:"list", name:"Listan ska inte växa", st:listDiff==null||today<from?"grey":listDiff<=0?(today>to?"done":"green"):"red", from:a&&a.end?MON_SV[a.end.getMonth()]+" "+a.end.getFullYear():"–", to:z&&z.end?MON_SV[z.end.getMonth()]+" "+z.end.getFullYear():"–", diff:listDiff},
     {key:"backlog", name:"Från backloggen", done:backlog, target:T.backlog, unit:"från backloggen", st:feas(backlog,T.backlog), plan:uniqP.filter(b=>wasBacklog(b,today)).length, bar:true},
     {key:"langs", name:"Fyra originalspråk", done:langDone, target:T.langs, unit:"originalspråk", st:feas(langDone,T.langs), langs:langSet, sv:hasSv, en:hasEn, others},
     {key:"prizes", name:"Prisböcker", done:prizeDone, target:T.prizes, unit:"prisböcker", st:feas(prizeDone,T.prizes), rows:prizeRows},
     {key:"fakta", name:"Facklitteratur", done:fakta, target:T.fakta, unit:"facklitteratur", st:feas(fakta,T.fakta), plan:uniqP.filter(isFakta).length, bar:true}];
-  return {Y, frac, goals, late:!cur||new Date().getMonth()===11};
+  return {Y, frac, goals, future:today<from, late:today>to||(cur&&new Date().getMonth()===11)};
 }
 const GCOL={done:"#3c9a5f",green:"#3c9a5f",yellow:"#d9a23a",red:"#c8553d",grey:"#b8bfbc"};
 function gdotHtml(st){ return `<span class="gdot" style="background:${GCOL[st]||GCOL.grey}"></span>`; }
 function goalStatus(){ const Y=goalsActiveYear(); if(!Y) return null; const d=goalData(Y); if(!d) return null;
   const ok=d.goals.filter(g=>g.st==="green"||g.st==="done").length, done=d.goals.filter(g=>g.st==="done").length;
   const col=ok===d.goals.length?"#3c9a5f":ok>=d.goals.length-2?"#d9a23a":"#c8553d";
-  const pv=GOALS[Y]?"":` · förhandsvisning på ${Y}`;
+  const pv=GOALS[Y]?"":` · förhandsvisning på ${Y}`; if(d.future) return {color:GCOL.grey, word:"Börjar 1 januari "+Y, sub:"", data:d};
   return {color:col, word:ok+" av "+d.goals.length+" i fas"+(d.late?"":pv), sub:d.late?done+" av "+d.goals.length+" klara"+pv:"", data:d}; }
 function goalValue(g){ return g.key==="list"?`${esc(g.from)} → ${esc(g.to)}`:`${fmtN(g.done)} / ${fmtN(g.target)}`; }
 function goalCard(Y){
@@ -1608,10 +1610,11 @@ function goalCard(Y){
       return `<div class="small">${ls.length?esc(ls.join(", ")):mute("Inga än")}${left>0?` · ${mute(left===1?"ett språk kvar":left+" språk kvar")}`:""}${!g.sv?` · ${mute("svenska saknas")}`:""}${!g.en?` · ${mute("engelska saknas")}`:""}</div>`; }
     if(g.key==="prizes") return g.rows.map(r=>`<div class="row small" style="gap:8px;padding:3px 0;flex-wrap:wrap"><span class="muted" style="width:170px">${esc(r.name)}</span><span style="width:260px">Vinnare: ${r.win?esc(r.win):mute(r.winPending?r.pending:"–")}</span><span>Valfri: ${r.any?esc(r.any):mute("–")}</span></div>`).join("");
     return ""; };
-  return `<div class="card"><div class="sec-h"><h3>Läsmål ${goalTargets(Y)===GOALS[Y]?Y:Y+1}${GOALS[Y]?"":` <span class="small muted" style="font-family:var(--body)">förhandsvisning med ${Y}</span>`}</h3><span class="small">${gdotHtml(ok===d.goals.length?"green":ok>=d.goals.length-2?"yellow":"red")}${d.late?done+" av "+d.goals.length+" klara":ok+" av "+d.goals.length+" i fas"}</span></div>
-    <p class="muted small" style="margin:0 0 4px">Strecket på romaner och sidor visar var du borde vara nu (${Math.round(d.frac*100)} % av året). Grön: i fas eller före. Gul: högst 10 % efter. Röd: mer än 10 % efter. Övriga mål är gröna så länge de går att hinna. Ljus del: planerat men inte läst.</p>
+  const sumLine=d.future?`${gdotHtml("grey")}Börjar 1 januari ${Y}`:`${gdotHtml(ok===d.goals.length?"green":ok>=d.goals.length-2?"yellow":"red")}${d.late?done+" av "+d.goals.length+" klara":ok+" av "+d.goals.length+" i fas"}`;
+  return `<details class="card goalcard" data-goalopen ${S.goalOpen?"open":""}><summary class="sec-h" style="cursor:pointer;list-style:none"><h3>Läsmål ${goalTargets(Y)===GOALS[Y]?Y:Y+1}${GOALS[Y]?"":` <span class="small muted" style="font-family:var(--body)">förhandsvisning med ${Y}</span>`}</h3><span class="small">${sumLine} <span class="muted" aria-hidden="true">${S.goalOpen?"▴":"▾"}</span></span></summary>
+    <p class="muted small" style="margin:0 0 4px">${d.future?"Året har inte börjat. Alla mål räknas från 1 januari. ":""}Strecket på romaner och sidor visar var du borde vara nu (${Math.round(d.frac*100)} % av året). Grön: i fas eller före. Gul: högst 10 % efter. Röd: mer än 10 % efter. Övriga mål är gröna så länge de går att hinna. Ljus del: planerat men inte läst.</p>
     ${d.goals.map(g=>`<div class="grow-row"><div class="row" style="align-items:baseline">${gdotHtml(g.st)}<b class="grow">${esc(g.name)}</b>${side(g)}<span style="font-variant-numeric:tabular-nums">${goalValue(g)}</span></div>${body(g)?`<div style="margin:7px 0 0 20px">${body(g)}</div>`:""}</div>`).join("")}
-    ${S.goalPreview&&!GOALS[Y]?`<p class="small muted" style="margin:10px 0 0">Förhandsvisning: målen för ${Y+1} räknade på dina böcker från ${Y}. <button class="chip" data-act="goalpreview">Stäng förhandsvisningen</button></p>`:""}</div>`;
+    ${S.goalPreview&&!GOALS[Y]?`<p class="small muted" style="margin:10px 0 0">Förhandsvisning: målen för ${Y+1} räknade på dina böcker från ${Y}. <button class="chip" data-act="goalpreview">Stäng förhandsvisningen</button></p>`:""}</details>`;
 }
 function readingInfo(b){
   const ISO=/^\d{4}-\d{2}-\d{2}$/; const today=todayISO(); const Y=today.slice(0,4), M=today.slice(0,7);
@@ -1740,7 +1743,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b16)";
+const APP_VERSION = "v1.3 beta (b17)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2914,7 +2917,8 @@ document.addEventListener("drop", async e=>{ if(!dragInfo) return; const t=e.tar
   if(t.dataset.drop==="month"){ const k=t.dataset.planmonth; try{ await movePlan(info.title,k); toast(info.title+" flyttad till "+planLabel(k)+"."); }catch(_){} }
   if(t.dataset.drop==="reading" && info.id){ const b=S.books.find(x=>x.id===info.id); if(b && !b.started) await startReading(b); }
 });
-document.addEventListener("toggle", e=>{ if(e.target.matches && e.target.matches("[data-moreopen]")) S.moreOpen=e.target.open; }, true);
+document.addEventListener("toggle", e=>{ if(e.target.matches && e.target.matches("[data-moreopen]")) S.moreOpen=e.target.open;
+  if(e.target.matches && e.target.matches("[data-goalopen]") && S.goalOpen!==e.target.open){ S.goalOpen=e.target.open; try{ localStorage.setItem("goalOpen",S.goalOpen?"1":""); }catch(_){} const m=e.target.querySelector("summary [aria-hidden]"); if(m) m.textContent=S.goalOpen?"▴":"▾"; } }, true);
 document.addEventListener("change", e=>{
   const id=e.target.id;
   if(e.target.dataset && e.target.dataset.avf && S.edit){ const f=e.target.dataset.avf, lib=e.target.dataset.lib; const b=S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm();
