@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
+## v1.3.5 – 30 november 2026
+
+- Inkorgen, Tillgång att se över: som de andra förslagen. Klicka i bibliotek (flera går bra) eller Dölj, och tryck sedan "Genomför N ändringar". Inget sparas innan dess, och listan står still.
+
 ## v1.3.4 – 30 november 2026
 
 - Inkorgen, Tillgång att se över: en knapp "Klar med N böcker" (överst och längst ner) tar bort alla böcker du har valt något för. Ingen Klar per bok.

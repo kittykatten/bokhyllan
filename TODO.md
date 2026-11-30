@@ -2,6 +2,8 @@
 
 Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar släpps direkt.
 
+Inkorgen: allt som hittas hamnar där, aldrig direkt på listan. Varje sektion fungerar likadant: klicka i val (eller Dölj), inget sparas förrän du trycker Genomför/Godkänn, och listan står still medan du klickar.
+
 ## Så fungerar v1.3 (släppt 30 november 2026)
 Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändras:
 
