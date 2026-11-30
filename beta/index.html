@@ -1743,7 +1743,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b18)";
+const APP_VERSION = "v1.3 beta (b19)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2868,7 +2868,7 @@ function planYearView(){
     </div>`;
   }).join("");
   return `<div class="row"><button class="btn" data-py="${Y-1}" aria-label="Föregående år">←</button><h2 class="grow" style="font-size:24px;text-align:center">${Y}</h2><button class="btn" data-py="${Y+1}" aria-label="Nästa år">→</button></div>
-  <div class="tiles"><div class="tile"><div class="v">${yBooks}</div><div class="l">böcker planerade ${Y}</div></div><div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor planerade</div></div><div class="tile"><div class="v">${yRead}</div><div class="l">av dem lästa</div></div></div>
+  <div class="tiles"><div class="tile"><div class="v">${yBooks}</div><div class="l">böcker planerade ${Y}</div></div><div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor planerade</div></div><div class="tile"><div class="v">${yBooks-yRead}</div><div class="l">kvar att läsa</div></div></div>
   ${goalCard(Y)}
   <div class="cal">${cards}</div>
   <p class="muted small">Grön prick: läst. Blå: läser. Grå: inte läst än. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den.</p>`;
