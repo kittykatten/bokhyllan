@@ -4,14 +4,16 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
-## v1.3 – beta (b15), 30 november 2026
+## v1.3 – beta (b16), 30 november 2026
 
 Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 
 - Läsmål på Hem, Plan och Statistik (romaner, backlog, språk, prisböcker, fakta), staplar med planerade böcker och prick för överfulla månader.
-- Genre går att välja själv under Redigera (Skönlitteratur, Historisk roman, Deckare & thriller, Fantasy, Science fiction, Skräck, Facklitteratur, gärna flera). Egen genre går före den hämtade. Facklitteratur räknas som vanliga böcker i totalen.
+- Genre går att välja själv under Redigera (Skönlitteratur, Historisk roman, Mystery & thriller, Fantasy, Science fiction, Skräck, Facklitteratur, gärna flera, och egna genrer). Egen genre går före den hämtade. Facklitteratur räknas som vanliga böcker i totalen.
 - Tillgång per bibliotek på bokkortet: – / Finns / Notify / I kö / Lånad per bibliotek, och Lokal fil och Fysisk bok (Köpt / Lånad / Annat). Ingen befintlig information skrivs om; Tillgång sparas först när du ändrar den.
-- Börja läsa och Läst klart frågar hur du läser boken när det finns flera sätt.
+- Börja läsa och Läst klart frågar hur du läser boken när det finns flera sätt. Läst klart frågar också när ingen tillgång är ifylld (bibliotek, lokal fil, fysisk bok eller Vet inte).
+- Tidigare läst syns bara när det finns en, annars en knapp "Lägg till en tidigare läsning". Knappen heter Spara.
+- Förhandsvisningen av läsmålen står som förhandsvisning på Hem.
 - Hem visar lån och köer, inte Notify.
 - Fysisk bok kan vara Ska köpas. Valet Plan på bokkortet är borttaget.
 - Läst klart behåller hur du läste boken: källa (bibliotek, Lokal fil, Köpt, Lånad), format (EPUB eller fysisk bok) och lånedatum. Statistik har ett nytt kort, Format.

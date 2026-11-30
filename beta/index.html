@@ -255,8 +255,8 @@ function guessDropReason(b){
   return "";
 }
 const PHASE_LABEL = {tbr:"Att läsa", reading:"Läser", read:"Läst", dnf:"Bortvald"};
-const GENRES = ["Skönlitteratur","Historisk roman","Deckare & thriller","Fantasy","Science fiction","Skräck","Facklitteratur"];
-const GC_GENRE = {"fiction":"Skönlitteratur","historical fiction":"Historisk roman","mystery & thriller":"Deckare & thriller","fantasy":"Fantasy","science fiction":"Science fiction","horror":"Skräck"};
+const GENRES = ["Skönlitteratur","Historisk roman","Mystery & thriller","Fantasy","Science fiction","Skräck","Facklitteratur"];
+const GC_GENRE = {"fiction":"Skönlitteratur","historical fiction":"Historisk roman","mystery & thriller":"Mystery & thriller","fantasy":"Fantasy","science fiction":"Science fiction","horror":"Skräck"};
 const AVAILABLE = ["Köpt","Lånad","Lokal fil"];
 const QUESTIONS = [
   ["plot","Handling","Hur bra var berättelsen och intrigen?",1],
@@ -343,7 +343,10 @@ function genreSuggest(b){
   const m=S.ol[b.id]; if(m && m.genres && m.genres.length) return {list:m.genres, src:"Open Library"};
   return null;
 }
-function genresOf(b){ const s=genreSuggest(b); const l=s?s.list.slice():[]; if(isFaktaBook(b)&&!l.includes("Facklitteratur")) l.push("Facklitteratur"); return l; }
+// All genres in use: the fixed list plus any you have added yourself.
+function allGenres(){ const own=new Set(); [...S.books, ...(S.edit?[S.edit]:[])].forEach(b=>(Array.isArray(b.genres)?b.genres:[]).forEach(g=>{ g=fixGenre(g); if(g && !GENRES.includes(g)) own.add(g); })); return [...GENRES, ...[...own].sort((a,b)=>a.localeCompare(b,"sv"))]; }
+function fixGenre(g){ return g==="Deckare & thriller"?"Mystery & thriller":String(g||"").trim(); }
+function genresOf(b){ const s=genreSuggest(b); const l=s?[...new Set(s.list.map(fixGenre).filter(Boolean))]:[]; if(isFaktaBook(b)&&!l.includes("Facklitteratur")) l.push("Facklitteratur"); return l; }
 function seriesTabFor(b){ const t=norm(b.title); return t?S.series.find(x=>norm(x.title)===t):null; }
 function seriesOf(b){
   if(b.series){ const ps=parseSeriesField(b.series); if(ps.name) return {name:ps.name, num:b.num||ps.num||"", src:""}; }
@@ -1073,7 +1076,7 @@ function moreFilters(f){
   return `<details class="card" style="padding:10px 12px" ${on||S.moreOpen?"open":""} data-moreopen>
     <summary style="cursor:pointer" class="small"><b>Fler filter</b>${on?` <span class="badge">${on}</span>`:""}</summary>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
-      <div class="chips"><button class="chip" data-ng="" aria-pressed="${!f.genre}">Alla genrer</button>${GENRES.map(gchip).join("")}</div>
+      <div class="chips"><button class="chip" data-ng="" aria-pressed="${!f.genre}">Alla genrer</button>${allGenres().map(gchip).join("")}</div>
       <div class="row small">
         <label class="row" style="gap:6px"><input type="checkbox" id="nSeries" ${f.nextSer?"checked":""}> Nästa del i påbörjade serier</label>
       </div>
@@ -1586,7 +1589,8 @@ function gdotHtml(st){ return `<span class="gdot" style="background:${GCOL[st]||
 function goalStatus(){ const Y=goalsActiveYear(); if(!Y) return null; const d=goalData(Y); if(!d) return null;
   const ok=d.goals.filter(g=>g.st==="green"||g.st==="done").length, done=d.goals.filter(g=>g.st==="done").length;
   const col=ok===d.goals.length?"#3c9a5f":ok>=d.goals.length-2?"#d9a23a":"#c8553d";
-  return {color:col, word:ok+" av "+d.goals.length+" i fas", sub:d.late?done+" av "+d.goals.length+" klara":"", data:d}; }
+  const pv=GOALS[Y]?"":` · förhandsvisning på ${Y}`;
+  return {color:col, word:ok+" av "+d.goals.length+" i fas"+(d.late?"":pv), sub:d.late?done+" av "+d.goals.length+" klara"+pv:"", data:d}; }
 function goalValue(g){ return g.key==="list"?`${esc(g.from)} → ${esc(g.to)}`:`${fmtN(g.done)} / ${fmtN(g.target)}`; }
 function goalCard(Y){
   const d=goalData(Y);
@@ -1736,7 +1740,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b15)";
+const APP_VERSION = "v1.3 beta (b16)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2048,7 +2052,7 @@ function openBook(id){
   const b = id ? {...S.books.find(x=>x.id===id)} : {kind:"bok",title:"",author:"",added:todayISO(),rating:0,extra:{}};
   if(!b) return;
   if(id && !b.series){ const si=seriesInfo(b); if(si&&si.series){ b.series=si.series; if(!b.num) b.num=si.num; } }
-  S.edit=b; S.found=null; S.editMeta=false; S.dropAsk=false; S.avForm=null; S.avOpen=[]; renderModal();
+  S.edit=b; S.found=null; S.editMeta=false; S.dropAsk=false; S.avForm=null; S.avOpen=[]; S.addRead=false; renderModal();
 }
 function renderModal(){
   const b=S.edit; const m=$("#modal");
@@ -2075,8 +2079,8 @@ function renderModal(){
     ${phase(b)==="dnf"?`<div class="small muted">Bortvald${b.dropped&&b.dropped.date?" "+esc(fmtDate(b.dropped.date)):""}${b.dropped&&b.dropped.reason?" · "+esc(b.dropped.reason):""}</div>`:""}`:""}
     ${b.id&&seriesOf(b)?`<div class="small">Serie: ${seriesLink(seriesOf(b).name, seriesOf(b).name+(seriesOf(b).num?" "+numLabel(seriesOf(b).num):""))}</div>`:""}
     ${b.reread&&!b.read?`<div class="small muted"><b>Läses om.</b></div>`:""}
-    ${b.id&&S.editMeta?`<div class="small"><span class="muted">Tidigare läst:</span> ${(b.reads||[]).map((r,i)=>`<button type="button" class="chip" data-act="rmread" data-i="${i}" title="Ta bort den här läsningen">Ta bort ${esc(fmtDate(r.read))}</button>`).join(" ")||`<span class="muted">–</span>`}
-      <div class="row" style="margin-top:6px;gap:6px"><input id="e_addread" placeholder="t.ex. 2014 eller 2014-05" style="max-width:200px" aria-label="Lägg till tidigare läsning"><button type="button" class="btn small" data-act="addread">Lägg till läsning</button></div></div>`:""}
+    ${b.id&&S.editMeta&&((b.reads||[]).length||S.addRead)?`<div class="small"><span class="muted">Tidigare läst:</span> ${(b.reads||[]).map((r,i)=>`<button type="button" class="chip" data-act="rmread" data-i="${i}" title="Ta bort den här läsningen">Ta bort ${esc(fmtDate(r.read))}</button>`).join(" ")||`<span class="muted">–</span>`}
+      ${!S.addRead?`<button type="button" class="chip" data-act="showaddread" style="margin-left:6px">Lägg till</button></div>`:`<div class="row" style="margin-top:6px;gap:6px"><input id="e_addread" placeholder="t.ex. 2014 eller 2014-05" style="max-width:200px" aria-label="Lägg till tidigare läsning"><button type="button" class="btn small" data-act="addread">Spara</button></div></div>`}`:b.id&&S.editMeta&&everRead(b)?`<div class="small"><button type="button" class="chip" data-act="showaddread">Lägg till en tidigare läsning</button></div>`:""}
     ${b.id?genreBlock(b):""}
     ${b.id&&showRating(b)?ratingBlock(b):""}
     ${b.id?"":`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
@@ -2101,7 +2105,8 @@ function renderModal(){
       ${inp("num","Nummer i serien")}
       ${inp("added","Tillagd","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"')}
       <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)==="bok"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option></select></label>
-      <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${GENRES.map(g=>`<button type="button" class="chip" data-act="gtoggle" data-g="${esc(g)}" aria-pressed="${genresOf(b).includes(g)}">${esc(g)}</button>`).join("")}</div></div>
+      <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${allGenres().map(g=>`<button type="button" class="chip" data-act="gtoggle" data-g="${esc(g)}" aria-pressed="${genresOf(b).includes(g)}">${esc(g)}</button>`).join("")}</div>
+        <div class="row" style="gap:6px;margin-top:8px"><input id="e_newgenre" placeholder="Ny genre, t.ex. Romantasy" style="max-width:220px" aria-label="Ny genre"><button type="button" class="btn small" data-act="gadd">Lägg till genre</button></div></div>
       `:""}
       ${!b.series&&seriesOf(b)?`<p class="small muted" style="grid-column:1/-1;margin:0">Förslag från ${esc(seriesOf(b).src||"Series-fliken")}: <b>${esc(seriesOf(b).name)}</b> <button type="button" class="btn small" data-act="useseries" style="font-size:13px;padding:4px 8px">Använd</button></p>`:""}
       ${b.id&&["tbr","reading"].includes(phase(b))?availCard(b):`
@@ -2131,15 +2136,16 @@ function isBok(b){ return String(b.format||"").trim().toLowerCase()==="bok"; }
 // ---- Börja läsa / Läst klart ----
 function viaLabel(v){ return !v?"":(v.type==="lan"||v.type==="ko")?"lån från "+(v.lib||""):v.type==="fil"?"lokal fil":"fysisk bok"; }
 function viaSource(v){ return !v?"":(v.type==="lan"||v.type==="ko")?(v.lib||""):v.type==="fil"?(v.how==="köpt"?"Köpt":"Lokal fil"):(v.how==="lånad"?"Lånad":v.how==="annat"?"Annat":"Köpt"); }
-function readOptions(b){ return availSorted(availOf(b)).filter(e=>e.type!=="notify"&&owned(e)); }
+function readOptions(b, all){ const o=availSorted(availOf(b)).filter(e=>e.type!=="notify"&&owned(e)); if(o.length||!all) return o;
+  return [...libNames().map(n=>({id:"q:"+n, type:"lan", lib:n})), {id:"q:fil", type:"fil", how:""}, {id:"q:köpt", type:"fysisk", how:"köpt"}, {id:"q:lånad", type:"fysisk", how:"lånad"}]; }
 function viaOf(e){ return {type:LIB_TYPES.includes(e.type)?"lan":e.type, lib:e.lib||"", how:e.how||""}; }
 function chooseHtml(){
   const c=S.choice; if(!c) return ""; const b=S.books.find(x=>x.id===c.id); if(!b) return "";
-  const opts=readOptions(b);
+  const opts=readOptions(b, c.all);
   return `<div class="overlay" data-act="choicebg"><div class="dialog" role="dialog" aria-modal="true" style="max-width:420px">
     <div style="font-weight:600;font-size:17px">${c.kind==="start"?"Börja läsa":"Läst klart"}: ${esc(b.title)}</div><div class="small muted" style="margin:4px 0 12px">${c.kind==="start"?"Hur läser du den?":"Hur läste du den?"}</div>
-    <div style="display:flex;flex-direction:column;gap:8px">${opts.map((e,i)=>`<label class="row" style="gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;cursor:pointer"><input type="radio" name="via" value="${esc(e.id)}" ${i===0?"checked":""}><span class="grow">${LIB_TYPES.includes(e.type)?"Lån · "+esc(e.lib):esc(availLabel(e))}</span><span class="small muted">${e.type==="lan"?"lånad":c.kind==="start"&&LIB_TYPES.includes(e.type)?"blir lånad idag":""}</span></label>`).join("")}</div>
-    <div class="row" style="gap:8px;margin-top:14px"><button class="chip" data-act="choiceok" style="background:var(--accent);color:#fff;border-color:var(--accent)">${c.kind==="start"?"Börja":"Spara"}</button><button class="chip" data-act="choicecancel">Avbryt</button></div></div></div>`;
+    <div style="display:flex;flex-direction:column;gap:8px">${opts.map((e,i)=>`<label class="row" style="gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;cursor:pointer"><input type="radio" name="via" value="${esc(e.id)}" ${i===0?"checked":""}><span class="grow">${LIB_TYPES.includes(e.type)?"Lån · "+esc(e.lib):e.type==="fysisk"&&c.all?"Fysisk bok, "+esc(e.how):esc(availLabel(e))}</span><span class="small muted">${e.type==="lan"&&!c.all?"lånad":c.kind==="start"&&LIB_TYPES.includes(e.type)?"blir lånad idag":""}</span></label>`).join("")}</div>
+    ${c.all?`<p class="small muted" style="margin:10px 0 0">Ingen tillgång var ifylld. Svaret hamnar i Källa och Format i Statistik.</p>`:""}<div class="row" style="gap:8px;margin-top:14px"><button class="chip" data-act="choiceok" style="background:var(--accent);color:#fff;border-color:var(--accent)">${c.kind==="start"?"Börja":"Spara"}</button><button class="chip" data-act="choicecancel">Avbryt</button>${c.all?`<button class="chip" data-act="choiceskip">Vet inte</button>`:""}</div></div></div>`;
 }
 function renderChoice(){ let el=$("#choice"); if(!el){ el=document.createElement("div"); el.id="choice"; document.body.appendChild(el); } el.innerHTML=chooseHtml(); }
 async function startReading(b, entryId){
@@ -2156,8 +2162,8 @@ async function startReading(b, entryId){
 }
 async function finishBook(b, entryId){
   let via=b.via||null;
-  if(!via){ const opts=readOptions(b);
-    if(entryId===undefined && opts.length>1){ S.choice={kind:"finish", id:b.id}; renderChoice(); return; }
+  if(!via && entryId!=="skip"){ const known=readOptions(b), opts=readOptions(b,true);
+    if(entryId===undefined && (known.length>1 || !known.length)){ S.choice={kind:"finish", id:b.id, all:!known.length}; renderChoice(); return; }
     const e=entryId?opts.find(x=>x.id===entryId):opts[0]; if(e) via=viaOf(e); }
   // Library rows are done with once the book is read; local file and physical book stay.
   const list=availOf(b).filter(x=>x.type==="fil"||x.type==="fysisk");
@@ -2801,7 +2807,7 @@ function nextView(){
   const gchip=g=>`<button class="chip" data-ng="${esc(g)}" aria-pressed="${n.genre===g}">${esc(g)}</button>`;
   return `<div class="row"><h2 class="grow" style="font-size:22px">Vad ska jag läsa härnäst?</h2><button class="btn primary" data-act="pick" ${list.length?"":"disabled"}>Slumpa en bok</button></div>
   <div class="card" style="display:flex;flex-direction:column;gap:10px">
-    <div class="chips"><button class="chip" data-ng="" aria-pressed="${!n.genre}">Alla genrer</button>${GENRES.map(gchip).join("")}</div>
+    <div class="chips"><button class="chip" data-ng="" aria-pressed="${!n.genre}">Alla genrer</button>${allGenres().map(gchip).join("")}</div>
     <div class="row small">
       <label class="row" style="gap:6px"><input type="checkbox" id="nAvail" ${n.avail?"checked":""}> Bara sådant jag har tillgång till nu</label>
       ${libbySelect(n.libby)}
@@ -3003,6 +3009,7 @@ document.addEventListener("click", async e=>{
       case "new": openBook(null); return;
       case "authrename": renameAuthor(); return;
       case "authback": location.hash=(S.authorBack&&S.authorBack!=="#forfattare")?S.authorBack:"#bocker"; return;
+      case "showaddread": { readForm(); S.addRead=true; renderModal(); return; }
       case "addread": case "rmread": { const b=S.edit; if(!b||!b.id) return; let reads=(b.reads||[]).slice();
         if(d.act==="addread"){ const v=parseLooseDate(($("#e_addread")||{}).value); if(!v){ toast("Skriv året, ÅÅÅÅ-MM eller ÅÅÅÅ-MM-DD."); return; }
           if(reads.some(r=>r.read===v) || b.read===v){ toast("Den läsningen finns redan."); return; } reads.push({started:"", read:v}); }
@@ -3034,6 +3041,7 @@ document.addEventListener("click", async e=>{
           rest=rest.concat([e]); }
         if(d.v==="notify") extra.libby="notify"; else if(b.libby==="notify" && !rest.some(x=>x.type==="notify")) extra.libby=d.v?"ja":"";
         await saveAvail(b, rest, extra); return; }
+      case "gadd": { const b=S.edit; if(!b) return; const v=fixGenre(($("#e_newgenre")||{}).value); readForm(); if(!v) return; const cur=genresOf(b); const hit=allGenres().find(x=>norm(x)===norm(v))||v; if(!cur.includes(hit)) b.genres=[...cur,hit]; renderModal(); return; }
       case "gtoggle": { const b=S.edit; if(!b) return; readForm(); const cur=genresOf(b); b.genres=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; b.fakta=b.genres.includes("Facklitteratur"); if(b.type==="fakta") b.type=""; renderModal(); return; }
       case "avopen": { readForm(); S.avOpen=[...(S.avOpen||[]), d.lib]; renderModal(); return; }
       case "avown": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm(); const list=availOf(b);
@@ -3048,6 +3056,7 @@ document.addEventListener("click", async e=>{
       case "choicebg": case "choicecancel": { S.choice=null; renderChoice(); return; }
       case "choiceok": { const c=S.choice; const r=document.querySelector('#choice input[name="via"]:checked'); S.choice=null; renderChoice(); const b=c&&S.books.find(x=>x.id===c.id); if(!b) return;
         if(c.kind==="start") await startReading(b, r?r.value:null); else await finishBook(b, r?r.value:null); return; }
+      case "choiceskip": { const c=S.choice; S.choice=null; renderChoice(); const b=c&&S.books.find(x=>x.id===c.id); if(b) await finishBook(b,"skip"); return; }
       case "homedrop": { openBook(d.id); S.dropAsk=true; renderModal(); return; }
       case "gopick": { location.hash="#bocker"; setTimeout(()=>{ const ids=[...document.querySelectorAll("#main [data-book]")].map(x=>x.dataset.book); if(ids.length){ S.pickId=ids[Math.floor(Math.random()*ids.length)]; render(); } },300); return; }
       case "startbook": { const b=S.books.find(x=>x.id===d.id); if(b && !b.started) await startReading(b); return; }
