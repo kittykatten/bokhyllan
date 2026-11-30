@@ -921,7 +921,7 @@ function notice(msg,err){ return `<div class="notice ${err?"err":""}">${esc(msg)
 const RESTORE_FIELDS=[["status","Status"],["source","Källa"],["format","Format"],["libby","Libby"],["loaned","Lånedatum"],["due","Återlämning"],["holdWeeks","Väntetid"],["holdSet","Väntetid satt"]];
 function restoreSection(){
   const affected=S.books.filter(b=>Array.isArray(b.avail)); const R=S.restore;
-  if(!affected.length && !R) return "";
+  if(!affected.length && !R) return `<div><h3 style="font-size:17px">Återställ tillgång från säkerhetskopia</h3><p class="small" style="margin:4px 0 0">Inga böcker har ändrats av betan. Det finns inget att återställa.</p></div>`;
   const v=x=>x===undefined||x===null||x===""?"–":esc(String(x));
   return `<div><h3 style="font-size:17px">Återställ tillgång från säkerhetskopia</h3>
     <p class="muted small" style="margin:4px 0 8px">${affected.length} ${affected.length===1?"bok":"böcker"} ändrades av betan 30 november. Välj en säkerhetskopia från innan dess. Bara status, källa, format, Libby, lånedatum, återlämning och väntetid skrivs tillbaka, och bara för böckerna du bockar i. Inget annat ändras.</p>
@@ -1634,7 +1634,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.2.2 (b9)";
+const APP_VERSION = "v1.2.3 (b10)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
