@@ -916,12 +916,48 @@ function loginView(){
 }
 function notice(msg,err){ return `<div class="notice ${err?"err":""}">${esc(msg)}</div>`; }
 
+// Restore availability fields for books changed by the v1.3 beta (30 Nov 2026): those books got an "avail" field.
+// Reads a backup file in the browser and writes back only these fields, for the books you tick.
+const RESTORE_FIELDS=[["status","Status"],["source","Källa"],["format","Format"],["libby","Libby"],["loaned","Lånedatum"],["due","Återlämning"],["holdWeeks","Väntetid"],["holdSet","Väntetid satt"]];
+function restoreSection(){
+  const affected=S.books.filter(b=>Array.isArray(b.avail)); const R=S.restore;
+  if(!affected.length && !R) return "";
+  const v=x=>x===undefined||x===null||x===""?"–":esc(String(x));
+  return `<div><h3 style="font-size:17px">Återställ tillgång från säkerhetskopia</h3>
+    <p class="muted small" style="margin:4px 0 8px">${affected.length} ${affected.length===1?"bok":"böcker"} ändrades av betan 30 november. Välj en säkerhetskopia från innan dess. Bara status, källa, format, Libby, lånedatum, återlämning och väntetid skrivs tillbaka, och bara för böckerna du bockar i. Inget annat ändras.</p>
+    ${R?(R.err?notice(R.err,true):R.rows.length?`<div style="display:flex;flex-direction:column;gap:6px">${R.rows.map((r,i)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-restore="${i}" ${r.checked?"checked":""} style="margin-top:4px"><div><b>${esc(r.title)}</b>${r.read?` <span class="small muted">läst efter säkerhetskopian</span>`:""}<div class="small muted">${r.diffs.map(([k,l,a,b2])=>`${l}: ${v(a)} → <b style="color:var(--ink)">${v(b2)}</b>`).join(" · ")}</div></div></label>`).join("")}</div>
+      <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="restoreapply">Återställ ${R.rows.filter(r=>r.checked).length} ${R.rows.filter(r=>r.checked).length===1?"bok":"böcker"}</button><button class="btn" data-act="restorecancel">Avbryt</button></div>`
+      :`<p class="small" style="margin:0">Inga skillnader mot säkerhetskopian för de här böckerna.${R.missing?" "+R.missing+" böcker finns inte i säkerhetskopian.":""}</p>`)
+      :`<input type="file" id="restoreFile" accept=".json,application/json">`}
+  </div>`;
+}
+async function restorePrepare(text){
+  let j; try{ j=JSON.parse(text); }catch(_){ S.restore={err:"Filen kunde inte läsas som en säkerhetskopia.", rows:[]}; render(); return; }
+  const docs=j&&j.docs||{}; const bk={};
+  Object.entries(docs).forEach(([id,d])=>{ if(id.startsWith("books_") && d && d.items) Object.entries(d.items).forEach(([k,it])=>{ if(it) bk[k]=it; }); });
+  if(!Object.keys(bk).length){ S.restore={err:"Hittade inga böcker i filen. Är det en säkerhetskopia från Bokhyllan?", rows:[]}; render(); return; }
+  let missing=0; const rows=[];
+  for(const b of S.books.filter(x=>Array.isArray(x.avail))){
+    const o=bk[b.id]; if(!o){ missing++; continue; }
+    const diffs=RESTORE_FIELDS.filter(([k])=>o[k]!==undefined && String(b[k]??"")!==String(o[k]??"")).map(([k,l])=>[k,l,b[k],o[k]]);
+    const read=!!b.read && !o.read;
+    if(diffs.length) rows.push({id:b.id, title:b.title, diffs, checked:!read, read});
+  }
+  S.restore={rows, missing}; render();
+}
+async function restoreApply(){
+  const R=S.restore; if(!R) return; const patches={};
+  R.rows.filter(r=>r.checked).forEach(r=>{ const p={avail:null}; r.diffs.forEach(([k,l,a,b2])=>p[k]=b2??""); patches[r.id]=p; });
+  if(!Object.keys(patches).length){ toast("Inget valt."); return; }
+  if(await batchUpdate(patches)){ toast(Object.keys(patches).length+" böcker återställda."); S.restore=null; render(); }
+}
 function importView(){
   const st=S.importing; const has=S.books.length>0;
   return `<div class="card" style="display:flex;flex-direction:column;gap:12px">
     <h2 style="font-size:22px">${has?"Säkerhetskopia och import":"Välkommen till nya Bokhyllan"}</h2>
     ${has?"":`<p style="margin:0;max-width:62ch">Läs in exportfilen från gamla Bokhyllan, så flyttas alla dina böcker, planer, serier och betyg hit. Gör så här: öppna gamla Bokhyllan på claude.ai, gå till <b>Mer</b> och tryck på <b>Spara exportfil</b>. Välj sedan filen här nedanför.</p>`}
     ${has?`<div><h3 style="font-size:17px">Säkerhetskopia</h3><p class="muted small" style="margin:4px 0 8px">Sparar allt som en fil på den här enheten. Spara den gärna då och då.</p><button class="btn primary" data-act="backup">Ladda ner säkerhetskopia</button></div>`:""}
+    ${has?restoreSection():""}
     <div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
       ${has?`<p class="notice err" style="margin:6px 0">Att läsa in en fil ersätter allt som finns i appen nu.</p>`:""}
       <div class="row" style="margin-top:8px"><input type="file" id="importFile" accept=".json,application/json"></div>
@@ -1598,7 +1634,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.2.1 beta (b8)";
+const APP_VERSION = "v1.2.2 beta (b9)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2624,6 +2660,8 @@ document.addEventListener("change", e=>{
   if(id==="fSort"){ S.f.sort=e.target.value; render(); }
   if(id==="fSer"){ S.f.ser=e.target.value; render(); }
   if(id==="fAuth"){ S.f.auth=e.target.value; render(); }
+  if(id==="restoreFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(restorePrepare); return; }
+  if(e.target.dataset && e.target.dataset.restore!=null && S.restore){ S.restore.rows[+e.target.dataset.restore].checked=e.target.checked; render(); return; }
   if(id==="importFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(importData); return; }
   if(id==="statYear"){ S.statYear=+e.target.value; render(); }
   if(id==="e_release" && S.edit && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value.trim())){ const a=$("#e_added"); if(a && !S.edit.read && !S.edit.started) a.value=e.target.value.trim(); }
@@ -2718,6 +2756,8 @@ document.addEventListener("click", async e=>{
         pct=Math.max(0,Math.min(100,Math.round(pct*10)/10)); S.progressFor=null;
         const pr={pct, date:todayISO()}; b.progress=pr; render();
         if(await batchUpdate({[b.id]:{progress:pr}})) toast(Math.round(pct)+" % läst."); return; }
+      case "restoreapply": await restoreApply(); return;
+      case "restorecancel": S.restore=null; render(); return;
       case "homefinish": { openBook(d.id); readForm(); S.edit.dropped=null; S.edit.progress={pct:100, date:todayISO()}; setEdit({read:todayISO()}); S.edit.reread=false; if(!S.edit.started) setEdit({started:todayISO()}); if(S.edit.status==="Gav upp") setEdit({status:""});
         saveBook(false).then(()=>{ renderModal(); toast("Markerad som läst. Sätt gärna ett betyg."); }); return; }
       case "homedrop": { openBook(d.id); S.dropAsk=true; renderModal(); return; }
