@@ -140,6 +140,7 @@ input[type=search]{flex:1;min-width:180px}
 .segbar{display:flex;gap:2px;height:22px;margin:4px 0 10px} .segbar .seg{border-radius:4px;min-width:4px;cursor:pointer}
 .seglegend{display:flex;flex-wrap:wrap;gap:4px 10px} .segkey{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 6px;cursor:pointer} .segkey:hover,.segkey[aria-pressed="true"]{background:var(--accent-soft)} .segkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .goalcard summary::-webkit-details-marker{display:none} .goalcard:not([open]) summary{margin-bottom:0}
+[data-scard]{cursor:grab} .scard-drag{opacity:.5} [data-scard].drop-over{outline:2px dashed var(--accent);outline-offset:2px}
 .hbar{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:14px}
 .hbar .track{height:12px;background:var(--accent-soft);border-radius:4px;overflow:hidden}
 .hbar .fill{height:100%;background:var(--accent);border-radius:0 4px 4px 0}
@@ -1745,7 +1746,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b20)";
+const APP_VERSION = "v1.3 beta (b21)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2552,6 +2553,10 @@ function segbar(entries, total, id){
   return `<div class="segbar" role="img" aria-label="${esc(entries.map(([k,v])=>k+" "+v).join(", "))}">${entries.map(([k,v,kk],i)=>`<div class="seg click" data-drill="${esc(key(k,kk))}" style="flex:${v};background:var(--seg${i%3+1})" title="${esc(k)}: ${v} (${Math.round(v/sum*100)} %) · klicka för att se böckerna"></div>`).join("")}</div>
     <div class="seglegend">${entries.map(([k,v,kk],i)=>`<button type="button" class="segkey" data-drill="${esc(key(k,kk))}" aria-pressed="${S.statDrill===key(k,kk)}"><i style="background:var(--seg${i%3+1})"></i>${esc(k)} ${v} <span class="muted">${Math.round(v/sum*100)} %</span></button>`).join("")}</div>`;
 }
+// Statistik cards in your own order (drag on a computer). Saved in lib/settings, the same on every device.
+function statOrder(cards){ const o=((S.docs.settings||{}).statOrder)||[]; const pos=k=>{ const i=o.indexOf(k); return i<0?99+cards.findIndex(c=>c[0]===k):i; };
+  return cards.slice().sort((a,b)=>pos(a[0])-pos(b[0])).map(c=>c[1]).join("\n"); }
+let scardDrag=null;
 function hbars(entries, total, id){
   const max=Math.max(1,...entries.map(e=>e[1]));
   return `<div class="hbars">${entries.map(([k,v,key])=>`<div class="hbar${id?" click":""}" ${id?`data-drill="${esc(id+"|"+(key!=null?key:k))}" role="button" tabindex="0" aria-pressed="${S.statDrill===id+"|"+(key!=null?key:k)}"`:""} title="${esc(k)}: ${v}${total?` (${Math.round(v/total*100)} %)`:""}${id?" · klicka för att se böckerna":""}"><span class="lab">${esc(k)}</span><span class="track"><span class="fill" style="width:${v/max*100}%;display:block"></span></span><span class="num">${v}</span></div>`).join("")}</div>`;
@@ -2619,7 +2624,7 @@ function statsView(){
   if(S.statDrill){ const [id,key]=S.statDrill.split("|"); let list; let recF=null;
     if(id==="rec" && REC[key]){ list=recTop(key).slice(0,25); recF=REC[key].f; }
     else if(id==="rated") list=rated.slice().sort((a,b)=>ratingOf(b)-ratingOf(a)||String(b.read).localeCompare(String(a.read)));
-    else if(DIM[id] && key==="Övriga"){ const LIM={genre:10,dec:20}; const src=id==="genre"?base.flatMap(b=>genresOf(b).map(g=>({g}))):base; const named=new Set(tally(src,id==="genre"?(x=>x.g):DIM[id],LIM[id]||8).map(e=>e[0]).filter(k=>k!=="Övriga"));
+    else if(DIM[id] && key==="Övriga"){ const LIM={genre:10,dec:20,lang:3}; const src=id==="genre"?base.flatMap(b=>genresOf(b).map(g=>({g}))):base; const named=new Set(tally(src,id==="genre"?(x=>x.g):DIM[id],LIM[id]||8).map(e=>e[0]).filter(k=>k!=="Övriga"));
       list=base.filter(b=>{ const v=DIM[id](b); return Array.isArray(v)?v.some(x=>!named.has(x)):(v&&!named.has(String(v))); }).sort((a,b)=>String(b.read).localeCompare(String(a.read))); }
     else if(DIM[id]){ list=base.filter(b=>{ const v=DIM[id](b); return Array.isArray(v)?v.includes(key):String(v)===key; }).sort((a,b)=>ratingOf(b)-ratingOf(a)||String(b.read).localeCompare(String(a.read))); }
     if(list) drill=`<div class="card" id="drill"><div class="sec-h"><h3>${esc(T[id]||"")}${id==="rated"?"":": "+esc(id==="rating"?stars(+key)+" ("+key+")":id==="rec"?REC[key].t:key)}</h3><span class="row" style="gap:8px"><span class="muted small">${list.length} böcker</span><button class="btn small" data-drill="${esc(S.statDrill)}">Stäng</button></span></div>
@@ -2644,15 +2649,15 @@ function statsView(){
   <div class="row"><h3 class="grow" style="font-size:17px">Fördelning</h3>
     <div class="chips"><button class="chip" data-scope="year" aria-pressed="${scope==="year"}">${sel}</button><button class="chip" data-scope="all" aria-pressed="${scope==="all"}">Alla lästa i appen</button></div></div>
   ${base.length?`<div class="grid2">
-    <div class="card"><div class="sec-h"><h3>Språk jag läste på</h3></div>${hbars(tally(base,b=>langName(b.lang)),base.length,"lang")}</div>
-    <div class="card"><div class="sec-h"><h3>Originalspråk</h3></div>${hbars(tally(base,b=>langName(b.origLang)),base.length,"orig")}</div>
-    <div class="card"><div class="sec-h"><h3>Författarens kön</h3></div>${segbar(tally(base,b=>gl[b.gender]||""),base.length,"gender")}</div>
-    <div class="card"><div class="sec-h"><h3>Utgivningsdecennium</h3></div>${hbars(decEntries,base.length,"dec")}</div>
-    <div class="card"><div class="sec-h"><h3>Genre</h3></div>${hbars(tally(base.flatMap(b=>genresOf(b).map(g=>({g}))),x=>x.g,10),base.length,"genre")}<p class="muted small">Din egen genre om du satt en, annars från Goodreads Choice eller Open Library. En bok med flera genrer räknas i alla. En bok kan ha två genrer, och böcker utan uppgift räknas inte.</p></div>
-    <div class="card"><div class="sec-h"><h3>Källa</h3></div>${hbars(tally(base,srcLabel),base.length,"source")}</div>
-    <div class="card"><div class="sec-h"><h3>Format</h3></div>${segbar(tally(base,DIM.format),base.length,"format")}</div>
-    <div class="card"><div class="sec-h"><h3>Mest lästa författare</h3></div>${hbars(tally(base,DIM.author,10,true),base.length,"author")}</div>
-    <div class="card"><div class="sec-h"><h3>Betyg</h3></div>${hbars([5,4,3,2,1].map(r=>[stars(r),base.filter(b=>ratingOf(b)&&Math.round(ratingOf(b))===r).length,String(r)]),base.length,"rating")}<p class="muted small">${base.filter(b=>!b.rating && String(b.read)>=RATING_FROM).length} lästa sedan november 2026 utan betyg</p></div>
+    ${statOrder([["lang",`<div class="card" draggable="true" data-scard="lang" title="Dra för att flytta"><div class="sec-h"><h3>Språk jag läste på</h3></div>${segbar(tally(base,b=>langName(b.lang),3),base.length,"lang")}</div>`],
+      ["orig",`<div class="card" draggable="true" data-scard="orig" title="Dra för att flytta"><div class="sec-h"><h3>Originalspråk</h3></div>${hbars(tally(base,b=>langName(b.origLang)),base.length,"orig")}</div>`],
+      ["gender",`<div class="card" draggable="true" data-scard="gender" title="Dra för att flytta"><div class="sec-h"><h3>Författarens kön</h3></div>${segbar(tally(base,b=>gl[b.gender]||""),base.length,"gender")}</div>`],
+      ["dec",`<div class="card" draggable="true" data-scard="dec" title="Dra för att flytta"><div class="sec-h"><h3>Utgivningsdecennium</h3></div>${hbars(decEntries,base.length,"dec")}</div>`],
+      ["genre",`<div class="card" draggable="true" data-scard="genre" title="Dra för att flytta"><div class="sec-h"><h3>Genre</h3></div>${hbars(tally(base.flatMap(b=>genresOf(b).map(g=>({g}))),x=>x.g,10),base.length,"genre")}<p class="muted small">Din egen genre om du satt en, annars från Goodreads Choice eller Open Library. En bok med flera genrer räknas i alla. En bok kan ha två genrer, och böcker utan uppgift räknas inte.</p></div>`],
+      ["source",`<div class="card" draggable="true" data-scard="source" title="Dra för att flytta"><div class="sec-h"><h3>Källa</h3></div>${hbars(tally(base,srcLabel),base.length,"source")}</div>`],
+      ["format",`<div class="card" draggable="true" data-scard="format" title="Dra för att flytta"><div class="sec-h"><h3>Format</h3></div>${segbar(tally(base,DIM.format),base.length,"format")}</div>`],
+      ["author",`<div class="card" draggable="true" data-scard="author" title="Dra för att flytta"><div class="sec-h"><h3>Mest lästa författare</h3></div>${hbars(tally(base,DIM.author,10,true),base.length,"author")}</div>`],
+      ["rating",`<div class="card" draggable="true" data-scard="rating" title="Dra för att flytta"><div class="sec-h"><h3>Betyg</h3></div>${hbars([5,4,3,2,1].map(r=>[stars(r),base.filter(b=>ratingOf(b)&&Math.round(ratingOf(b))===r).length,String(r)]),base.length,"rating")}<p class="muted small">${base.filter(b=>!b.rating && String(b.read)>=RATING_FROM).length} lästa sedan november 2026 utan betyg</p></div>`]])}
     ${listYearCard(sel)}
   </div>${recCard}${drill}`:`<div class="empty">Inga lästa böcker med datum ${scope==="year"?sel:""} i appen.</div>`}
   <p class="muted small">Böcker och sidor per månad kommer från fliken Statistik i arket fram till importen, och från läsdatumen i appen efter det. Noveller räknas från böckerna i appen (typ Novell). Sidorna räknas alltid fullt. Fördelningarna bygger på böckerna i appen som har ett läsdatum.</p>`;
@@ -2912,7 +2917,13 @@ document.addEventListener("input", e=>{
 // Drag and drop: plan rows between months, and from the plan to Läser nu.
 let dragInfo=null;
 document.addEventListener("dragstart", e=>{ const el=e.target.closest&&e.target.closest("[data-dragtitle]"); if(!el) return; dragInfo={title:el.dataset.dragtitle, id:el.dataset.dragbook||""}; try{ e.dataTransfer.setData("text/plain", dragInfo.title); e.dataTransfer.effectAllowed="move"; }catch(_){} });
-document.addEventListener("dragend", ()=>{ dragInfo=null; document.querySelectorAll(".drop-over").forEach(x=>x.classList.remove("drop-over")); });
+document.addEventListener("dragstart", e=>{ const el=e.target.closest&&e.target.closest("[data-scard]"); if(!el) return; scardDrag=el.dataset.scard; el.classList.add("scard-drag"); try{ e.dataTransfer.setData("text/plain", scardDrag); e.dataTransfer.effectAllowed="move"; }catch(_){} });
+document.addEventListener("dragover", e=>{ if(!scardDrag) return; const t=e.target.closest&&e.target.closest("[data-scard]"); if(!t) return; e.preventDefault(); document.querySelectorAll(".drop-over").forEach(x=>x!==t&&x.classList.remove("drop-over")); if(t.dataset.scard!==scardDrag) t.classList.add("drop-over"); });
+document.addEventListener("drop", async e=>{ if(!scardDrag) return; const t=e.target.closest&&e.target.closest("[data-scard]"); const from=scardDrag; scardDrag=null; document.querySelectorAll(".drop-over,.scard-drag").forEach(x=>x.classList.remove("drop-over","scard-drag")); if(!t || t.dataset.scard===from) return; e.preventDefault();
+  const order=[...document.querySelectorAll("[data-scard]")].map(x=>x.dataset.scard).filter(k=>k!==from); order.splice(order.indexOf(t.dataset.scard),0,from);
+  S.docs.settings={...(S.docs.settings||{}), statOrder:order}; render();
+  try{ await queued("settings",()=>S.db.doc("lib/settings").update({statOrder:order})); }catch(err){ dbFail(err); } });
+document.addEventListener("dragend", ()=>{ scardDrag=null; document.querySelectorAll(".scard-drag").forEach(x=>x.classList.remove("scard-drag")); dragInfo=null; document.querySelectorAll(".drop-over").forEach(x=>x.classList.remove("drop-over")); });
 document.addEventListener("dragover", e=>{ if(!dragInfo) return; const t=e.target.closest&&e.target.closest("[data-drop]"); if(!t) return; if(t.dataset.drop==="reading" && !dragInfo.id) return; e.preventDefault(); document.querySelectorAll(".drop-over").forEach(x=>{ if(x!==t) x.classList.remove("drop-over"); }); t.classList.add("drop-over"); });
 document.addEventListener("dragleave", e=>{ const t=e.target.closest&&e.target.closest("[data-drop]"); if(t && !t.contains(e.relatedTarget)) t.classList.remove("drop-over"); });
 document.addEventListener("drop", async e=>{ if(!dragInfo) return; const t=e.target.closest&&e.target.closest("[data-drop]"); if(!t) return; e.preventDefault(); t.classList.remove("drop-over"); const info=dragInfo; dragInfo=null;

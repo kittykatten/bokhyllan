@@ -4,7 +4,7 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
-## v1.3 – beta (b20), 30 november 2026
+## v1.3 – beta (b21), 30 november 2026
 
 Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 
@@ -28,7 +28,8 @@ Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 - Böcker: Libby-listan borttagen (Status täcker den), "Har tillgång till nu" ligger bredvid de andra listorna, "Alla typer". Bara aktiva bibliotek i biblioteksfiltret.
 - ISBN visas inte längre. Raden "Genre: ingen uppgift" visas inte.
 - Kanske är en ruta på bokkortet.
-- Statistik: Format och Författarens kön visas som en delad stapel med andelar. Klick visar böckerna.
+- Statistik: korten under Fördelning går att flytta genom att dra dem (på datorn). Ordningen sparas och gäller på alla enheter.
+- Statistik: Språk jag läste på, Format och Författarens kön visas som en delad stapel med andelar. Klick visar böckerna.
 - Statistik, Källa: format och varifrån, t.ex. "EPUB från Broward", "Bok, köpt".
 
 ## v1.2.2 – 30 november 2026
