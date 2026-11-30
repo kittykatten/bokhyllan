@@ -117,6 +117,13 @@ input[type=search]{flex:1;min-width:180px}
 .rclick{cursor:pointer;border-radius:10px;padding:6px 8px;margin:-6px -8px}
 .rclick:hover{background:var(--accent-soft)}
 .rstat .v{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gtiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1000px){.gtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gbar{position:relative;display:flex;height:9px;background:var(--accent-soft);border-radius:5px;overflow:visible}
+.gbar i{display:block;height:100%}
+.gbar i:first-child{border-radius:5px 0 0 5px}
+.gmark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55}
+.grow-row{padding:12px 0;border-bottom:1px solid var(--line)}
 .gdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle}
 @media (max-width:1000px){.rrow{flex-direction:column;align-items:flex-start}.rsep{display:none}}
 .tiles a.tile:hover{border-color:var(--accent)}
@@ -261,6 +268,7 @@ const QUESTIONS = [
 ];
 
 const S = {
+  goalPreview:(()=>{ try{ return localStorage.getItem("goalPreview")==="1"; }catch(_){ return false; } })(),
   db:null, mcp:null, user:null, isOwner:null,
   docs:{}, loaded:false, error:null,
   books:[], series:[], awards:[], plans:{}, meta:null,
@@ -463,7 +471,7 @@ function formScore(ans){
 }
 function fmtRating(r){ return (+r).toLocaleString("sv-SE",{minimumFractionDigits:2,maximumFractionDigits:2}); }
 const GENDER={K:"Kvinna",M:"Man",B:"Blandat"};
-const KIND={bok:"Roman",novella:"Novell",removed:"Roman"};
+const KIND={bok:"Roman",novella:"Novell",removed:"Roman",fakta:"Fakta"};
 const HIDE_EXTRA=/^(sf|a|b|bi|pi|adl\.?|bok\.?|adlibris|bokus)$/i;
 const LIBBY={ja:"📚 Finns i Libby",nej:"Finns inte i Libby",notify:"🔔 Notify i Libby"};
 // Libby filter: "ja" (finns, EPUB or unknown format), "notify", "nej", "okand" (not filled in).
@@ -1471,21 +1479,100 @@ function ordSv(n){ const t=n%100, o=n%10; return n+((t===11||t===12)?":e":(o===1
 // Queue estimate: weeks entered on the book (On hold), counted from the day they were entered.
 function holdEst(b){ const w=+b.holdWeeks; return b.status==="On hold" && w>0 && /^\d{4}-\d{2}-\d{2}$/.test(b.holdSet||"") ? addDaysISO(b.holdSet, Math.round(w*7)) : ""; }
 function holdText(b){ if(b.status==="Suspended") return "Pausad kö"; const e=holdEst(b); return e?`I kö · <b>ca ${esc(fmtDate(e))}</b> <span class="muted">(${+b.holdWeeks} v)</span>`:esc(b.status==="On hold"?"I kö":b.status); }
-// Reading goals: not set yet. The tile and the card on Plan show where they will be.
-function goalStatus(){ return null; }
-function goalCard(Y){ const gy=Math.max(Y, 2027);
-  return `<div class="card" style="border-style:dashed"><div class="sec-h"><h3>Läsmål ${gy}</h3></div><p class="muted small" style="margin:0">Inga mål satta än. Här visas varje mål med grön, gul eller röd markering och hur långt du har kommit.</p></div>`; }
+// ---- Läsmål ----
+// Goals per year (decided 30 Nov 2026). Computed from the books; nothing is stored.
+const GOALS={2027:{novels:50, backlog:10, langs:4, prizes:6, fakta:2}};
+function goalsActiveYear(){ const y=+todayISO().slice(0,4); if(GOALS[y]) return y; return (S.goalPreview && GOALS[y+1]) ? y : null; }
+function goalTargets(Y){ return GOALS[Y] || (S.goalPreview ? GOALS[Y+1] : null); }
+// Pages per day for books in one language (falls back to all languages). Used by Läser nu and the plan check.
+function paceFor(lang, excludeId){
+  const ISO=/^\d{4}-\d{2}-\d{2}$/; const today=todayISO(); const dd=(a,c)=>Math.round((new Date(c+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
+  const exact=S.books.filter(x=>x.id!==excludeId && ISO.test(x.started||"") && ISO.test(x.read||"") && x.read>=x.started && x.started>="2023-09-01" && +x.pages>0);
+  const yearAgo=addDaysISO(today,-365); const L=langName(lang);
+  let base=exact.filter(x=>langName(x.lang)===L && x.read>=yearAgo);
+  if(base.length<5) base=exact.filter(x=>langName(x.lang)===L);
+  if(base.length<3) base=exact.filter(x=>x.read>=yearAgo);
+  return base.length?base.reduce((a,x)=>a+ +x.pages,0)/base.reduce((a,x)=>a+dd(x.started,x.read)+1,0):null;
+}
+function goalData(Y){
+  const T=goalTargets(Y); if(!T) return null;
+  const today=todayISO(), from=Y+"-01-01", to=Y+"-12-31", cur=today.slice(0,4)===String(Y);
+  const end=cur?today:(today>to?to:from);
+  const frac=cur?Math.min(1,(new Date(today+"T12:00:00")-new Date(from+"T00:00:00"))/(365*864e5)):(today>to?1:0);
+  const monthsLeft=cur?Math.max(0,(new Date(to+"T23:00:00")-new Date(today+"T12:00:00"))/(30.44*864e5)):(today>to?0:12);
+  // reads in the year (each read counts)
+  const reads=[]; S.books.forEach(b=>{ if(phase(b)==="dnf") return; allReads(b).forEach(d=>{ if(String(d)>=from && String(d)<=to) reads.push({b,d}); }); });
+  const isNovel=b=>!["novella","fakta"].includes(kindOf(b)), isFakta=b=>kindOf(b)==="fakta";
+  const ISO=/^\d{4}-\d{2}-\d{2}$/;
+  const wasBacklog=(b,d)=>{ const a=String(b.added||""); const st=ISO.test(b.started||"")&&b.started<=d?b.started:d; return ISO.test(a) && (new Date(st+"T12:00:00")-new Date(a+"T12:00:00"))/864e5>730; };
+  const {pages:pm}=monthCounts(); const sumY=y=>(pm[y]||[]).reduce((a,c)=>a+c,0);
+  const prevY=[Y-3,Y-2,Y-1].map(sumY).filter(v=>v>0); const pageTarget=prevY.length?Math.round((prevY.reduce((a,c)=>a+c,0)/prevY.length)/100)*100:0;
+  // planned, not read: this month onward in the year
+  const kNow=cur?yymm(new Date()):(today<from?String(Y).slice(2)+"01":"9999");
+  const planned=[]; Object.entries(S.plans||{}).forEach(([k,items])=>{ if(k.slice(0,2)!==String(Y).slice(2) || k<kNow) return; (items||[]).forEach(it=>{ const b=findBook(it.title); if(b && ["tbr","reading"].includes(phase(b))) planned.push(b); }); });
+  const uniqP=[...new Set(planned)];
+  // languages
+  const langSet=[...new Set(reads.map(r=>langName(r.b.origLang||r.b.lang)).filter(Boolean))];
+  const hasSv=langSet.includes("Svenska"), hasEn=langSet.includes("Engelska"), others=langSet.filter(l=>l!=="Svenska"&&l!=="Engelska");
+  const langDone=(hasSv?1:0)+(hasEn?1:0)+Math.min(2,others.length);
+  // prizes: Goodreads Choice Y-1, Hugo Y, Nebula Y. A winner from that year's list + one more from the same prize (any year).
+  const readT=new Map(reads.map(r=>[norm(r.b.title),r.b]));
+  const lists=[
+    {name:"Goodreads Choice "+(Y-1), win:S.gc.filter(g=>String(g.year)===String(Y-1)&&g.winner).map(g=>g.title), any:S.gc.map(g=>g.title), pending:"utses i december"},
+    {name:"Hugo "+Y, win:S.awards.filter(a=>a.hWin&&String(a.hYear)===String(Y)).map(a=>a.title), any:S.awards.filter(a=>a.hNom||a.hWin).map(a=>a.title), pending:"utses i augusti"},
+    {name:"Nebula "+Y, win:S.awards.filter(a=>a.nWin&&String(a.nYear)===String(Y)).map(a=>a.title), any:S.awards.filter(a=>a.nNom||a.nWin).map(a=>a.title), pending:"utses i juni"}];
+  let prizeDone=0; const prizeRows=lists.map(l=>{ const w=l.win.find(t=>readT.has(norm(t))); const v=l.any.find(t=>readT.has(norm(t)) && norm(t)!==norm(w||""));
+    prizeDone+=(w?1:0)+(v?1:0); return {name:l.name, win:w?readT.get(norm(w)).title:null, winPending:!l.win.length, pending:l.pending, any:v?readT.get(norm(v)).title:null}; });
+  // list length now vs at new year
+  const a=estimateAt(from), z=estimateAt(end>from?end:from);
+  const listDiff=a&&z&&a.end&&z.end?(z.end.getFullYear()-a.end.getFullYear())*12+(z.end.getMonth()-a.end.getMonth()):null;
+  const novels=reads.filter(r=>isNovel(r.b)).length, pages=sumY(Y), backlog=reads.filter(r=>wasBacklog(r.b,r.d)).length, fakta=reads.filter(r=>isFakta(r.b)).length;
+  const pace=(done,target)=>{ if(done>=target) return "done"; const exp=target*frac; if(!exp||done>=exp) return "green"; return done>=exp*0.9?"yellow":"red"; };
+  const feas=(done,target)=>{ const left=target-done; if(left<=0) return "done"; if(left<=Math.max(monthsLeft,0.0001)) return "green"; return left<=2*monthsLeft?"yellow":"red"; };
+  const goals=[
+    {key:"novels", name:"Romaner", done:novels, target:T.novels, unit:"romaner", st:pace(novels,T.novels), plan:uniqP.filter(isNovel).length, bar:true, mark:true},
+    {key:"pages", name:"Sidor", done:pages, target:pageTarget, unit:"sidor", st:pace(pages,pageTarget), plan:uniqP.reduce((s2,b)=>s2+(+b.pages||0),0), bar:true, mark:true},
+    {key:"list", name:"Listan ska inte växa", st:listDiff==null?"grey":listDiff<=0?(cur?"green":"done"):"red", from:a&&a.end?MON_SV[a.end.getMonth()]+" "+a.end.getFullYear():"–", to:z&&z.end?MON_SV[z.end.getMonth()]+" "+z.end.getFullYear():"–", diff:listDiff},
+    {key:"backlog", name:"Från backloggen", done:backlog, target:T.backlog, unit:"från backloggen", st:feas(backlog,T.backlog), plan:uniqP.filter(b=>wasBacklog(b,today)).length, bar:true},
+    {key:"langs", name:"Fyra originalspråk", done:langDone, target:T.langs, unit:"originalspråk", st:feas(langDone,T.langs), langs:langSet, sv:hasSv, en:hasEn, others},
+    {key:"prizes", name:"Prisböcker", done:prizeDone, target:T.prizes, unit:"prisböcker", st:feas(prizeDone,T.prizes), rows:prizeRows},
+    {key:"fakta", name:"Facklitteratur", done:fakta, target:T.fakta, unit:"facklitteratur", st:feas(fakta,T.fakta), plan:uniqP.filter(isFakta).length, bar:true}];
+  return {Y, frac, goals, late:!cur||new Date().getMonth()===11};
+}
+const GCOL={done:"#3c9a5f",green:"#3c9a5f",yellow:"#d9a23a",red:"#c8553d",grey:"#b8bfbc"};
+function gdotHtml(st){ return `<span class="gdot" style="background:${GCOL[st]||GCOL.grey}"></span>`; }
+function goalStatus(){ const Y=goalsActiveYear(); if(!Y) return null; const d=goalData(Y); if(!d) return null;
+  const ok=d.goals.filter(g=>g.st==="green"||g.st==="done").length, done=d.goals.filter(g=>g.st==="done").length;
+  const col=ok===d.goals.length?"#3c9a5f":ok>=d.goals.length-2?"#d9a23a":"#c8553d";
+  return {color:col, word:ok+" av "+d.goals.length+" i fas", sub:d.late?done+" av "+d.goals.length+" klara":"", data:d}; }
+function goalValue(g){ return g.key==="list"?`${esc(g.from)} → ${esc(g.to)}`:`${fmtN(g.done)} / ${fmtN(g.target)}`; }
+function goalCard(Y){
+  const d=goalData(Y);
+  if(!d){ const gy=Math.max(Y,2027); return `<div class="card" style="border-style:dashed"><div class="sec-h"><h3>Läsmål ${gy}</h3></div><p class="muted small" style="margin:0">Målen gäller från januari ${gy}.${GOALS[Y+1]&&!S.goalPreview?` <button class="chip" data-act="goalpreview">Förhandsvisa med ${Y}</button>`:""}</p></div>`; }
+  const ok=d.goals.filter(g=>g.st==="green"||g.st==="done").length, done=d.goals.filter(g=>g.st==="done").length;
+  const bar=g=>{ const P=g.target?Math.min(100,g.done/g.target*100):0, PL=g.target?Math.max(0,Math.min(100-P,(g.plan||0)/g.target*100)):0, c=GCOL[g.st];
+    return `<div class="gbar">${P?`<i style="width:${P}%;background:${c}"></i>`:""}${PL?`<i style="width:${PL}%;background:${c};opacity:.3"></i>`:""}${g.mark&&d.frac>0&&d.frac<1&&g.st!=="done"?`<span class="gmark" style="left:${d.frac*100}%"></span>`:""}</div>`; };
+  const side=g=>{ if(g.st==="done" && g.key!=="list") return `<span class="small" style="color:var(--accent);margin-right:10px">Klart${g.done>g.target?" · "+fmtN(g.done-g.target)+" över":""}</span>`;
+    if(g.key==="list"&&g.diff!=null) return `<span class="small ${g.diff<=0?"":"muted"}" style="${g.diff<=0?"color:var(--accent);":""}margin-right:10px">${g.diff===0?"oförändrat":ageText(Math.abs(g.diff))+(g.diff<0?" kortare":" längre")}</span>`;
+    return g.plan?`<span class="small muted" style="margin-right:10px">+${fmtN(g.plan)} i planen</span>`:""; };
+  const mute=t=>`<span class="muted">${t}</span>`;
+  const body=g=>{
+    if(g.bar) return bar(g);
+    if(g.key==="langs"){ const ls=[g.sv?"Svenska":null,g.en?"Engelska":null,...g.others].filter(Boolean); const left=g.target-g.done;
+      return `<div class="small">${ls.length?esc(ls.join(", ")):mute("Inga än")}${left>0?` · ${mute(left===1?"ett språk kvar":left+" språk kvar")}`:""}${!g.sv?` · ${mute("svenska saknas")}`:""}${!g.en?` · ${mute("engelska saknas")}`:""}</div>`; }
+    if(g.key==="prizes") return g.rows.map(r=>`<div class="row small" style="gap:8px;padding:3px 0;flex-wrap:wrap"><span class="muted" style="width:170px">${esc(r.name)}</span><span style="width:260px">Vinnare: ${r.win?esc(r.win):mute(r.winPending?r.pending:"–")}</span><span>Valfri: ${r.any?esc(r.any):mute("–")}</span></div>`).join("");
+    return ""; };
+  return `<div class="card"><div class="sec-h"><h3>Läsmål ${goalTargets(Y)===GOALS[Y]?Y:Y+1}${GOALS[Y]?"":` <span class="small muted" style="font-family:var(--body)">förhandsvisning med ${Y}</span>`}</h3><span class="small">${gdotHtml(ok===d.goals.length?"green":ok>=d.goals.length-2?"yellow":"red")}${d.late?done+" av "+d.goals.length+" klara":ok+" av "+d.goals.length+" i fas"}</span></div>
+    <p class="muted small" style="margin:0 0 4px">Strecket på romaner och sidor visar var du borde vara nu (${Math.round(d.frac*100)} % av året). Grön: i fas eller före. Gul: högst 10 % efter. Röd: mer än 10 % efter. Övriga mål är gröna så länge de går att hinna. Ljus del: planerat men inte läst.</p>
+    ${d.goals.map(g=>`<div class="grow-row"><div class="row" style="align-items:baseline">${gdotHtml(g.st)}<b class="grow">${esc(g.name)}</b>${side(g)}<span style="font-variant-numeric:tabular-nums">${goalValue(g)}</span></div>${body(g)?`<div style="margin:7px 0 0 20px">${body(g)}</div>`:""}</div>`).join("")}
+    ${S.goalPreview&&!GOALS[Y]?`<p class="small muted" style="margin:10px 0 0">Förhandsvisning: målen för ${Y+1} räknade på dina böcker från ${Y}. <button class="chip" data-act="goalpreview">Stäng förhandsvisningen</button></p>`:""}</div>`;
+}
 function readingInfo(b){
   const ISO=/^\d{4}-\d{2}-\d{2}$/; const today=todayISO(); const Y=today.slice(0,4), M=today.slice(0,7);
   const dd=(a,c)=>Math.round((new Date(c+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
   // Reading pace in pages per day, for books in the same language as this one (you read faster in Swedish than in English):
   // the last 12 months; if fewer than 5 such books, all from Sep 2023 (exact dates); if still fewer than 3, all languages, last 12 months.
-  const exact=S.books.filter(x=>x.id!==b.id && ISO.test(x.started||"") && ISO.test(x.read||"") && x.read>=x.started && x.started>="2023-09-01" && +x.pages>0);
-  const yearAgo=addDaysISO(today,-365), lang=langName(b.lang);
-  let base=exact.filter(x=>langName(x.lang)===lang && x.read>=yearAgo);
-  if(base.length<5) base=exact.filter(x=>langName(x.lang)===lang);
-  if(base.length<3) base=exact.filter(x=>x.read>=yearAgo);
-  const pace=base.length?base.reduce((a,x)=>a+ +x.pages,0)/base.reduce((a,x)=>a+dd(x.started,x.read)+1,0):null;
+  const pace=paceFor(b.lang, b.id);
   const day=ISO.test(b.started||"")?dd(b.started,today)+1:null;
   let finish=null, pct=null, actual=false;
   const pr=b.progress&&ISO.test(b.progress.date||"")&&+b.progress.pct>=0?b.progress:null;
@@ -1559,8 +1646,10 @@ function homeView(){
   const queueCard=`<div class="card"><div class="sec-h"><h3>${loans.length?"Lån och köer":"I kö"}</h3><span class="muted small">${holds.length+loans.length}</span></div>
       ${loans.length?`<div class="small muted" style="margin:2px 0 4px">Lånade, inte påbörjade</div>${loans.map(b=>dragRow(b,dueTxt(b))).join("")}<div class="small muted" style="margin:10px 0 0">Köer</div>`:""}
       ${holds.length?Object.entries(holdsByLib).map(([lib,list])=>`<div class="muted small" style="margin-top:6px">${esc(lib)} · ${list.length}${(()=>{const l=S.libs.find(x=>norm(x.name)===norm(lib));return l&&l.holds?" av "+l.holds+" köplatser":"";})()}</div>${list.map(b=>holdRow(b,holdText(b))).join("")}`).join(""):`<p class="muted small">Inga köer.</p>`}</div>`;
+  const GY=goalsActiveYear(); const gd=GY?goalData(GY):null;
+  const goalTiles=gd?`<div class="tiles gtiles">${gd.goals.map(g=>`<a class="tile" href="#plan" style="text-decoration:none;color:inherit"><div class="v" style="font-size:24px">${gdotHtml(g.st)}${g.key==="list"?esc(g.to):fmtN(g.done)+" / "+fmtN(g.target)}</div><div class="l">${g.key==="list"?"hela listan, var "+esc(g.from):g.key==="pages"?"sidor":esc(g.unit)}</div></a>`).join("")}<a class="tile" href="#plan" style="text-decoration:none;color:var(--accent);display:flex;align-items:center">Se målen i Plan →</a></div>`:"";
   const desktop=`<div class="only-desktop" style="display:flex;flex-direction:column;gap:16px">
-  <div class="tiles">
+  ${goalTiles}<div class="tiles" ${gd?'style="display:none"':""}>
     <div class="tile"><div class="v">${yb}</div><div class="l">böcker lästa ${Y}${yn?` · ${yb-yn} romaner, ${yn} ${yn===1?"novell":"noveller"}`:""}</div>${delta(yb,lb)}</div>
     <div class="tile"><div class="v">${fmtN(yp)}</div><div class="l">sidor ${Y}</div>${delta(yp,lp)}</div>
     <div class="tile"><div class="v">${planRead} / ${plan.length}</div><div class="l">av ${MON_SV_LONG[M]}s plan lästa</div></div>
@@ -1960,7 +2049,7 @@ function renderModal(){
       ${pick("series","Serie",b.series,[...new Set([...S.series.map(x=>(x.series||"").trim()),...S.books.map(x=>x.series)].filter(Boolean))])}
       ${inp("num","Nummer i serien")}
       ${inp("added","Tillagd","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"')}
-      <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)!=="novella"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option></select></label>
+      <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)==="bok"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option><option value="fakta" ${kindOf(b)==="fakta"?"selected":""}>Fakta</option></select></label>
       `:""}
       ${!b.series&&seriesOf(b)?`<p class="small muted" style="grid-column:1/-1;margin:0">Förslag från ${esc(seriesOf(b).src||"Series-fliken")}: <b>${esc(seriesOf(b).name)}</b> <button type="button" class="btn small" data-act="useseries" style="font-size:13px;padding:4px 8px">Använd</button></p>`:""}
       <label>Format<select id="e_format">${[...new Set(["","EPUB","Bok",b.format||""])].map(v=>`<option value="${esc(v)}" ${String(b.format||"")===v?"selected":""}>${v==="Bok"?"Fysisk bok":v||"–"}</option>`).join("")}</select></label>
@@ -2166,7 +2255,7 @@ async function movePlan(title, to){
 function goodreadsUrl(b){ return "https://www.goodreads.com/search?q="+encodeURIComponent(b.isbn&&/^\d{10,13}$/.test(String(b.isbn).replace(/-/g,""))?String(b.isbn).replace(/-/g,""):((b.title||"")+" "+(b.author||"")).trim()); }
 function bookFacts(b){
   const lang=langName(b.lang), orig=langName(b.origLang);
-  return [b.year, b.pages?b.pages+" sidor":"", lang&&orig&&lang!==orig?lang+" (från "+orig.toLowerCase()+")":lang, GENDER[b.gender]||"", kindOf(b)==="novella"?"Novell":"Roman", b.isbn?"ISBN "+b.isbn:""].filter(Boolean).join(" · ");
+  return [b.year, b.pages?b.pages+" sidor":"", lang&&orig&&lang!==orig?lang+" (från "+orig.toLowerCase()+")":lang, GENDER[b.gender]||"", kindOf(b)==="novella"?"Novell":kindOf(b)==="fakta"?"Fakta":"Roman", b.isbn?"ISBN "+b.isbn:""].filter(Boolean).join(" · ");
 }
 function genreBlock(b){
   const sg=genreSuggest(b);
@@ -2552,6 +2641,21 @@ function yymm(d){ return String(d.getFullYear()).slice(2)+String(d.getMonth()+1)
 function planLabel(k){ return MON_SV_LONG[+k.slice(2)-1]+" 20"+k.slice(0,2); }
 function findBook(title){ const t=norm(title); return t?S.books.find(b=>norm(b.title)===t):null; }
 function planView(){ return S.planKey ? planMonthView() : planYearView(); }
+// Is a month fuller than you usually manage? Unread pages in the month's plan (plus what is left of the book you are
+// reading, for the current month) in days at your pace for each book's language, against the days in the month
+// (only the days left for the current month). Yellow over 30 %, red over 60 %.
+function planLoad(k){
+  const now=new Date(), kNow=yymm(now); if(k<kNow) return null;
+  const y=2000+ +k.slice(0,2), m=+k.slice(2)-1; const dim=new Date(y,m+1,0).getDate();
+  const days=k===kNow?dim-now.getDate()+1:dim;
+  const books=(S.plans[k]||[]).map(it=>findBook(it.title)).filter(b=>b && ["tbr","reading"].includes(phase(b)));
+  if(k===kNow) S.books.filter(b=>phase(b)==="reading").forEach(b=>{ if(!books.includes(b)) books.push(b); });
+  let need=0, pages=0;
+  for(const b of books){ const P=+b.pages||0; if(!P) continue; const left=phase(b)==="reading"?P*(1-((readingInfo(b).pct||0)/100)):P; const pc=paceFor(b.lang,b.id); if(!pc) return null; need+=left/pc; pages+=left; }
+  const base=paceFor("",null); if(!base||!days) return null;
+  const ratio=need/days; const level=ratio>1.6?"red":ratio>1.3?"yellow":null;
+  return {level, pages:Math.round(pages/50)*50, can:Math.round(base*days/50)*50};
+}
 function planYearView(){
   const now=new Date(); const Y=S.planYear||now.getFullYear(); const nowK=yymm(now);
   const yy=String(Y).slice(2);
@@ -2562,7 +2666,7 @@ function planYearView(){
     yBooks+=items.length; yPages+=pages;
     const cls=k===nowK?"now":(k<nowK?"past":"");
     return `<div class="mon ${cls}" data-planmonth="${k}" data-drop="month" role="button" tabindex="0">
-      <h3>${name.charAt(0).toUpperCase()+name.slice(1)}<small>${items.length?items.length+" st · "+fmtN(pages)+" s.":""}</small></h3>
+      <h3>${name.charAt(0).toUpperCase()+name.slice(1)}<small>${items.length?items.length+" st · "+fmtN(pages)+" s.":""}${(()=>{ const L=items.length?planLoad(k):null; return L&&L.level?`<span class="gdot" style="background:${GCOL[L.level]};margin:0 0 0 6px;width:9px;height:9px" title="Mer än du brukar hinna: ca ${fmtN(L.pages)} sidor kvar, du brukar hinna ca ${fmtN(L.can)}."></span>`:""; })()}</small></h3>
       ${items.length?`<ul>${rows.slice(0,6).join("")}${rows.length>6?`<li class="muted">+${rows.length-6} till</li>`:""}</ul>`:`<span class="muted small">Inget planerat</span>`}
     </div>`;
   }).join("");
@@ -2718,6 +2822,7 @@ document.addEventListener("click", async e=>{
         pct=Math.max(0,Math.min(100,Math.round(pct*10)/10)); S.progressFor=null;
         const pr={pct, date:todayISO()}; b.progress=pr; render();
         if(await batchUpdate({[b.id]:{progress:pr}})) toast(Math.round(pct)+" % läst."); return; }
+      case "goalpreview": { S.goalPreview=!S.goalPreview; try{ localStorage.setItem("goalPreview",S.goalPreview?"1":""); }catch(_){} render(); return; }
       case "homefinish": { openBook(d.id); readForm(); S.edit.dropped=null; S.edit.progress={pct:100, date:todayISO()}; setEdit({read:todayISO()}); S.edit.reread=false; if(!S.edit.started) setEdit({started:todayISO()}); if(S.edit.status==="Gav upp") setEdit({status:""});
         saveBook(false).then(()=>{ renderModal(); toast("Markerad som läst. Sätt gärna ett betyg."); }); return; }
       case "homedrop": { openBook(d.id); S.dropAsk=true; renderModal(); return; }
