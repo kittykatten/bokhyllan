@@ -1744,7 +1744,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.1 (b23)";
+const APP_VERSION = "v1.3.2 (b24)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1976,20 +1976,25 @@ async function applyProposals(which, alsoTbr){
 }
 // Unread books whose old status/source can't be turned into Tillgång on their own. Gone once Tillgång is saved or hidden.
 function avReview(){ const ign=S.cleanIgnore||{};
-  return S.books.filter(b=>["tbr","reading"].includes(phase(b)) && !Array.isArray(b.avail) && !ign["av:"+b.id]).map(b=>{
+  const keep=S.avKeep||{};
+  return S.books.filter(b=>["tbr","reading"].includes(phase(b)) && (!Array.isArray(b.avail)||keep[b.id]) && !ign["av:"+b.id]).map(b=>{
+    if(keep[b.id]) return {...keep[b.id], b};
     const st=b.status||"", src=String(b.source||"").trim(); const lib=src&&!["Köpt","Lånad","Lokal fil"].includes(src)?src:"";
     if(st==="Waitlist") return lib?{b, why:"Waitlist på "+lib+". Står du i kö, finns den, eller notify?", lib, opts:[["finns","Finns"],["ko","I kö"],["notify","Notify"],["lan","Lånad"]]}:{b, why:"Waitlist utan bibliotek. Var finns den?", pick:"finns"};
     if(st==="Lånad" && !lib && !isBok(b)) return {b, why:"Lånad, men inget bibliotek angivet. Var är den lånad?", pick:"lan"};
     if((st==="On hold"||st==="Suspended") && !lib) return {b, why:(st==="On hold"?"I kö":"Pausad kö")+", men inget bibliotek angivet. Var?", pick:"ko"};
     if(b.libby==="notify" && !lib) return {b, why:"Notify i Libby, men inget bibliotek angivet. Var?", pick:"notify"};
     if(st==="Ska lånas" && !lib) return {b, why:"Ska lånas. Var finns den?", pick:"finns"};
-    return null; }).filter(Boolean); }
+    return null; }).filter(Boolean).map(r=>{ if(!keep[r.b.id]) S.avKeep={...(S.avKeep||{}), [r.b.id]:{why:r.why, lib:r.lib, opts:r.opts, pick:r.pick||"finns"}}; return r; }); }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames();
   return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Välj det som gäller, så sparas det under Tillgång. Öppna boken för fler val.</p>`+L.slice(0,200).map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="av:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button></div>
+    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b>${Array.isArray(r.b.avail)?`<button class="chip" data-act="avdone" data-id="${esc(r.b.id)}" style="background:var(--accent);color:#fff;border-color:var(--accent)">Klar</button>`:`<button class="chip" data-ignore="av:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button>`}</div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
-    <div class="chips">${r.opts?r.opts.map(([v,l])=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}">${l}</button>`).join(""):libs.map(n=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}">${esc(n)}</button>`).join("")}</div></div>`).join(""));
+    ${(()=>{ const av=Array.isArray(r.b.avail)?r.b.avail:[]; const at=n=>av.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(n));
+      const stateRow=r.opts?`<div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="small" style="width:90px">${esc(r.lib)}</span><div class="chips">${r.opts.map(([v,l])=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}" aria-pressed="${!!(at(r.lib)&&at(r.lib).type===v)}">${l}</button>`).join("")}</div></div>`:"";
+      const others=libs.filter(n=>!r.opts||norm(n)!==norm(r.lib));
+      return stateRow+`<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${!!at(n)}">${esc(n)}</button>`).join("")}</div></div>`; })()}</div>`).join(""));
 }
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
@@ -3065,11 +3070,14 @@ document.addEventListener("click", async e=>{
         const list=S.libs.map(l=>({...l})); const i=list.findIndex(l=>norm(l.name)===norm(name)); const v={days:+g("days")||0, holds:+g("holds")||0, loans:+g("loans")||0};
         if(i>=0){ if(list[i].active!==false){ toast(name+" finns redan."); return; } list[i]={...list[i], ...v, active:true}; } else list.push({name, ...v, validTo:""});
         try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); S.libs=list; toast(name+" är tillagt."); render(); }catch(e){ dbFail(e); } return; }
+      case "avdone": { const k={...(S.avKeep||{})}; delete k[d.id]; S.avKeep=k; render(); return; }
       case "avfix": { const b=S.books.find(x=>x.id===d.id); if(!b) return; const st=b.status;
+        const cur=Array.isArray(b.avail)?b.avail.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib)):null;
+        if(cur && cur.type===d.v){ await saveAvail(b, b.avail.filter(x=>x!==cur)); return; }   // same choice again = off
         const e={id:uid("a"), type:d.v, lib:d.lib};
         if(d.v==="ko") Object.assign(e,{weeks:b.holdWeeks||"", set:b.holdSet||todayISO(), paused:st==="Suspended"});
         if(d.v==="lan") Object.assign(e,{loaned:b.loaned||todayISO(), due:b.due||""});
-        const list=availOf(b).filter(x=>!(LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib))).concat([e]);
+        const list=(Array.isArray(b.avail)?b.avail:availOf(b)).filter(x=>!(LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib))).concat([e]);
         if(await saveAvail(b, list, d.v==="notify"?{libby:"notify"}:{})) toast(b.title+": "+availLabel(e)+" · "+d.lib); return; }
       case "avlib": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm();
         const list=availOf(b), old=list.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib)); if((old?old.type:"")===d.v) return;

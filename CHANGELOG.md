@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
+## v1.3.2 – 30 november 2026
+
+- Inkorgen, Tillgång att se över: det går att välja flera bibliotek per bok. Ett klick till på samma val tar bort det. Boken ligger kvar tills du trycker Klar.
+
 ## v1.3.1 – 30 november 2026
 
 - Hem: översta raden är som förut (böcker, sidor, månadens plan, listan, läsmål). Läsmålen syns bara som en rad i sista kortet, t.ex. "5 av 7 i fas", inte som en ruta per mål.
