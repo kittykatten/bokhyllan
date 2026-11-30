@@ -4,12 +4,12 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
-## v1.3 – beta (b14), 30 november 2026
+## v1.3 – beta (b15), 30 november 2026
 
 Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 
 - Läsmål på Hem, Plan och Statistik (romaner, backlog, språk, prisböcker, fakta), staplar med planerade böcker och prick för överfulla månader.
-- Facklitteratur är en genre (en ruta under Redigera), inte en typ. Räknas som vanliga böcker i totalen.
+- Genre går att välja själv under Redigera (Skönlitteratur, Historisk roman, Deckare & thriller, Fantasy, Science fiction, Skräck, Facklitteratur, gärna flera). Egen genre går före den hämtade. Facklitteratur räknas som vanliga böcker i totalen.
 - Tillgång per bibliotek på bokkortet: – / Finns / Notify / I kö / Lånad per bibliotek, och Lokal fil och Fysisk bok (Köpt / Lånad / Annat). Ingen befintlig information skrivs om; Tillgång sparas först när du ändrar den.
 - Börja läsa och Läst klart frågar hur du läser boken när det finns flera sätt.
 - Hem visar lån och köer, inte Notify.
@@ -22,6 +22,7 @@ Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
 - Böcker: Libby-listan borttagen (Status täcker den), "Har tillgång till nu" ligger bredvid de andra listorna, "Alla typer". Bara aktiva bibliotek i biblioteksfiltret.
 - ISBN visas inte längre. Raden "Genre: ingen uppgift" visas inte.
 - Kanske är en ruta på bokkortet.
+- Statistik: Format och Författarens kön visas som en delad stapel med andelar. Klick visar böckerna.
 - Statistik, Källa: format och varifrån, t.ex. "EPUB från Broward", "Bok, köpt".
 
 ## v1.2.2 – 30 november 2026

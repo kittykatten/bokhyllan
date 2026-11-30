@@ -15,6 +15,7 @@
 /* Layout: one-screen app. Top bar + tabs (bottom bar on phones), content scrolls. */
 :root{
   --bg:#f5f6f3; --surface:#ffffff; --ink:#1b2420; --muted:#5f6b66; --line:#dde2de;
+  --seg1:#0b8f60; --seg2:#e0841f; --seg3:#3f7fd0;
   --accent:#1d5c4d; --accent-soft:#e2eee9; --star:#b7841a; --nov:#4f9a86; --nov-now:#d6aa4f;
   --good:#2f7a3f; --warn:#a86a0c; --bad:#a23b3b; --info:#355f8c;
   --display:"Literata", Georgia, "Times New Roman", serif;
@@ -24,14 +25,14 @@
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#121815; --surface:#1a221e; --ink:#e7ece9; --muted:#9aa8a1; --line:#2c3732;
-    --accent:#6fc2a9; --accent-soft:#203a32; --star:#e2b44c; --nov:#2f7563; --nov-now:#9c7a2c;
+    --seg1:#2fae80; --seg2:#d98424; --seg3:#6a9ae8; --accent:#6fc2a9; --accent-soft:#203a32; --star:#e2b44c; --nov:#2f7563; --nov-now:#9c7a2c;
     --good:#7cc98a; --warn:#e3a74a; --bad:#e58a8a; --info:#8ab4e0;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#121815; --surface:#1a221e; --ink:#e7ece9; --muted:#9aa8a1; --line:#2c3732;
-  --accent:#6fc2a9; --accent-soft:#203a32; --star:#e2b44c; --nov:#2f7563; --nov-now:#9c7a2c;
+  --seg1:#2fae80; --seg2:#d98424; --seg3:#6a9ae8; --accent:#6fc2a9; --accent-soft:#203a32; --star:#e2b44c; --nov:#2f7563; --nov-now:#9c7a2c;
   --good:#7cc98a; --warn:#e3a74a; --bad:#e58a8a; --info:#8ab4e0;
   color-scheme: dark;
 }
@@ -136,6 +137,8 @@ input[type=search]{flex:1;min-width:180px}
 .chart .bar:hover{opacity:.8}
 .chart .grid{stroke:var(--line)}
 .hbars{display:flex;flex-direction:column;gap:6px}
+.segbar{display:flex;gap:2px;height:22px;margin:4px 0 10px} .segbar .seg{border-radius:4px;min-width:4px;cursor:pointer}
+.seglegend{display:flex;flex-wrap:wrap;gap:4px 10px} .segkey{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 6px;cursor:pointer} .segkey:hover,.segkey[aria-pressed="true"]{background:var(--accent-soft)} .segkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .hbar{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:14px}
 .hbar .track{height:12px;background:var(--accent-soft);border-radius:4px;overflow:hidden}
 .hbar .fill{height:100%;background:var(--accent);border-radius:0 4px 4px 0}
@@ -335,6 +338,7 @@ function seriesInfo(b){
 }
 function gcFor(b){ const t=norm(b.title); return S.gc.find(g=>norm(g.title)===t); }
 function genreSuggest(b){
+  if(Array.isArray(b.genres) && b.genres.length) return {list:b.genres, src:""};
   const g=gcFor(b); if(g && GC_GENRE[String(g.category||"").toLowerCase()]) return {list:[GC_GENRE[g.category.toLowerCase()]], src:"Goodreads Choice"};
   const m=S.ol[b.id]; if(m && m.genres && m.genres.length) return {list:m.genres, src:"Open Library"};
   return null;
@@ -379,7 +383,7 @@ function fixSeriesName(name, lang){
   return n.charAt(0).toUpperCase()+n.slice(1);
 }
 function isNumLike(v){ return /^\s*\d+([.,]\d+)?(\s*-\s*\d+)?(\s*\/\s*(\d+|\?))?\s*$/.test(String(v||"")); }
-function isFaktaBook(b){ return !!b.fakta || b.type==="fakta"; }
+function isFaktaBook(b){ return (Array.isArray(b.genres)&&b.genres.includes("Facklitteratur")) || (!(Array.isArray(b.genres)&&b.genres.length) && (!!b.fakta || b.type==="fakta")); }
 function kindOf(b){ if(b.type && b.type!=="fakta") return b.type; if(b.kind==="novella") return "novella"; return (+b.pages && +b.pages<160) ? "novella" : "bok"; }
 function seriesLink(name,label){ return `<button type="button" class="alink" data-gotoseries="${esc(name)}" title="Visa serien">${esc(label||name)}</button>`; }
 function authorsLinks(str){ return String(str||"").split(/,\s*(?=[A-ZÅÄÖ][a-zåäö])/).map(a=>authorLink(a.trim())).join(", "); }
@@ -1732,7 +1736,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3 beta (b14)";
+const APP_VERSION = "v1.3 beta (b15)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2072,7 +2076,7 @@ function renderModal(){
     ${b.id&&seriesOf(b)?`<div class="small">Serie: ${seriesLink(seriesOf(b).name, seriesOf(b).name+(seriesOf(b).num?" "+numLabel(seriesOf(b).num):""))}</div>`:""}
     ${b.reread&&!b.read?`<div class="small muted"><b>Läses om.</b></div>`:""}
     ${b.id&&S.editMeta?`<div class="small"><span class="muted">Tidigare läst:</span> ${(b.reads||[]).map((r,i)=>`<button type="button" class="chip" data-act="rmread" data-i="${i}" title="Ta bort den här läsningen">Ta bort ${esc(fmtDate(r.read))}</button>`).join(" ")||`<span class="muted">–</span>`}
-      <div class="row" style="margin-top:6px;gap:6px"><input id="e_addread" placeholder="ÅÅÅÅ, ÅÅÅÅ-MM eller ÅÅÅÅ-MM-DD" style="max-width:240px" aria-label="Lägg till tidigare läsning"><button type="button" class="btn small" data-act="addread">Lägg till läsning</button></div></div>`:""}
+      <div class="row" style="margin-top:6px;gap:6px"><input id="e_addread" placeholder="t.ex. 2014 eller 2014-05" style="max-width:200px" aria-label="Lägg till tidigare läsning"><button type="button" class="btn small" data-act="addread">Lägg till läsning</button></div></div>`:""}
     ${b.id?genreBlock(b):""}
     ${b.id&&showRating(b)?ratingBlock(b):""}
     ${b.id?"":`<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
@@ -2097,7 +2101,7 @@ function renderModal(){
       ${inp("num","Nummer i serien")}
       ${inp("added","Tillagd","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"')}
       <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)==="bok"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option></select></label>
-      <label class="row" style="flex-direction:row;align-items:center;gap:8px;align-self:end"><input type="checkbox" id="e_fakta" ${isFaktaBook(b)?"checked":""}> Facklitteratur</label>
+      <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${GENRES.map(g=>`<button type="button" class="chip" data-act="gtoggle" data-g="${esc(g)}" aria-pressed="${genresOf(b).includes(g)}">${esc(g)}</button>`).join("")}</div></div>
       `:""}
       ${!b.series&&seriesOf(b)?`<p class="small muted" style="grid-column:1/-1;margin:0">Förslag från ${esc(seriesOf(b).src||"Series-fliken")}: <b>${esc(seriesOf(b).name)}</b> <button type="button" class="btn small" data-act="useseries" style="font-size:13px;padding:4px 8px">Använd</button></p>`:""}
       ${b.id&&["tbr","reading"].includes(phase(b))?availCard(b):`
@@ -2433,7 +2437,7 @@ function bookFacts(b){
 function genreBlock(b){
   const sg=genreSuggest(b);
   if(isFaktaBook(b) && !(sg&&sg.list.includes("Facklitteratur"))) return `<div class="row small"><span class="muted">Genre:</span><span class="genre">Facklitteratur</span>${sg?sg.list.map(g=>`<span class="genre">${esc(g)}</span>`).join(""):""}</div>`;
-  return sg ? `<div class="row small"><span class="muted">Genre:</span>${sg.list.map(g=>`<span class="genre">${esc(g)}</span>`).join("")}<span class="muted">enligt ${esc(sg.src)}</span></div>`
+  return sg ? `<div class="row small"><span class="muted">Genre:</span>${sg.list.map(g=>`<span class="genre">${esc(g)}</span>`).join("")}${sg.src?`<span class="muted">enligt ${esc(sg.src)}</span>`:""}</div>`
             : "";
 }
 // Rating is only asked for books read from 2026 on (or ones already rated / being read now).
@@ -2463,7 +2467,6 @@ function readForm(){
   const b=S.edit; const g=k=>{ const el=$("#e_"+k); return el?el.value.trim():b[k]; };
   for(const k of ["title","author","gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","isbn","libby","loaned","release","holdWeeks"]) b[k]=g(k);
   { const el=$("#e_plan"); if(el) b.plan=el.value; }
-  { const el=$("#e_fakta"); if(el) b.fakta=el.checked; }
   { const el=$("#e_maybe"); if(el && el.checked!==isMaybe(b)) b.maybe=el.checked; }
   { const el=$("#e_type"); if(el){ const auto=kindOf({...b,type:""}); b.type = el.value===auto ? "" : el.value; } }
   b.year = g("year")?+g("year"):""; b.pages=g("pages")?+g("pages"):"";
@@ -2531,6 +2534,13 @@ function vbars(data, opts={}){
 }
 function niceStep(max){ const raw=max/4; const p=Math.pow(10,Math.floor(Math.log10(raw))); const n=raw/p; return (n<=1?1:n<=2?2:n<=5?5:10)*p; }
 function fmtN(v){ return Math.round(v).toLocaleString("sv-SE"); }
+// One whole split into a few parts (Format, Författarens kön): one bar, names and numbers below.
+function segbar(entries, total, id){
+  entries=entries.filter(e=>e[1]>0); const sum=entries.reduce((a,e)=>a+e[1],0)||1;
+  const key=(k,kk)=>id+"|"+(kk!=null?kk:k);
+  return `<div class="segbar" role="img" aria-label="${esc(entries.map(([k,v])=>k+" "+v).join(", "))}">${entries.map(([k,v,kk],i)=>`<div class="seg click" data-drill="${esc(key(k,kk))}" style="flex:${v};background:var(--seg${i%3+1})" title="${esc(k)}: ${v} (${Math.round(v/sum*100)} %) · klicka för att se böckerna"></div>`).join("")}</div>
+    <div class="seglegend">${entries.map(([k,v,kk],i)=>`<button type="button" class="segkey" data-drill="${esc(key(k,kk))}" aria-pressed="${S.statDrill===key(k,kk)}"><i style="background:var(--seg${i%3+1})"></i>${esc(k)} ${v} <span class="muted">${Math.round(v/sum*100)} %</span></button>`).join("")}</div>`;
+}
 function hbars(entries, total, id){
   const max=Math.max(1,...entries.map(e=>e[1]));
   return `<div class="hbars">${entries.map(([k,v,key])=>`<div class="hbar${id?" click":""}" ${id?`data-drill="${esc(id+"|"+(key!=null?key:k))}" role="button" tabindex="0" aria-pressed="${S.statDrill===id+"|"+(key!=null?key:k)}"`:""} title="${esc(k)}: ${v}${total?` (${Math.round(v/total*100)} %)`:""}${id?" · klicka för att se böckerna":""}"><span class="lab">${esc(k)}</span><span class="track"><span class="fill" style="width:${v/max*100}%;display:block"></span></span><span class="num">${v}</span></div>`).join("")}</div>`;
@@ -2625,11 +2635,11 @@ function statsView(){
   ${base.length?`<div class="grid2">
     <div class="card"><div class="sec-h"><h3>Språk jag läste på</h3></div>${hbars(tally(base,b=>langName(b.lang)),base.length,"lang")}</div>
     <div class="card"><div class="sec-h"><h3>Originalspråk</h3></div>${hbars(tally(base,b=>langName(b.origLang)),base.length,"orig")}</div>
-    <div class="card"><div class="sec-h"><h3>Författarens kön</h3></div>${hbars(tally(base,b=>gl[b.gender]||""),base.length,"gender")}</div>
+    <div class="card"><div class="sec-h"><h3>Författarens kön</h3></div>${segbar(tally(base,b=>gl[b.gender]||""),base.length,"gender")}</div>
     <div class="card"><div class="sec-h"><h3>Utgivningsdecennium</h3></div>${hbars(decEntries,base.length,"dec")}</div>
-    <div class="card"><div class="sec-h"><h3>Genre</h3></div>${hbars(tally(base.flatMap(b=>genresOf(b).map(g=>({g}))),x=>x.g,10),base.length,"genre")}<p class="muted small">Från Goodreads Choice eller Open Library. En bok kan ha två genrer, och böcker utan uppgift räknas inte.</p></div>
+    <div class="card"><div class="sec-h"><h3>Genre</h3></div>${hbars(tally(base.flatMap(b=>genresOf(b).map(g=>({g}))),x=>x.g,10),base.length,"genre")}<p class="muted small">Din egen genre om du satt en, annars från Goodreads Choice eller Open Library. En bok med flera genrer räknas i alla. En bok kan ha två genrer, och böcker utan uppgift räknas inte.</p></div>
     <div class="card"><div class="sec-h"><h3>Källa</h3></div>${hbars(tally(base,srcLabel),base.length,"source")}</div>
-    <div class="card"><div class="sec-h"><h3>Format</h3></div>${hbars(tally(base,DIM.format),base.length,"format")}</div>
+    <div class="card"><div class="sec-h"><h3>Format</h3></div>${segbar(tally(base,DIM.format),base.length,"format")}</div>
     <div class="card"><div class="sec-h"><h3>Mest lästa författare</h3></div>${hbars(tally(base,DIM.author,10,true),base.length,"author")}</div>
     <div class="card"><div class="sec-h"><h3>Betyg</h3></div>${hbars([5,4,3,2,1].map(r=>[stars(r),base.filter(b=>ratingOf(b)&&Math.round(ratingOf(b))===r).length,String(r)]),base.length,"rating")}<p class="muted small">${base.filter(b=>!b.rating && String(b.read)>=RATING_FROM).length} lästa sedan november 2026 utan betyg</p></div>
     ${listYearCard(sel)}
@@ -3024,6 +3034,7 @@ document.addEventListener("click", async e=>{
           rest=rest.concat([e]); }
         if(d.v==="notify") extra.libby="notify"; else if(b.libby==="notify" && !rest.some(x=>x.type==="notify")) extra.libby=d.v?"ja":"";
         await saveAvail(b, rest, extra); return; }
+      case "gtoggle": { const b=S.edit; if(!b) return; readForm(); const cur=genresOf(b); b.genres=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; b.fakta=b.genres.includes("Facklitteratur"); if(b.type==="fakta") b.type=""; renderModal(); return; }
       case "avopen": { readForm(); S.avOpen=[...(S.avOpen||[]), d.lib]; renderModal(); return; }
       case "avown": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm(); const list=availOf(b);
         await saveAvail(b, list.some(x=>x.type===d.t)?list.filter(x=>x.type!==d.t):list.concat([{id:uid("a"), type:d.t, how:""}])); return; }
