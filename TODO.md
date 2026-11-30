@@ -16,6 +16,7 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
+- Inkorgen: byt namn på Dölj till något tydligare (förslag: "Visa inte igen"). Den ändrar inget på boken, den tar bara bort förslaget från Inkorgen för gott. Att inte välja något alls = boken ligger kvar till nästa gång.
 - Genreförslag (t.ex. Facklitteratur) från Google Books kategorier via Inkorgen.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 - Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, till Inkorgen för godkännande (som Hugo och Nebula). Vinnarna utses 3 december (påminnelse 4 december).
