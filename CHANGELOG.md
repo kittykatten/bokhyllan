@@ -10,30 +10,41 @@ Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md]
 
 ## v1.3 – 30 november 2026
 
-- Läsmål på Hem, Plan och Statistik (romaner, backlog, språk, prisböcker, fakta), staplar med planerade böcker och prick för överfulla månader.
-- Genre går att välja själv under Redigera (Skönlitteratur, Historisk roman, Mystery & thriller, Fantasy, Science fiction, Skräck, Facklitteratur, gärna flera, och egna genrer). Egen genre går före den hämtade. Facklitteratur räknas som vanliga böcker i totalen.
-- Tillgång per bibliotek på bokkortet: – / Finns / Notify / I kö / Lånad per bibliotek, och Lokal fil och Fysisk bok (Köpt / Lånad / Annat). Ingen befintlig information skrivs om; Tillgång sparas först när du ändrar den.
-- Börja läsa och Läst klart frågar hur du läser boken när det finns flera sätt. Läst klart frågar också när ingen tillgång är ifylld (bibliotek, lokal fil, fysisk bok eller Vet inte).
-- Tidigare läst syns bara när det finns en, annars en knapp "Lägg till en tidigare läsning". Knappen heter Spara.
-- Förhandsvisningen av läsmålen står som förhandsvisning på Hem.
-- Läsmål i Plan är ihopfällda som standard med en rad sammanfattning; appen minns om du fäller ut dem. Ett år som inte har börjat visar "Börjar 1 januari" i stället för klara mål.
-- Hem visar lån och köer, inte Notify.
-- Läsmål: sidmålet är romanmålet × ditt snitt i sidor per roman de tre senaste åren (står under stapeln). Originalspråk: fyra olika, vilka som helst.
-- Plan, året: rutan "av dem lästa" är nu "kvar att läsa". Plan tittar framåt, Statistik bakåt.
-- Lästa böcker: bara Format och Källa under Redigera (Status och Libby behövs inte). Fysisk bok kan ha källan Annat.
-- Fysisk bok kan vara Ska köpas. Valet Plan på bokkortet är borttaget.
-- Läst klart behåller hur du läste boken: källa (bibliotek, Lokal fil, Köpt, Lånad), format (EPUB eller fysisk bok) och lånedatum. Statistik har ett nytt kort, Format.
-- Bibliotek: Lägg till bibliotek. Köer och lån räknas per bibliotek.
-- Böcker: Status hämtas från Tillgång (Lånad, I kö, Pausad kö, Notify, Finns på bibliotek, Lokal fil finns, Bok finns, Ska köpas, Kanske, Ingen tillgång). Nytt filter per bibliotek.
-- Waitlist betyder att boken finns på biblioteket (med kö på titeln) och visas som Finns.
-- Tillgång visar bara bibliotek med något ifyllt; övriga ligger som knappar under "Andra bibliotek".
-- Böcker: Libby-listan borttagen (Status täcker den), "Har tillgång till nu" ligger bredvid de andra listorna, "Alla typer". Bara aktiva bibliotek i biblioteksfiltret.
+**Tillgång**
+- Bokkortet har en del Tillgång med en rad per bibliotek: – / Finns / Notify / I kö / Lånad. I kö har väntetid i veckor och Pausad, Lånad har lånedatum och återlämningsdag. Bara bibliotek med något ifyllt visas; övriga ligger som knappar under "Andra bibliotek".
+- Under Annat: Lokal fil och Fysisk bok (Köpt, Lånad, Annat, och för fysisk bok även Ska köpas).
+- Kanske är en ruta längst ner i Tillgång.
+- Waitlist betyder att boken finns på biblioteket med kö på titeln, och visas som Finns.
+- Ingen gammal information skrivs om. Tillgång läses fram ur status och källa och sparas först när du ändrar något.
+- Börja läsa och Läst klart frågar hur du läser boken när det finns flera sätt. Läst klart frågar också när ingenting är ifyllt (bibliotek, lokal fil, fysisk bok eller Vet inte). Svaret blir Källa och Format.
+- Läst klart behåller källa, format och lånedatum. Biblioteksrader tas bort, lokal fil och fysisk bok ligger kvar.
+- Lästa böcker visar bara Format och Källa under Redigera.
+- Inkorgen: sektionen "Tillgång att se över" för olästa böcker där den gamla statusen inte räcker (Waitlist, Lånad eller kö utan bibliotek, Ska lånas utan bibliotek). Ett klick sparar.
+
+**Böcker och bibliotek**
+- Status i Böcker hämtas från Tillgång: Lånad, I kö, Pausad kö, Notify, Finns på bibliotek, Lokal fil finns, Bok finns, Ska köpas, Kanske, Ingen tillgång.
+- Nytt filter per bibliotek (bara aktiva bibliotek). "Har tillgång till nu" ligger bredvid de andra listorna. Libby-listan är borttagen. Typlistan börjar med "Alla typer".
+- Hem, Lån och köer: bara lån och köer, inte Notify.
+- Bibliotek: Lägg till bibliotek (namn, lånetid, köplatser, lån). Köer och lån räknas per bibliotek från Tillgång.
+
+**Genre**
+- Genre väljs under Redigera: Skönlitteratur, Historisk roman, Mystery & thriller, Fantasy, Science fiction, Skräck, Facklitteratur, och egna genrer. Flera går bra. Egen genre går före den hämtade (Goodreads Choice, Open Library).
+- En bok med flera genrer räknas i alla.
+
+**Läsmål (från 2027)**
+- 50 romaner, sidor (romanmålet × ditt snitt per roman de tre senaste åren), listan ska inte växa, 10 från backloggen, fyra originalspråk, 6 prisböcker, 2 facklitteratur.
+- Plan: kortet Läsmål, ihopfällt som standard med en rad sammanfattning. Ett år som inte har börjat visar "Börjar 1 januari".
+- Hem: sista kortet i översta raden visar "5 av 7 i fas" (mot årets slut "klara").
+- Plan: en gul eller röd prick efter sidantalet när en månad har för mycket.
+
+**Plan och Statistik**
+- Plan, året: "kvar att läsa" i stället för "av dem lästa". Plan tittar framåt, Statistik bakåt.
+- Statistik: Språk jag läste på, Format och Författarens kön är delade staplar med andelar. Nytt kort Format. Källa visar bibliotekets namn, Lokal fil, Köpt bok eller Lånad bok.
+- Statistik: korten under Fördelning går att dra till ny plats på datorn. Ordningen gäller på alla enheter.
+
+**Övrigt**
+- Tidigare läst syns bara när det finns en; annars en knapp "Lägg till en tidigare läsning".
 - ISBN visas inte längre. Raden "Genre: ingen uppgift" visas inte.
-- Kanske är en ruta på bokkortet.
-- Statistik: korten under Fördelning går att flytta genom att dra dem (på datorn). Ordningen sparas och gäller på alla enheter.
-- Statistik: Språk jag läste på, Format och Författarens kön visas som en delad stapel med andelar. Klick visar böckerna.
-- Statistik, Källa: bibliotekets namn, Lokal fil, Köpt bok eller Lånad bok.
-- Inkorgen: ny sektion "Tillgång att se över" för olästa böcker där den gamla statusen inte räcker (Waitlist, Lånad eller kö utan bibliotek, Ska lånas utan bibliotek). Ett klick sparar Tillgång.
 
 ## v1.2.2 – 30 november 2026
 

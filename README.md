@@ -7,8 +7,10 @@ Min läslogg: böcker, serier, priser, månadsplan och statistik.
 - Data sparas i Firebase (Firestore) under det inloggade Google-kontot. Inga böcker eller personuppgifter ligger i det här repot.
 - Säkerhetskopia: Mer → Säkerhetskopia → Ladda ner säkerhetskopia.
 
+Versioner: [CHANGELOG.md](CHANGELOG.md). Önskemål och hur saker fungerar: [TODO.md](TODO.md). Versionsnumret syns under Mer.
+
 Filer:
 - `index.html` – hela appen
-- `beta/` – nästa version under test, släpps genom att kopieras till roten
+- `beta/` – nästa version under test (samma data). Släpps genom att kopieras till roten utan beta-märkningen (BETA-etiketten, `../`-sökvägarna och "beta" i versionen); `sw.js` får samma byggnummer.
 - `data/meta.json` – omslag, genrer och namnförslag från Open Library
 - `sw.js`, `manifest.webmanifest`, `icons/` – gör att appen kan installeras på telefonen
