@@ -1744,7 +1744,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.3 beta (b25)";
+const APP_VERSION = "v1.3.4 beta (b26)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1990,14 +1990,15 @@ function avReview(){ const ign=S.cleanIgnore||{};
     .sort((x,y)=>{ const a=keep[x.b.id], c=keep[y.b.id]; if(a&&c) return a.n-c.n; if(a) return -1; if(c) return 1; return String(x.b.title).localeCompare(String(y.b.title),"sv"); })
     .map(r=>{ if(!keep[r.b.id]){ S.avSeq=(S.avSeq||0)+1; keep[r.b.id]={why:r.why, lib:r.lib, opts:r.opts, pick:r.pick||"finns", n:S.avSeq}; S.avKeep=keep; } return r; }); }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
-  const libs=libNames();
-  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Välj det som gäller, så sparas det under Tillgång. Öppna boken för fler val.</p>`+L.slice(0,200).map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b>${Array.isArray(r.b.avail)?`<button class="chip" data-act="avdone" data-id="${esc(r.b.id)}" style="background:var(--accent);color:#fff;border-color:var(--accent)">Klar</button>`:`<button class="chip" data-ignore="av:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button>`}</div>
+  const libs=libNames(); const nDone=L.filter(r=>Array.isArray(r.b.avail)).length;
+  const doneBtn=nDone?`<button class="btn primary" data-act="avdoneall" style="margin:10px 0">Klar med ${nDone} ${nDone===1?"bok":"böcker"}</button>`:"";
+  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Välj det som gäller, det sparas direkt. Böckerna står kvar så att du kan välja fler bibliotek; tryck Klar när du är färdig så försvinner de du har valt för. Öppna boken för fler val.</p>`+doneBtn+L.slice(0,200).map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b>${Array.isArray(r.b.avail)?`<span class="small muted">Sparat</span>`:`<button class="chip" data-ignore="av:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button>`}</div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
     ${(()=>{ const av=Array.isArray(r.b.avail)?r.b.avail:[]; const at=n=>av.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(n));
       const stateRow=r.opts?`<div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="small" style="width:90px">${esc(r.lib)}</span><div class="chips">${r.opts.map(([v,l])=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}" aria-pressed="${!!(at(r.lib)&&at(r.lib).type===v)}">${l}</button>`).join("")}</div></div>`:"";
       const others=libs.filter(n=>!r.opts||norm(n)!==norm(r.lib));
-      return stateRow+`<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${!!at(n)}">${esc(n)}</button>`).join("")}</div></div>`; })()}</div>`).join(""));
+      return stateRow+`<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avfix" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${!!at(n)}">${esc(n)}</button>`).join("")}</div></div>`; })()}</div>`).join("")+doneBtn);
 }
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
@@ -3073,6 +3074,7 @@ document.addEventListener("click", async e=>{
         const list=S.libs.map(l=>({...l})); const i=list.findIndex(l=>norm(l.name)===norm(name)); const v={days:+g("days")||0, holds:+g("holds")||0, loans:+g("loans")||0};
         if(i>=0){ if(list[i].active!==false){ toast(name+" finns redan."); return; } list[i]={...list[i], ...v, active:true}; } else list.push({name, ...v, validTo:""});
         try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); S.libs=list; toast(name+" är tillagt."); render(); }catch(e){ dbFail(e); } return; }
+      case "avdoneall": { const k={...(S.avKeep||{})}; S.books.forEach(b=>{ if(k[b.id] && Array.isArray(b.avail)) delete k[b.id]; }); S.avKeep=k; render(); return; }
       case "avdone": { const k={...(S.avKeep||{})}; delete k[d.id]; S.avKeep=k; render(); return; }
       case "avfix": { const b=S.books.find(x=>x.id===d.id); if(!b) return; const st=b.status;
         const cur=Array.isArray(b.avail)?b.avail.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib)):null;
