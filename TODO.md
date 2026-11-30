@@ -1,6 +1,6 @@
 # Att göra längre fram
 
-Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar släpps direkt.
+Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar läggs först i betan och släpps först när Kitty har sagt ja, precis som allt annat.
 
 Inkorgen: allt som hittas hamnar där, aldrig direkt på listan. Varje sektion fungerar likadant: klicka i val (eller Dölj), inget sparas förrän du trycker Genomför/Godkänn, och listan står still medan du klickar.
 
