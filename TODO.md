@@ -16,5 +16,5 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 ## Senare
 - Genreförslag (t.ex. Facklitteratur) från Google Books kategorier via Inkorgen.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
-- Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, när vinnarna är klara (påminnelse 10 december).
+- Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, vinnarna utses 3 december (påminnelse 4 december).
 - Kanske: helt automatisk bevakning via GitHub med notiser (kräver Firebase-nyckel hos GitHub).
