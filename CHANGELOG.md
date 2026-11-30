@@ -4,6 +4,17 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar släpps direkt som v1.0.1, v1.0.2 och så vidare.
 
+## v1.3 – beta (b11), 30 november 2026
+
+Testas på https://kittykatten.github.io/bokhyllan/beta/ innan den släpps.
+
+- Läsmål på Hem, Plan och Statistik (romaner, backlog, språk, prisböcker, fakta), staplar med planerade böcker och prick för överfulla månader.
+- Ny typ Fakta. Räknas som vanliga böcker i totalen.
+- Tillgång per bibliotek på bokkortet: – / Finns / Notify / I kö / Lånad per bibliotek, och Lokal fil och Fysisk bok (Köpt / Lånad / Annat). Ingen befintlig information skrivs om; Tillgång sparas först när du ändrar den.
+- Börja läsa och Läst klart frågar hur du läser boken när det finns flera sätt.
+- Hem visar lån och köer, inte Notify.
+- Bibliotek: Lägg till bibliotek. Köer och lån räknas per bibliotek.
+
 ## v1.2.2 – 30 november 2026
 
 **Buggfix och återställning**
