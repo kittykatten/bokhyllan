@@ -1744,7 +1744,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.5 (b27)";
+const APP_VERSION = "v1.3.6 (b28)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1985,17 +1985,17 @@ function avReview(){ const ign=S.cleanIgnore||{};
     if(b.libby==="notify" && !lib) return {b, why:"Notify i Libby, men inget bibliotek angivet. Var?", pick:"notify"};
     if(st==="Ska lånas" && !lib) return {b, why:"Ska lånas. Var finns den?", pick:"finns"};
     return null; }).filter(Boolean).sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
-function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||Object.keys(d.libs||{}).length).length; }
+function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d.none||Object.keys(d.libs||{}).length).length; }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames(); const D=S.avDraft||{}; const n=avDraftCount();
   const btn=`<button class="btn primary" data-act="avapply" style="margin:10px 0" ${n?"":"disabled"}>Genomför ${n} ${n===1?"ändring":"ändringar"}</button>`;
-  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra) eller Dölj, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
+  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra), Inget bibliotek eller Dölj, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
     const stateRow=r.opts?`<div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="small" style="width:90px">${esc(r.lib)}</span><div class="chips">${r.opts.map(([v,l])=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}" aria-pressed="${on[r.lib]===v}">${l}</button>`).join("")}</div></div>`:"";
     const others=libs.filter(n=>!r.opts||norm(n)!==norm(r.lib));
     return `<div style="padding:8px 0;border-bottom:1px solid var(--line);${d.hide?"opacity:.5":""}">
     <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-act="avhide" data-id="${esc(r.b.id)}" aria-pressed="${!!d.hide}" title="Visa inte här igen">${d.hide?"Döljs":"Dölj"}</button></div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
-    ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}</div></div></div>`; }).join("")+btn);
+    ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}<button class="chip" data-act="avnone" data-id="${esc(r.b.id)}" aria-pressed="${!!d.none}" title="Finns inte på något av dina bibliotek">Inget bibliotek</button></div></div></div>`; }).join("")+btn);
 }
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
@@ -3072,11 +3072,13 @@ document.addEventListener("click", async e=>{
         if(i>=0){ if(list[i].active!==false){ toast(name+" finns redan."); return; } list[i]={...list[i], ...v, active:true}; } else list.push({name, ...v, validTo:""});
         try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); S.libs=list; toast(name+" är tillagt."); render(); }catch(e){ dbFail(e); } return; }
       case "avpick": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; const libs={...(cur.libs||{})};
-        if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; D[d.id]=cur; S.avDraft=D; render(); return; }
-      case "avhide": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.hide=!cur.hide; if(cur.hide) cur.libs={}; D[d.id]=cur; S.avDraft=D; render(); return; }
+        if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; cur.none=false; D[d.id]=cur; S.avDraft=D; render(); return; }
+      case "avnone": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.none=!cur.none; if(cur.none){ cur.libs={}; cur.hide=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
+      case "avhide": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.hide=!cur.hide; if(cur.hide){ cur.libs={}; cur.none=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avapply": { const D=S.avDraft||{}; const patches={}, hide=[]; let n=0;
         for(const [id,dr] of Object.entries(D)){ const b=S.books.find(x=>x.id===id); if(!b) continue;
           if(dr.hide){ hide.push("av:"+id); n++; continue; }
+          if(dr.none){ patches[id]={avail:availOf(b).filter(x=>!LIB_TYPES.includes(x.type))}; n++; continue; }
           const ch=Object.entries(dr.libs||{}); if(!ch.length) continue;
           let list=availOf(b).filter(x=>!(LIB_TYPES.includes(x.type) && ch.some(([l])=>norm(l)===norm(x.lib))));
           for(const [lib,v] of ch){ const e={id:uid("a"), type:v, lib};
