@@ -1555,7 +1555,7 @@ function goalData(Y){
   const monthsLeft=cur?Math.max(0,(new Date(to+"T23:00:00")-new Date(today+"T12:00:00"))/(30.44*864e5)):(today>to?0:12);
   // reads in the year (each read counts)
   const reads=[]; S.books.forEach(b=>{ if(phase(b)==="dnf") return; allReads(b).forEach(d=>{ if(String(d)>=from && String(d)<=to) reads.push({b,d}); }); });
-  const isNovel=b=>kindOf(b)!=="novella", isFakta=isFaktaBook;
+  const isNovel=b=>kindOf(b)!=="novella", isFakta=b=>isFaktaBook(b)||genresOf(b).includes("Biografi");   // the goal is for non-fiction: biographies count too
   const ISO=/^\d{4}-\d{2}-\d{2}$/;
   const wasBacklog=(b,d)=>{ const a=String(b.added||""); const st=ISO.test(b.started||"")&&b.started<=d?b.started:d; return ISO.test(a) && (new Date(st+"T12:00:00")-new Date(a+"T12:00:00"))/864e5>730; };
   const {pages:pm}=monthCounts(); const sumY=y=>(pm[y]||[]).reduce((a,c)=>a+c,0);
@@ -1591,7 +1591,7 @@ function goalData(Y){
     {key:"backlog", name:"Från backloggen", done:backlog, target:T.backlog, unit:"från backloggen", st:feas(backlog,T.backlog), plan:uniqP.filter(b=>wasBacklog(b,today)).length, bar:true},
     {key:"langs", name:"Fyra originalspråk", done:langDone, target:T.langs, unit:"originalspråk", st:feas(langDone,T.langs), langs:langSet, sv:hasSv, en:hasEn, others},
     {key:"prizes", name:"Prisböcker", done:prizeDone, target:T.prizes, unit:"prisböcker", st:feas(prizeDone,T.prizes), rows:prizeRows},
-    {key:"fakta", name:"Facklitteratur", done:fakta, target:T.fakta, unit:"facklitteratur", st:feas(fakta,T.fakta), plan:uniqP.filter(isFakta).length, bar:true}];
+    {key:"fakta", name:"Facklitteratur", done:fakta, target:T.fakta, unit:"facklitteratur", st:feas(fakta,T.fakta), plan:uniqP.filter(isFakta).length, bar:true, note:"Facklitteratur och biografier"}];
   return {Y, frac, goals, future:today<from, late:today>to||(cur&&new Date().getMonth()===11)};
 }
 const GCOL={done:"#3c9a5f",green:"#3c9a5f",yellow:"#d9a23a",red:"#c8553d",grey:"#b8bfbc"};
@@ -1749,7 +1749,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b36)";
+const APP_VERSION = "v1.3.8 beta (b37)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
