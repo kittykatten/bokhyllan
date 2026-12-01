@@ -348,7 +348,14 @@ function genreSuggest(b){
 }
 // All genres in use: the fixed list plus any you have added yourself.
 function allGenres(){ const own=new Set(); [...S.books, ...(S.edit?[S.edit]:[])].forEach(b=>(Array.isArray(b.genres)?b.genres:[]).forEach(g=>{ g=fixGenre(g); if(g && !GENRES.includes(g)) own.add(g); })); return [...GENRES, ...[...own].sort((a,b)=>a.localeCompare(b,"sv"))]; }
-function fixGenre(g){ return g==="Deckare & thriller"?"Mystery & thriller":String(g||"").trim(); }
+const GENRE_RENAME={"Deckare & thriller":"Mystery & thriller","Romace":"Romance"};
+function fixGenre(g){ g=String(g||"").trim(); return GENRE_RENAME[g]||g; }
+// Renamed genres are also fixed in the saved books, once (Kitty asked 1 dec: Romace → Romance).
+async function fixGenreNames(){ const cs=S.docs.cleanState||{}; if(cs.genreRename1 || !S.db || !S.loaded || S.isOwner===false) return;
+  const patches={}; S.books.forEach(b=>{ if(Array.isArray(b.genres) && b.genres.some(g=>GENRE_RENAME[g])) patches[b.id]={genres:[...new Set(b.genres.map(fixGenre))]}; });
+  if(Object.keys(patches).length && !await batchUpdate(patches)) return;
+  try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({genreRename1:true})); }catch(_){}
+  if(Object.keys(patches).length) toast(Object.keys(patches).length+" böcker: genren Romace heter nu Romance."); }
 function genresOf(b){ const s=genreSuggest(b); const l=s?[...new Set(s.list.map(fixGenre).filter(Boolean))]:[]; if(isFaktaBook(b)&&!l.includes("Facklitteratur")) l.push("Facklitteratur"); return l; }
 function seriesTabFor(b){ const t=norm(b.title); return t?S.series.find(x=>norm(x.title)===t):null; }
 function seriesOf(b){
@@ -1756,7 +1763,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b38)";
+const APP_VERSION = "v1.3.8 beta (b39)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3346,7 +3353,7 @@ function startData(){
     S.docs=docs; rebuild();
     if(!snap.metadata.fromCache){ S.loaded=true; clearTimeout(timer); }
     else if(Object.keys(docs).length) S.loaded=true;
-    if(S.loaded){ maybeEnrich(); setTimeout(findCovers, 4000); setTimeout(findSeries, 9000); setTimeout(findPages, 15000); setTimeout(findDeadAuthors, 6000); setTimeout(findFullNames, 3000); setTimeout(applyGrCovers, 5000); setTimeout(findSeriesGaps, 5000); setTimeout(watchAuthors, 7000); setTimeout(findAwards, 12000); }
+    if(S.loaded){ maybeEnrich(); setTimeout(findCovers, 4000); setTimeout(findSeries, 9000); setTimeout(findPages, 15000); setTimeout(findDeadAuthors, 6000); setTimeout(findFullNames, 3000); setTimeout(applyGrCovers, 5000); setTimeout(fixGenreNames, 4000); setTimeout(findSeriesGaps, 5000); setTimeout(watchAuthors, 7000); setTimeout(findAwards, 12000); }
     if(S.edit && S.edit.id){ const fresh=S.books.find(b=>b.id===S.edit.id); if(fresh) S.edit._doc=fresh._doc; }
     render();
   }, err=>{ clearTimeout(timer); S.loaded=true; S.error="Kunde inte läsa databasen ("+((err&&err.code)||"fel")+")."; render(); });
