@@ -1112,6 +1112,9 @@ function bookRow(b){
 /* --- book lookups (ISBN, covers) --- */
 async function fetchJson(u){ const r=await fetch(u); if(!r.ok) throw new Error(r.status); return r.json(); }
 function httpsUrl(u){ return u ? String(u).replace(/^http:/,"https:").replace("&edge=curl","") : ""; }
+// Libris (Kungliga biblioteket): free, no key, good for Swedish books. Author comes as "Efternamn, Förnamn, 1970-".
+function librisResult(v){ const cr=[].concat(v.creator||[])[0]||""; const m=String(cr).match(/^([^,]+),\s*([^,\d]+)/);
+  return {title:String([].concat(v.title||"")[0]).split(" / ")[0].replace(/\s*:\s*$/,"").trim(), author:m?(m[2].trim()+" "+m[1].trim()):String(cr).replace(/,?\s*\d{4}-?\d*\.?$/,"").trim(), pages:"", year:String([].concat(v.date||[])[0]||"").match(/\d{4}/)?.[0]||"", lang:v.language==="swe"?"Svenska":v.language==="eng"?"Engelska":"", coverUrl:""}; }
 async function lookupIsbn(isbn){
   try{ const d=await fetchJson("https://openlibrary.org/api/books?bibkeys=ISBN:"+isbn+"&format=json&jscmd=data");
     const v=d["ISBN:"+isbn];
@@ -1121,8 +1124,7 @@ async function lookupIsbn(isbn){
     if(v) return {title:v.title||"", author:(v.authors||[]).join(", "), pages:v.pageCount||"", year:(v.publishedDate||"").slice(0,4), lang:v.language?langName(v.language):"", coverUrl:httpsUrl(v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail))}; }catch(_){}
   try{ const d=await fetchJson("https://libris.kb.se/xsearch?query=isbn:"+isbn+"&format=json&n=1");
     const v=d.xsearch&&d.xsearch.list&&d.xsearch.list[0];
-    if(v){ const cr=[].concat(v.creator||[])[0]||""; const m=String(cr).match(/^([^,]+),\s*([^,\d]+)/);
-      return {title:String(v.title||"").split(" / ")[0], author:m?(m[2].trim()+" "+m[1].trim()):cr, pages:"", year:String([].concat(v.date||[])[0]||"").match(/\d{4}/)?.[0]||"", lang:v.language==="swe"?"Svenska":"", coverUrl:""}; } }catch(_){}
+    if(v) return librisResult(v); }catch(_){}
   return null;
 }
 function volToResult(v){ return {title:v.title||"", author:(v.authors||[]).join(", "), pages:v.pageCount||"", year:(v.publishedDate||"").slice(0,4), lang:v.language?langName(v.language):"", isbn:((v.industryIdentifiers||[]).find(x=>x.type==="ISBN_13")||(v.industryIdentifiers||[])[0]||{}).identifier||"", coverUrl:httpsUrl(v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail))}; }
@@ -1134,6 +1136,8 @@ async function searchBooks(q){
     out=(d.docs||[]).map(x=>({title:x.title, author:(x.author_name||[]).join(", "), year:x.first_publish_year||"", pages:x.number_of_pages_median||"", lang:(x.language||[]).length===1?langName(x.language[0]):"", isbn:"", coverUrl:x.cover_i?"https://covers.openlibrary.org/b/id/"+x.cover_i+"-M.jpg":""})); }catch(_){}
   if(!out.length){ try{ const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&q="+encodeURIComponent(q));
     out=(d.items||[]).map(it=>volToResult(it.volumeInfo||{})).filter(r=>r.title); }catch(_){} }
+  if(!out.length){ try{ const d=await fetchJson("https://libris.kb.se/xsearch?format=json&n=15&query="+encodeURIComponent(q));
+    out=((d.xsearch&&d.xsearch.list)||[]).filter(v=>!/ljud|audio|film|video|musik/i.test(String(v.type||""))).map(librisResult).filter(r=>r.title); }catch(_){} }
   // Drop duplicate editions: keep the first hit per title + author.
   const seen=new Set(); return out.filter(r=>{ const k=norm(r.title)+"|"+norm(r.author); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,6);
 }
@@ -1745,7 +1749,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b30)";
+const APP_VERSION = "v1.3.9 beta (b31)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
