@@ -1749,7 +1749,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b32)";
+const APP_VERSION = "v1.3.8 beta (b33)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2024,18 +2024,18 @@ function genreFromSubjects(list){ const L=(list||[]).map(String); const all=L.jo
 let genreRun=false, genreGoogleOff=false;
 async function findGenres(){
   if(genreRun || !S.db || !S.loaded || S.isOwner===false) return; genreRun=true;
-  const cs=S.docs.cleanState||{}; const tried=cs.genreTried||{}; const ign=S.cleanIgnore||{};
+  const cs=S.docs.cleanState||{}; const tried=cs.genreTried2||{}; const ign=S.cleanIgnore||{};
   const todo=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && !genresOf(b).length && !tried[b.id] && !ign["gs:"+b.id] && b.title);
   S.genreProgress={left:todo.length, total:todo.length};
   const found={}, triedNow={};
   for(const b of todo){ if(view()==="__stop") break;
     const au=String(b.author||"").split(/[,;&]| och /)[0].trim(); let subj=[], src="";
     try{ const d=await fetchJson("https://openlibrary.org/search.json?limit=3&fields=subject,title&title="+encodeURIComponent(b.title)+(au?"&author="+encodeURIComponent(au):""));
-      subj=(d.docs||[]).flatMap(x=>x.subject||[]).slice(0,60); if(subj.length) src="Open Library"; }catch(_){}
-    let g=genreFromSubjects(subj);
+      subj=(d.docs||[]).flatMap(x=>x.subject||[]).slice(0,60); if(subj.length) src="Open Library"; }catch(_){ break; }   // Open Library not answering: stop, try again next time
+    let g=genreFromSubjects(subj), asked=!!g.length;
     if(!g.length && !genreGoogleOff){ try{ const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=3&q="+encodeURIComponent('intitle:"'+b.title+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
-        const cats=(d.items||[]).flatMap(it=>(it.volumeInfo&&it.volumeInfo.categories)||[]); g=genreFromSubjects(cats); if(g.length) src="Google Books"; }catch(e){ genreGoogleOff=true; } }
-    triedNow[b.id]=true; if(g.length) found[b.id]={g, src};
+        const cats=(d.items||[]).flatMap(it=>(it.volumeInfo&&it.volumeInfo.categories)||[]); g=genreFromSubjects(cats); if(g.length) src="Google Books"; asked=true; }catch(e){ genreGoogleOff=true; } }
+    if(asked) triedNow[b.id]=true; if(g.length) found[b.id]={g, src};
     S.genreProgress={left:S.genreProgress.left-1, total:S.genreProgress.total};
     if(Object.keys(triedNow).length%10===0){ await saveGenreState(found, triedNow); }
     await new Promise(r=>setTimeout(r,700));
@@ -2044,16 +2044,18 @@ async function findGenres(){
 }
 async function saveGenreState(found, triedNow){
   const f={...found}, t={...triedNow}; Object.keys(found).forEach(k=>delete found[k]); Object.keys(triedNow).forEach(k=>delete triedNow[k]);
-  if(!Object.keys(t).length) return;
-  try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({genreTried:t, ...(Object.keys(f).length?{genreFound:f}:{})})); }catch(_){ return; }
-  const cs=S.docs.cleanState=(S.docs.cleanState||{}); cs.genreTried={...(cs.genreTried||{}), ...t}; cs.genreFound={...(cs.genreFound||{}), ...f};
+  if(!Object.keys(t).length && !Object.keys(f).length) return;
+  try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({genreTried2:t, ...(Object.keys(f).length?{genreFound:f}:{})})); }catch(_){ return; }
+  const cs=S.docs.cleanState=(S.docs.cleanState||{}); cs.genreTried2={...(cs.genreTried2||{}), ...t}; cs.genreFound={...(cs.genreFound||{}), ...f};
   if(Object.keys(f).length) render(); }
 function genreReview(){ const F=(S.docs.cleanState||{}).genreFound||{}; const ign=S.cleanIgnore||{};
   return S.books.filter(b=>F[b.id] && !ign["gs:"+b.id] && !(Array.isArray(b.genres)&&b.genres.length)).map(b=>({b, g:F[b.id].g||[], src:F[b.id].src||""}))
-    .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
+    .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv"))
+    .map(r=>{ const O=S.gsOrder||(S.gsOrder={}); if(O[r.b.id]==null) O[r.b.id]=Object.keys(O).length; return r; })
+    .sort((x,y)=>S.gsOrder[x.b.id]-S.gsOrder[y.b.id]); }
 function genreReviewSec(sec){ const L=genreReview(); if(!L.length && !S.genreProgress) return "";
   const known=new Set(allGenres()); const X=S.ibx||{};
-  const prog=S.genreProgress&&S.genreProgress.left?`<p class="muted small" style="margin-top:0">Letar genrer: ${S.genreProgress.left} böcker kvar den här gången. Nya förslag dyker upp efter hand.</p>`:"";
+  const prog=S.genreProgress&&S.genreProgress.left?`<p class="muted small" style="margin-top:0">Letar genrer: ${S.genreProgress.total-S.genreProgress.left} av ${S.genreProgress.total} böcker sökta. Nya förslag läggs till längst ner.${genreGoogleOff?" Google Books svarar inte just nu; de böckerna söks igen nästa gång du öppnar appen.":""}</p>`:"";
   if(!L.length) return `<div class="card"><div class="sec-h"><h3>Genreförslag</h3></div>${prog}</div>`;
   return sec("genres","Genreförslag",L.length,prog+`<p class="muted small" style="margin-top:0">Från Open Library och Google Books, för böcker som saknar genre. Klicka i de genrer som stämmer och tryck Genomför. "Ny" betyder att genren inte finns i din lista än; den läggs till när du godkänner.</p>
     <button class="chip" data-act="gsall">Klicka i alla förslag</button>`+L.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
