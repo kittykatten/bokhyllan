@@ -912,11 +912,12 @@ function viewHtml(){
 function render(){
   const v=view(); if(v!=="bocker") S.pickId=null; const top=["statistik","serier","priser","bibliotek","import","bortvalda"].includes(v)?"mer":(v==="forfattare"?"bocker":v);
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
-  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
+  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
   const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
   main.innerHTML = `<div class="wrap">${html}</div>`;
+  ibxDecorate();
   main.scrollTop=scroll;
   if(fid){ const el=document.getElementById(fid); if(el){ el.focus(); try{ if(sel) el.setSelectionRange(sel[0],sel[1]); }catch(_){} } }
 }
@@ -1744,9 +1745,9 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.7 beta (b29)";
+const APP_VERSION = "v1.3.8 beta (b30)";
 function moreView(){
-  const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
   return `<h2 style="font-size:22px">Mer</h2><div class="menu">
     ${it("serier","Serier","Påbörjade, olästa och färdiga serier")}
@@ -1988,7 +1989,7 @@ function avReview(){ const ign=S.cleanIgnore||{};
 function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d.none||Object.keys(d.libs||{}).length).length; }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames(); const D=S.avDraft||{}; const n=avDraftCount();
-  const btn=`<button class="btn primary" data-act="avapply" style="margin:10px 0" ${n?"":"disabled"}>Genomför ${n} ${n===1?"ändring":"ändringar"}</button>`;
+  const btn=ibxButton();
   return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra), Inget bibliotek eller Dölj, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
     const stateRow=r.opts?`<div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="small" style="width:90px">${esc(r.lib)}</span><div class="chips">${r.opts.map(([v,l])=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}" aria-pressed="${on[r.lib]===v}">${l}</button>`).join("")}</div></div>`:"";
     const others=libs.filter(n=>!r.opts||norm(n)!==norm(r.lib));
@@ -1997,6 +1998,43 @@ function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
     ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}<button class="chip" data-act="avnone" data-id="${esc(r.b.id)}" aria-pressed="${!!d.none}" title="Finns inte på något av dina bibliotek">Inget bibliotek</button></div></div></div>`; }).join("")+btn);
 }
+// Inkorgen: clicks only mark choices (S.ibx, S.avDraft). Nothing is saved until "Genomför", and the lists stay still meanwhile.
+function ibxKeys(d){ if(d.bl) return [["bl:"+d.id, d.bl]]; if(d.nomore) return d.ids.split(",").filter(Boolean).map(id=>["nm:"+id,"drop"]);
+  if(d.apref) return [["ap:"+d.k, d.apref]]; if(d.addnew) return [["nb:"+d.addnew,"add"]]; if(d.ignore) return [["ig:"+d.ignore, true]]; return []; }
+function ibxToggle(d){ const X={...(S.ibx||{})}; const ks=ibxKeys(d); const on=ks.length && ks.every(([k,v])=>X[k]===v);
+  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; } });
+  S.ibx=X; render(); }
+function ibxCount(){ return Object.keys(S.ibx||{}).length + avDraftCount(); }
+function ibxButton(){ const n=ibxCount(); return `<button class="btn primary" data-act="ibxapply" style="margin:6px 0" ${n?"":"disabled"}>Genomför ${n} ${n===1?"ändring":"ändringar"}</button>`; }
+function ibxDecorate(){ if(view()!=="stada") return; const X=S.ibx||{};
+  document.querySelectorAll("#main [data-bl],#main [data-nomore],#main [data-apref],#main [data-addnew],#main [data-ignore]").forEach(el=>{ const ks=ibxKeys(el.dataset); if(!ks.length) return;
+    el.setAttribute("aria-pressed", ks.every(([k,v])=>X[k]===v)?"true":"false"); }); }
+async function inboxAvApply(){ const D=S.avDraft||{}; const patches={}, hide=[]; let n=0;
+        for(const [id,dr] of Object.entries(D)){ const b=S.books.find(x=>x.id===id); if(!b) continue;
+          if(dr.hide){ hide.push("av:"+id); n++; continue; }
+          if(dr.none){ patches[id]={avail:availOf(b).filter(x=>!LIB_TYPES.includes(x.type))}; n++; continue; }
+          const ch=Object.entries(dr.libs||{}); if(!ch.length) continue;
+          let list=availOf(b).filter(x=>!(LIB_TYPES.includes(x.type) && ch.some(([l])=>norm(l)===norm(x.lib))));
+          for(const [lib,v] of ch){ const e={id:uid("a"), type:v, lib};
+            if(v==="ko") Object.assign(e,{weeks:b.holdWeeks||"", set:b.holdSet||todayISO(), paused:b.status==="Suspended"});
+            if(v==="lan") Object.assign(e,{loaned:b.loaned||todayISO(), due:b.due||""});
+            list.push(e); }
+          const patch={avail:list, ...legacyFromAvail(b,list)}; if(ch.some(([,v])=>v==="notify")) patch.libby="notify";
+          patches[id]=patch; n++; }
+        if(Object.keys(patches).length){ if(!await batchUpdate(patches)) return {n:0, hide:[], fail:true}; Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); }
+        S.avDraft={}; return {n, hide}; }
+async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
+  const av=await inboxAvApply(); if(av.fail) return; n+=av.n; const ign=[...av.hide];
+  const drops={}, prefs={};
+  for(const [k,v] of Object.entries(X)){ const i=k.indexOf(":"), t=k.slice(0,i), id=k.slice(i+1);
+    if(t==="ig"){ ign.push(...id.split("\n")); n++; }
+    else if(t==="nm"){ drops[id]={dropped:{date:todayISO(), reason:"Lockar inte längre"}}; n++; }
+    else if(t==="ap"){ prefs[id]=v; n++; } }
+  if(Object.keys(drops).length){ if(await batchUpdate(drops)){ for(const id of Object.keys(drops)){ const b=S.books.find(x=>x.id===id); if(b){ try{ await movePlan(b.title,""); }catch(_){} } } } else fail=true; }
+  if(Object.keys(prefs).length){ try{ await queued("authors",()=>S.db.doc("lib/authors").update({pref:prefs})); S.authorPref={...(S.authorPref||{}), ...prefs}; }catch(e){ dbFail(e); fail=true; } }
+  for(const [k,v] of Object.entries(X)){ if(k.startsWith("bl:")){ await backlogAct(v, k.slice(3)); n++; } else if(k.startsWith("nb:")){ await addNewBook(k.slice(3)); n++; } }
+  S.ibx={}; if(ign.length) await cleanIgnore(ign); else render();
+  toast(fail?"Något kunde inte sparas. Försök igen.":n+" "+(n===1?"ändring genomförd":"ändringar genomförda")+"."); }
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
   const GT={dead:"Avlidna författare", awards:"Nya i Hugo och Nebula", sermissing:"Böcker som saknas i dina serier", wdseries:"Serier från Wikidata", names:"Författarnamn till Förnamn Efternamn", authors:"Samma författare skriven på olika sätt", dups:"Dubbletter och omläsningar", gender:"Författarens kön saknas", lang:"Språk saknas"};
@@ -2030,7 +2068,7 @@ function cleanView(){
     if(x.key==="titles") return sec(x.key,x.title,x.books.length, x.books.length?`<p class="muted small" style="margin-top:0">Engelska titlar skrevs om till engelsk stil. Ångra de som blev fel.</p>`+x.books.map(b=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${esc(b.title)}</b><div class="muted small">var: ${esc(b.titleOrig)}</div></div><button class="btn small" data-undotitle="${esc(b.id)}">Ångra</button></div>`).join(""):`<p class="muted small">Inga.</p>`);
     return sec(x.key,x.title,x.count, `<p class="muted small" style="margin-top:0">Här finns inget säkert förslag. Öppna boken och fyll i själv, eller tryck Dölj så visas den inte här igen.</p>`+bookList(x.books, x.key==="noname"?(b=>"#"+esc(firstNum(b.num))):x.key==="oddlang"?(b=>esc([b.lang,b.origLang].filter(Boolean).join(" / "))):x.key==="epub"?(b=>"Format: "+esc(b.format)):x.key==="many"?(b=>esc(phase(b)==="read"?"Läst":phase(b)==="dnf"?"Bortvald":"På listan")):null, x.key));
   }).join("");
-  return `<h2 style="font-size:22px">Inkorg</h2>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
+  return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
       return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"ny bok":"nya böcker"}`:""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${noMoreSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
@@ -3020,6 +3058,7 @@ document.addEventListener("click", async e=>{
     try{ await queued("seriesState",()=>S.db.doc("lib/seriesState").set({abandoned:S.abandoned||{}, universe:u})); S.universe=u; cleanProposals._r=null; render(); toast(u[k]?"Markerad som fristående böcker i samma värld. Inga saknade delar föreslås.":"Behandlas som en serie igen."); }catch(e){ dbFail(e); } return; }
   if(d.pickfound!=null){ pickFound(+d.pickfound); return; }
   if(d.dupch){ S.dupChoice={...(S.dupChoice||{})}; S.dupChoice[d.dupch] = S.dupChoice[d.dupch]===d.v ? undefined : d.v; if(!S.dupChoice[d.dupch]) delete S.dupChoice[d.dupch]; render(); return; }
+  if(view()==="stada" && (d.bl||d.nomore||d.apref||d.addnew||d.ignore)){ ibxToggle(d); return; }
   if(d.apref){ await setAuthorPref(d.k, d.apref); return; }
   if(d.prefreview){ S.prefReview=S.prefReview===d.prefreview?"":d.prefreview; render(); return; }
   if(d.nomore){ const ids=d.ids.split(",").filter(Boolean); const patches={}; ids.forEach(id=>patches[id]={dropped:{date:todayISO(), reason:"Lockar inte längre"}});
@@ -3077,21 +3116,7 @@ document.addEventListener("click", async e=>{
         if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; cur.none=false; D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avnone": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.none=!cur.none; if(cur.none){ cur.libs={}; cur.hide=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avhide": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.hide=!cur.hide; if(cur.hide){ cur.libs={}; cur.none=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
-      case "avapply": { const D=S.avDraft||{}; const patches={}, hide=[]; let n=0;
-        for(const [id,dr] of Object.entries(D)){ const b=S.books.find(x=>x.id===id); if(!b) continue;
-          if(dr.hide){ hide.push("av:"+id); n++; continue; }
-          if(dr.none){ patches[id]={avail:availOf(b).filter(x=>!LIB_TYPES.includes(x.type))}; n++; continue; }
-          const ch=Object.entries(dr.libs||{}); if(!ch.length) continue;
-          let list=availOf(b).filter(x=>!(LIB_TYPES.includes(x.type) && ch.some(([l])=>norm(l)===norm(x.lib))));
-          for(const [lib,v] of ch){ const e={id:uid("a"), type:v, lib};
-            if(v==="ko") Object.assign(e,{weeks:b.holdWeeks||"", set:b.holdSet||todayISO(), paused:b.status==="Suspended"});
-            if(v==="lan") Object.assign(e,{loaned:b.loaned||todayISO(), due:b.due||""});
-            list.push(e); }
-          const patch={avail:list, ...legacyFromAvail(b,list)}; if(ch.some(([,v])=>v==="notify")) patch.libby="notify";
-          patches[id]=patch; n++; }
-        if(Object.keys(patches).length){ if(!await batchUpdate(patches)) return; Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); }
-        S.avDraft={}; if(hide.length) await cleanIgnore(hide); else render();
-        toast(n+" "+(n===1?"ändring genomförd":"ändringar genomförda")+"."); return; }
+      case "avapply": case "ibxapply": await inboxApply(); return;
       case "avlib": { const b=editBook(); if(!b) return; readForm();
         const list=availOf(b), old=list.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib)); if((old?old.type:"")===d.v) return;
         let rest=list.filter(x=>x!==old); const extra={};
