@@ -1763,7 +1763,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b41)";
+const APP_VERSION = "v1.3.8 beta (b42)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1791,6 +1791,8 @@ function droppedView(){
   ${keys.length>1?`<div class="chips"><button class="chip" data-dropf="" aria-pressed="${!r}">Alla<span class="n">${all.length}</span></button>${keys.map(k=>`<button class="chip" data-dropf="${esc(k)}" aria-pressed="${r===k}">${esc(k)}<span class="n">${counts[k]}</span></button>`).join("")}</div>`:""}
   ${list.length?`<div class="list">${list.map(bookRow).join("")}</div>`:`<div class="empty">Inga bortvalda böcker.</div>`}`;
 }
+// Every book that mentions a library: source, Tillgång or how it was read.
+function libBooks(name){ const n=norm(name); return S.books.filter(b=>norm(b.source)===n || (Array.isArray(b.avail)&&b.avail.some(e=>norm(e.lib)===n)) || (b.via&&norm(b.via.lib)===n)); }
 function libraryView(){
   const rows=S.libs.map((l,i)=>{
     if(l.active===false) return "";
@@ -1803,13 +1805,16 @@ function libraryView(){
         <div><div class="small">Köer: <b>${h}</b>${l.holds?" av "+l.holds:""}</div>${bar(h,l.holds)}</div>
         <div><div class="small">Lån: <b>${lo}</b>${l.loans?" av "+l.loans:""}</div>${bar(lo,l.loans)}</div>
       </div>
-      <details style="margin-top:10px"><summary class="small muted" style="cursor:pointer">Ändra gränser</summary>
+      <details style="margin-top:10px" ${S.libEdit===i?"open":""}><summary class="small muted" style="cursor:pointer">Redigera</summary>
         <div class="form" style="margin-top:8px">
+          <label>Namn<input type="text" id="lib_${i}_name" value="${esc(l.name||"")}"></label>
           <label>Köplatser<input type="number" id="lib_${i}_holds" value="${esc(l.holds||"")}"></label>
           <label>Lån<input type="number" id="lib_${i}_loans" value="${esc(l.loans||"")}"></label>
           <label>Lånetid (dagar)<input type="number" id="lib_${i}_days" value="${esc(l.days||"")}"></label>
           <label>Kortet gäller till<input type="text" id="lib_${i}_validTo" value="${esc(l.validTo||"")}" placeholder="ÅÅÅÅ-MM-DD"></label>
         </div>
+        ${S.libRename&&S.libRename.i===i?`<div class="notice" style="margin-top:8px">Byt namn från <b>${esc(S.libRename.from)}</b> till <b>${esc(S.libRename.to)}</b> överallt: ${S.libRename.n} ${S.libRename.n===1?"bok":"böcker"} (tillgång, källa och läst via, även bakåt i statistiken).
+          <div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" data-act="librenameok">Byt namn och spara</button><button class="btn" data-act="librenamecancel">Avbryt</button></div></div>`:""}
         <div class="row" style="margin-top:8px"><button class="btn" data-libsave="${i}">Spara</button><button class="btn" data-libretire="${i}">Används inte längre</button></div>
       </details></div>`;
   }).join("");
@@ -3190,6 +3195,10 @@ document.addEventListener("click", async e=>{
   if(d.libretire!=null){ const list=S.libs.map(l=>({...l})); list[+d.libretire].active=false; try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); toast("Flyttat till tidigare bibliotek."); }catch(e){ dbFail(e); } return; }
   if(d.libsave!=null){ const i=+d.libsave; const list=S.libs.map(l=>({...l})); const g=k=>{ const el=$("#lib_"+i+"_"+k); return el?el.value.trim():""; };
     list[i]={...list[i], holds:+g("holds")||0, loans:+g("loans")||0, days:+g("days")||0, validTo:parseDate(g("validTo"))};
+    const from=S.libs[i].name, to=g("name")||from;
+    if(norm(to)!==norm(from) || to!==from){
+      if(S.libs.some((l,j)=>j!==i && norm(l.name)===norm(to))){ toast(to+" finns redan som bibliotek."); return; }
+      S.libRename={i, from, to, list, n:libBooks(from).length}; S.libEdit=i; render(); return; }
     try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); toast("Sparat."); }catch(e){ dbFail(e); } return; }
   if(d.seropen){ S.serOpen = S.serOpen===d.seropen ? null : d.seropen; render(); return; }
   if(d.af!=null){ S.authorF=d.af; render(); return; }
@@ -3224,6 +3233,16 @@ document.addEventListener("click", async e=>{
         const pr={pct, date:todayISO()}; b.progress=pr; render();
         if(await batchUpdate({[b.id]:{progress:pr}})) toast(Math.round(pct)+" % läst."); return; }
       case "goalpreview": { S.goalPreview=!S.goalPreview; try{ localStorage.setItem("goalPreview",S.goalPreview?"1":""); }catch(_){} render(); return; }
+      case "librenamecancel": { S.libRename=null; render(); return; }
+      case "librenameok": { const R=S.libRename; if(!R) return; const list=R.list.map((l,j)=>j===R.i?{...l, name:R.to}:l); const patches={};
+        for(const b of libBooks(R.from)){ const pt={};
+          if(norm(b.source)===norm(R.from)) pt.source=R.to;
+          if(Array.isArray(b.avail) && b.avail.some(e=>norm(e.lib)===norm(R.from))) pt.avail=b.avail.map(e=>norm(e.lib)===norm(R.from)?{...e, lib:R.to}:e);
+          if(b.via && norm(b.via.lib)===norm(R.from)) pt.via={...b.via, lib:R.to};
+          if(Object.keys(pt).length) patches[b.id]=pt; }
+        if(Object.keys(patches).length && !await batchUpdate(patches)) return;
+        try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); }catch(e){ dbFail(e); return; }
+        S.libs=list; S.libRename=null; S.libEdit=null; toast(R.from+" heter nu "+R.to+" ("+Object.keys(patches).length+" böcker)."); render(); return; }
       case "libadd": { const g=k=>{ const el=$("#lib_new_"+k); return el?el.value.trim():""; }; const name=g("name"); if(!name){ toast("Skriv bibliotekets namn."); return; }
         const list=S.libs.map(l=>({...l})); const i=list.findIndex(l=>norm(l.name)===norm(name)); const v={days:+g("days")||0, holds:+g("holds")||0, loans:+g("loans")||0};
         if(i>=0){ if(list[i].active!==false){ toast(name+" finns redan."); return; } list[i]={...list[i], ...v, active:true}; } else list.push({name, ...v, validTo:""});
