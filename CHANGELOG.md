@@ -4,6 +4,11 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.3.8 – 1 december 2026
+
+- Inkorgen: alla val (Har legat länge på listan, Vill du läsa mer av, Författare du inte vill läsa mer av, Nya böcker, Dölj, Tillgång att se över) markeras först och sparas med en gemensam knapp "Genomför N ändringar". Listorna står still medan du klickar.
+- Ny bok: söker även på titel i Libris när Open Library och Google Books inte hittar något. Bra för svenska böcker.
+
 ## v1.3.7 – 1 december 2026
 
 - Ny bok: har Tillgång (bibliotek, lokal fil, fysisk bok, Kanske) i stället för de gamla fälten Format, Status, Källa och Libby. Valen sparas med Spara.

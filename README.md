@@ -11,6 +11,6 @@ Versioner: [CHANGELOG.md](CHANGELOG.md). Önskemål och hur saker fungerar: [TOD
 
 Filer:
 - `index.html` – hela appen
-- `beta/` – nästa version under test (samma data). Släpps genom att kopieras till roten utan beta-märkningen (BETA-etiketten, `../`-sökvägarna och "beta" i versionen); `sw.js` får samma byggnummer.
+- `beta/` – nästa version under test (samma data). Släpps genom att kopieras till roten utan beta-märkningen (BETA-etiketten, `../`-sökvägarna och "beta" i versionen); `sw.js` får samma byggnummer. Betan byter bara byggnummer (b30, b31 …) medan den testas; versionsnumret (v1.3.8) sätts när den släpps, så att den vanliga appen inte hoppar över nummer.
 - `data/meta.json` – omslag, genrer och namnförslag från Open Library
 - `sw.js`, `manifest.webmanifest`, `icons/` – gör att appen kan installeras på telefonen
