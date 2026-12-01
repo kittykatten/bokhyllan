@@ -16,6 +16,7 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
+- Redigera, listan Serie: visa inte avslutade serier. Det appen vet: serier där du har läst alla kända delar, och serier du har sagt att du inte fortsätter med. Om författaren har skrivit klart serien går inte att veta säkert (Wikidata och Open Library säger det sällan), så den bedömningen får bygga på dina egna böcker. Förslag: avslutade serier längst ner under en rubrik, eller ett sökfält i stället för en lång lista.
 - Inkorgen: byt namn på Dölj till något tydligare (förslag: "Visa inte igen"). Den ändrar inget på boken, den tar bara bort förslaget från Inkorgen för gott. Att inte välja något alls = boken ligger kvar till nästa gång.
 - Genreförslag (t.ex. Facklitteratur) från Google Books kategorier via Inkorgen.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
