@@ -1749,7 +1749,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b33)";
+const APP_VERSION = "v1.3.8 beta (b34)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2048,6 +2048,14 @@ async function saveGenreState(found, triedNow){
   try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({genreTried2:t, ...(Object.keys(f).length?{genreFound:f}:{})})); }catch(_){ return; }
   const cs=S.docs.cleanState=(S.docs.cleanState||{}); cs.genreTried2={...(cs.genreTried2||{}), ...t}; cs.genreFound={...(cs.genreFound||{}), ...f};
   if(Object.keys(f).length) render(); }
+// Books still missing a genre or a cover: a list to paste to Claude, who looks them up on Goodreads.
+function grNeed(){ return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title).map(b=>({b, g:!genresOf(b).length, c:!coverUrl(b)})).filter(r=>r.g||r.c)
+  .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
+function grListText(){ return grNeed().map(r=>[r.b.id, r.b.title, r.b.author||"", r.b.year||"", [r.g?"genre":"", r.c?"omslag":""].filter(Boolean).join("+")].join("\t")).join("\n"); }
+function grListSec(){ const L=grNeed(); if(!L.length) return ""; const g=L.filter(r=>r.g).length, c=L.filter(r=>r.c).length;
+  return `<div class="card"><div class="sec-h"><h3>Lista till Goodreads</h3><span class="muted small">${L.length}</span></div>
+    <p class="muted small" style="margin-top:0">${g} böcker saknar genre och ${c} saknar omslag. Kopiera listan och klistra in den i chatten med Claude, så hämtas genrer (som förslag hit) och omslag (läggs in direkt) från Goodreads.</p>
+    <button class="btn" data-act="grcopy">Kopiera listan</button>${S.grShow?`<textarea readonly style="width:100%;height:160px;margin-top:8px;font-size:12px">${esc(grListText())}</textarea>`:""}</div>`; }
 function genreReview(){ const F=(S.docs.cleanState||{}).genreFound||{}; const ign=S.cleanIgnore||{};
   return S.books.filter(b=>F[b.id] && !ign["gs:"+b.id] && !(Array.isArray(b.genres)&&b.genres.length)).map(b=>({b, g:F[b.id].g||[], src:F[b.id].src||""}))
     .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv"))
@@ -2141,6 +2149,7 @@ function cleanView(){
   ${propSecs}
   ${avReviewSec(sec)}
   ${genreReviewSec(sec)}
+  ${grListSec()}
   ${info?`<h3 style="font-size:17px;margin-top:8px">Att titta på själv</h3>${info}`:(P.length||newBookList().length||backlogAsk().length||noMoreAsk().length||authorPrefList().length||avReview().length||genreReview().length?"":`<p class="muted">Inkorgen är tom. ✨</p>`)}`;
 }
 /* --- author --- */
@@ -3180,6 +3189,7 @@ document.addEventListener("click", async e=>{
         if(i>=0){ if(list[i].active!==false){ toast(name+" finns redan."); return; } list[i]={...list[i], ...v, active:true}; } else list.push({name, ...v, validTo:""});
         try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); S.libs=list; toast(name+" är tillagt."); render(); }catch(e){ dbFail(e); } return; }
       case "gspick": { const X={...(S.ibx||{})}; const k="gs:"+d.id; const cur=X[k]||[]; X[k]=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; if(!X[k].length) delete X[k]; delete X["ig:gs:"+d.id]; S.ibx=X; render(); return; }
+      case "grcopy": { const t=grListText(); try{ await navigator.clipboard.writeText(t); toast("Listan är kopierad: "+grNeed().length+" böcker. Klistra in den i chatten."); }catch(_){ S.grShow=true; render(); toast("Kunde inte kopiera automatiskt. Markera texten i rutan och kopiera."); } return; }
       case "gsall": { const X={...(S.ibx||{})}; genreReview().forEach(r=>{ if(!X["ig:gs:"+r.b.id]) X["gs:"+r.b.id]=[...r.g]; }); S.ibx=X; render(); return; }
       case "avpick": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; const libs={...(cur.libs||{})};
         if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; cur.none=false; D[d.id]=cur; S.avDraft=D; render(); return; }
