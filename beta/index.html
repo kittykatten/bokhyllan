@@ -912,7 +912,7 @@ function viewHtml(){
 function render(){
   const v=view(); if(v!=="bocker") S.pickId=null; const top=["statistik","serier","priser","bibliotek","import","bortvalda"].includes(v)?"mer":(v==="forfattare"?"bocker":v);
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
-  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
+  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
   const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
@@ -1696,7 +1696,7 @@ function homeView(){
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
-  const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
   const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
   const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
@@ -1749,9 +1749,9 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b35)";
+const APP_VERSION = "v1.3.8 beta (b36)";
 function moreView(){
-  const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
   return `<h2 style="font-size:22px">Mer</h2><div class="menu">
     ${it("serier","Serier","Påbörjade, olästa och färdiga serier")}
@@ -2078,6 +2078,15 @@ function genreReviewSec(sec){ const L=genreReview(); if(!L.length && !S.genrePro
       <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="gs:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button></div>
       <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · enligt ${esc(r.src)}</div>
       <div class="chips">${r.g.map(g=>`<button class="chip" data-act="gspick" data-id="${esc(r.b.id)}" data-g="${esc(g)}" aria-pressed="${!!(X["gs:"+r.b.id]||[]).includes(g)}">${esc(g)}${known.has(g)?"":` <span class="muted">(ny)</span>`}</button>`).join("")}</div></div>`).join("")+ibxButton()); }
+// Spelling fixes found during the Goodreads run (1 dec 2026). Suggested in the Inkorg; only applied if the field still has the old value.
+const SPELL_FIX=[["t539","title","Levaiatan Wakes","Leviathan Wakes"],["t550","title","Stone Matress","Stone Mattress"],["t498","title","The Handmaids Tale","The Handmaid's Tale"],
+  ["t24","title","Slaughterhouse 5","Slaughterhouse-Five"],["t831","author","John Sclazi","John Scalzi"],["t548","title","Life Before Men","Life Before Man"],["t210","title","The Toy Makers","The Toymakers"],["t224","author","Tonny Gullöv","Tonny Gulløv"]];
+function spellReview(){ const ign=S.cleanIgnore||{}; return SPELL_FIX.map(([id,f,from,to])=>({b:S.books.find(x=>x.id===id), id, f, from, to})).filter(r=>r.b && String(r.b[r.f]||"").trim()===r.from && !ign["sp:"+r.id+":"+r.f]); }
+function spellSec(sec){ const L=spellReview(); if(!L.length) return ""; const X=S.ibx||{};
+  return sec("spell","Stavfel",L.length,`<p class="muted small" style="margin-top:0">Hittades när genrer och omslag hämtades från Goodreads. Klicka i de rättelser du vill göra och tryck Genomför.</p>`+L.map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap">
+    <button class="chip" data-act="sppick" data-k="sp:${esc(r.id)}:${r.f}" aria-pressed="${!!X["sp:"+r.id+":"+r.f]}">Rätta</button>
+    <div class="grow"><span class="muted small">${r.f==="title"?"Titel":"Författare"}:</span> <s class="muted">${esc(r.from)}</s> → <b>${esc(r.to)}</b>${r.f==="author"?` <span class="muted small">· ${esc(r.b.title)}</span>`:""}</div>
+    <button class="chip" data-ignore="sp:${esc(r.id)}:${r.f}" title="Visa inte här igen">Dölj</button></div>`).join("")+ibxButton()); }
 // Inkorgen: clicks only mark choices (S.ibx, S.avDraft). Nothing is saved until "Genomför", and the lists stay still meanwhile.
 function ibxKeys(d){ if(d.bl) return [["bl:"+d.id, d.bl]]; if(d.nomore) return d.ids.split(",").filter(Boolean).map(id=>["nm:"+id,"drop"]);
   if(d.apref) return [["ap:"+d.k, d.apref]]; if(d.addnew) return [["nb:"+d.addnew,"add"]]; if(d.ignore) return [["ig:"+d.ignore, true]]; return []; }
@@ -2110,7 +2119,8 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
     if(t==="ig"){ ign.push(...id.split("\n")); n++; }
     else if(t==="nm"){ drops[id]={dropped:{date:todayISO(), reason:"Lockar inte längre"}}; n++; }
     else if(t==="ap"){ prefs[id]=v; n++; }
-    else if(t==="gs" && Array.isArray(v) && v.length){ const b=S.books.find(x=>x.id===id); if(b) gpat[id]={genres:[...new Set(v)], fakta:v.includes("Facklitteratur")}; n++; } }
+    else if(t==="sp"){ const [bid,f]=id.split(":"); const fx=SPELL_FIX.find(x=>x[0]===bid&&x[1]===f); const b=S.books.find(x=>x.id===bid); if(fx && b && String(b[f]||"").trim()===fx[2]){ gpat[bid]={...(gpat[bid]||{}), [f]:fx[3]}; n++; } }
+    else if(t==="gs" && Array.isArray(v) && v.length){ const b=S.books.find(x=>x.id===id); if(b) gpat[id]={...(gpat[id]||{}), genres:[...new Set(v)], fakta:v.includes("Facklitteratur")}; n++; } }
   if(Object.keys(gpat).length){ if(await batchUpdate(gpat)) Object.entries(gpat).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); else fail=true; }
   if(Object.keys(drops).length){ if(await batchUpdate(drops)){ for(const id of Object.keys(drops)){ const b=S.books.find(x=>x.id===id); if(b){ try{ await movePlan(b.title,""); }catch(_){} } } } else fail=true; }
   if(Object.keys(prefs).length){ try{ await queued("authors",()=>S.db.doc("lib/authors").update({pref:prefs})); S.authorPref={...(S.authorPref||{}), ...prefs}; }catch(e){ dbFail(e); fail=true; } }
@@ -2157,8 +2167,9 @@ function cleanView(){
   ${propSecs}
   ${avReviewSec(sec)}
   ${genreReviewSec(sec)}
+  ${spellSec(sec)}
   ${grListSec()}
-  ${info?`<h3 style="font-size:17px;margin-top:8px">Att titta på själv</h3>${info}`:(P.length||newBookList().length||backlogAsk().length||noMoreAsk().length||authorPrefList().length||avReview().length||genreReview().length?"":`<p class="muted">Inkorgen är tom. ✨</p>`)}`;
+  ${info?`<h3 style="font-size:17px;margin-top:8px">Att titta på själv</h3>${info}`:(P.length||newBookList().length||backlogAsk().length||noMoreAsk().length||authorPrefList().length||avReview().length||genreReview().length||spellReview().length?"":`<p class="muted">Inkorgen är tom. ✨</p>`)}`;
 }
 /* --- author --- */
 function authorView(){
@@ -3198,6 +3209,7 @@ document.addEventListener("click", async e=>{
         try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); S.libs=list; toast(name+" är tillagt."); render(); }catch(e){ dbFail(e); } return; }
       case "gspick": { const X={...(S.ibx||{})}; const k="gs:"+d.id; const cur=X[k]||[]; X[k]=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; if(!X[k].length) delete X[k]; delete X["ig:gs:"+d.id]; S.ibx=X; render(); return; }
       case "grcopy": { const t=grListText(); try{ await navigator.clipboard.writeText(t); toast("Listan är kopierad: "+grNeed().length+" böcker. Klistra in den i chatten."); }catch(_){ S.grShow=true; render(); toast("Kunde inte kopiera automatiskt. Markera texten i rutan och kopiera."); } return; }
+      case "sppick": { const X={...(S.ibx||{})}; if(X[d.k]) delete X[d.k]; else { X[d.k]=true; delete X["ig:"+d.k]; } S.ibx=X; render(); return; }
       case "gsall": { const X={...(S.ibx||{})}; genreReview().forEach(r=>{ if(!X["ig:gs:"+r.b.id]) X["gs:"+r.b.id]=[...r.g]; }); S.ibx=X; render(); return; }
       case "avpick": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; const libs={...(cur.libs||{})};
         if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; cur.none=false; D[d.id]=cur; S.avDraft=D; render(); return; }
