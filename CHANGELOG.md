@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.3.7 – 1 december 2026
+
+- Ny bok: har Tillgång (bibliotek, lokal fil, fysisk bok, Kanske) i stället för de gamla fälten Format, Status, Källa och Libby. Valen sparas med Spara.
+
 ## v1.3.6 – 30 november 2026
 
 - Inkorgen, Tillgång att se över: valet "Inget bibliotek" för böcker som inte finns på något av dina bibliotek. Boken räknas som genomgången och syns under Ingen tillgång i Böcker. Status och källa rörs inte.

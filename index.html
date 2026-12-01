@@ -1744,7 +1744,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.6 (b28)";
+const APP_VERSION = "v1.3.7 (b29)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2137,7 +2137,7 @@ function renderModal(){
         <div class="row" style="gap:6px;margin-top:8px"><input id="e_newgenre" placeholder="Ny genre, t.ex. Romantasy" style="max-width:220px" aria-label="Ny genre"><button type="button" class="btn small" data-act="gadd">Lägg till genre</button></div></div>
       `:""}
       ${!b.series&&seriesOf(b)?`<p class="small muted" style="grid-column:1/-1;margin:0">Förslag från ${esc(seriesOf(b).src||"Series-fliken")}: <b>${esc(seriesOf(b).name)}</b> <button type="button" class="btn small" data-act="useseries" style="font-size:13px;padding:4px 8px">Använd</button></p>`:""}
-      ${b.id&&["tbr","reading"].includes(phase(b))?availCard(b):`
+      ${!b.id||["tbr","reading"].includes(phase(b))?availCard(b):`
       <label>Format<select id="e_format">${[...new Set(["","EPUB","Bok",b.format||""])].map(v=>`<option value="${esc(v)}" ${String(b.format||"")===v?"selected":""}>${v==="Bok"?"Fysisk bok":v||"–"}</option>`).join("")}</select></label>
       ${phase(b)==="read"?"":`<label>Status<select id="e_status">${statusOpts(b).map(s=>`<option ${b.status===s?"selected":""} value="${esc(s)}">${s||"–"}</option>`).join("")}</select></label>`}
       <label>Källa<select id="e_source">${sourceOpts(b).map(s=>`<option ${String(b.source||"")===s?"selected":""} value="${esc(s)}">${s?esc(s==="Köpt"||s==="Lånad"?s+" (fysisk bok)":s):"–"}</option>`).join("")}</select></label>
@@ -2266,7 +2266,9 @@ function legacyFromAvail(b, list, intent){
   else { o.status=top.how==="lånad"?"Lånad":"Köpt"; o.source=top.how==="lånad"?"Lånad":top.how==="annat"?"Annat":"Köpt"; o.format="Bok"; }
   return o;
 }
-async function saveAvail(b, list, extra={}){ const patch={avail:list, ...legacyFromAvail(b,list), ...extra}; Object.assign(b,patch); if(S.edit&&S.edit.id===b.id) Object.assign(S.edit,patch); render(); if(S.edit) renderModal(); return await batchUpdate({[b.id]:patch}); }
+function editBook(){ return S.edit ? (S.edit.id ? S.books.find(x=>x.id===S.edit.id) : S.edit) : null; }
+async function saveAvail(b, list, extra={}){ if(!b.id){ Object.assign(b, {avail:list, ...legacyFromAvail(b,list), ...extra}); renderModal(); return true; }   // new book: saved with Spara
+ const patch={avail:list, ...legacyFromAvail(b,list), ...extra}; Object.assign(b,patch); if(S.edit&&S.edit.id===b.id) Object.assign(S.edit,patch); render(); if(S.edit) renderModal(); return await batchUpdate({[b.id]:patch}); }
 function availCard(b){
   const list=availOf(b); const libs=[...new Set([...S.libs.filter(x=>x.active!==false).map(x=>x.name), ...list.filter(e=>LIB_TYPES.includes(e.type)).map(e=>e.lib)])].filter(Boolean);
   const seg=(attrs,opts,sel)=>`<div class="chips" style="gap:4px">${opts.map(([v,l])=>`<button type="button" class="chip" ${attrs} data-v="${v}" aria-pressed="${v===sel}" style="padding:4px 10px">${l}</button>`).join("")}</div>`;
@@ -2956,7 +2958,7 @@ document.addEventListener("toggle", e=>{ if(e.target.matches && e.target.matches
   if(e.target.matches && e.target.matches("[data-goalopen]") && S.goalOpen!==e.target.open){ S.goalOpen=e.target.open; try{ localStorage.setItem("goalOpen",S.goalOpen?"1":""); }catch(_){} const m=e.target.querySelector("summary [aria-hidden]"); if(m) m.textContent=S.goalOpen?"▴":"▾"; } }, true);
 document.addEventListener("change", e=>{
   const id=e.target.id;
-  if(e.target.dataset && e.target.dataset.avf && S.edit){ const f=e.target.dataset.avf, lib=e.target.dataset.lib; const b=S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm();
+  if(e.target.dataset && e.target.dataset.avf && S.edit){ const f=e.target.dataset.avf, lib=e.target.dataset.lib; const b=editBook(); if(!b) return; readForm();
     const list=availOf(b).map(x=>{ if(!(LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(lib))) return x; const y={...x};
       if(f==="weeks"){ y.weeks=e.target.value.trim()?+e.target.value:""; y.set=todayISO(); }
       if(f==="paused"){ y.paused=e.target.checked; if(!y.paused) y.set=todayISO(); }
@@ -3090,7 +3092,7 @@ document.addEventListener("click", async e=>{
         if(Object.keys(patches).length){ if(!await batchUpdate(patches)) return; Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); }
         S.avDraft={}; if(hide.length) await cleanIgnore(hide); else render();
         toast(n+" "+(n===1?"ändring genomförd":"ändringar genomförda")+"."); return; }
-      case "avlib": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm();
+      case "avlib": { const b=editBook(); if(!b) return; readForm();
         const list=availOf(b), old=list.find(x=>LIB_TYPES.includes(x.type)&&norm(x.lib)===norm(d.lib)); if((old?old.type:"")===d.v) return;
         let rest=list.filter(x=>x!==old); const extra={};
         if(d.v){ const e={id:old?old.id:uid("a"), type:d.v, lib:d.lib};
@@ -3102,9 +3104,9 @@ document.addEventListener("click", async e=>{
       case "gadd": { const b=S.edit; if(!b) return; const v=fixGenre(($("#e_newgenre")||{}).value); readForm(); if(!v) return; const cur=genresOf(b); const hit=allGenres().find(x=>norm(x)===norm(v))||v; if(!cur.includes(hit)) b.genres=[...cur,hit]; renderModal(); return; }
       case "gtoggle": { const b=S.edit; if(!b) return; readForm(); const cur=genresOf(b); b.genres=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; b.fakta=b.genres.includes("Facklitteratur"); if(b.type==="fakta") b.type=""; renderModal(); return; }
       case "avopen": { readForm(); S.avOpen=[...(S.avOpen||[]), d.lib]; renderModal(); return; }
-      case "avown": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm(); const list=availOf(b);
+      case "avown": { const b=editBook(); if(!b) return; readForm(); const list=availOf(b);
         await saveAvail(b, list.some(x=>x.type===d.t)?list.filter(x=>x.type!==d.t):list.concat([{id:uid("a"), type:d.t, how:""}])); return; }
-      case "avhow": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm();
+      case "avhow": { const b=editBook(); if(!b) return; readForm();
         await saveAvail(b, availOf(b).map(x=>x.type===d.t?{...x, how:x.how===d.v?"":d.v}:x)); return; }
       case "avloan": { const b=S.books.find(x=>x.id===(d.id||(S.edit&&S.edit.id))); if(!b) return; if(S.edit) readForm();
         const list=availOf(b).map(x=>x.id===d.e?{id:x.id, type:"lan", lib:x.lib, loaned:todayISO(), due:""}:x); await saveAvail(b,list); toast(b.title+" är lånad idag."); return; }
