@@ -4,6 +4,25 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.4 – 1 december 2026
+
+**Genre**
+- Ny bok: när du väljer en träff i sökningen slås genren upp (Open Library, Google Books) och markeras i formuläret innan du sparar.
+- Inkorgen, Genreförslag: förslag från Goodreads, Open Library och Google Books. Böcker utan förslag visas med alla genrer att välja bland, eller Dölj. Nya genrer märks "(ny)".
+- Nya genrer i listan när du godkänner dem, t.ex. Biografi, Young adult, Romance. Romace heter Romance.
+- Engångskörning 1 december: genrer och omslag från Goodreads för böcker som saknade dem (omslagen lades in direkt).
+
+**Läsmål**
+- Facklitteraturmålet gäller non-fiction: facklitteratur och biografier. Målet för 2027 är 5.
+
+**Bibliotek**
+- Redigera bibliotek: namn (byts överallt: tillgång, källa och läst via, även bakåt), köplatser, lån, lånetid och kort.
+
+**Inkorgen**
+- Tillgång att se över: även olästa böcker helt utan tillgång, och valen Lokal fil och Fysisk bok.
+- Stavfel: rättelser av titlar och namn som hittades vid Goodreads-körningen.
+- Lista till Goodreads: kopierar böcker som saknar genre eller omslag, för att klistra in till Claude.
+
 ## v1.3.8 – 1 december 2026
 
 - Inkorgen: alla val (Har legat länge på listan, Vill du läsa mer av, Författare du inte vill läsa mer av, Nya böcker, Dölj, Tillgång att se över) markeras först och sparas med en gemensam knapp "Genomför N ändringar". Listorna står still medan du klickar.
