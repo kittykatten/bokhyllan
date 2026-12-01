@@ -1763,7 +1763,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b40)";
+const APP_VERSION = "v1.3.8 beta (b41)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2003,18 +2003,20 @@ function avReview(){ const ign=S.cleanIgnore||{};
     if((st==="On hold"||st==="Suspended") && !lib) return {b, why:(st==="On hold"?"I kö":"Pausad kö")+", men inget bibliotek angivet. Var?", pick:"ko"};
     if(b.libby==="notify" && !lib) return {b, why:"Notify i Libby, men inget bibliotek angivet. Var?", pick:"notify"};
     if(st==="Ska lånas" && !lib) return {b, why:"Ska lånas. Var finns den?", pick:"finns"};
+    if(!availOf(b).length) return {b, why:"Ingen tillgång ifylld. Var finns den?", pick:"finns"};
     return null; }).filter(Boolean).sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
-function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d.none||Object.keys(d.libs||{}).length).length; }
+function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d.none||Object.keys(d.libs||{}).length||Object.values(d.own||{}).some(Boolean)).length; }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames(); const D=S.avDraft||{}; const n=avDraftCount();
   const btn=ibxButton();
-  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra), Inget bibliotek eller Dölj, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
+  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra), Inget bibliotek, Lokal fil, Fysisk bok eller Dölj, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
     const stateRow=r.opts?`<div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="small" style="width:90px">${esc(r.lib)}</span><div class="chips">${r.opts.map(([v,l])=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}" aria-pressed="${on[r.lib]===v}">${l}</button>`).join("")}</div></div>`:"";
     const others=libs.filter(n=>!r.opts||norm(n)!==norm(r.lib));
     return `<div style="padding:8px 0;border-bottom:1px solid var(--line);${d.hide?"opacity:.5":""}">
     <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-act="avhide" data-id="${esc(r.b.id)}" aria-pressed="${!!d.hide}" title="Visa inte här igen">${d.hide?"Döljs":"Dölj"}</button></div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
-    ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}<button class="chip" data-act="avnone" data-id="${esc(r.b.id)}" aria-pressed="${!!d.none}" title="Finns inte på något av dina bibliotek">Inget bibliotek</button></div></div></div>`; }).join("")+btn);
+    ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}<button class="chip" data-act="avnone" data-id="${esc(r.b.id)}" aria-pressed="${!!d.none}" title="Finns inte på något av dina bibliotek">Inget bibliotek</button></div></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small muted" style="width:90px">Annat</span><div class="chips">${[["fil","Lokal fil"],["fysisk","Fysisk bok (köpt)"]].map(([t,l])=>`<button class="chip" data-act="avownpick" data-id="${esc(r.b.id)}" data-t="${t}" aria-pressed="${!!(d.own||{})[t]}">${l}</button>`).join("")}</div></div></div>`; }).join("")+btn);
 }
 // ---- Genreförslag: books without a genre are looked up in Open Library (subjects) and Google Books (categories) ----
 // Subjects are turned into your genres. Anything new (e.g. Biografi) is suggested as a new genre. All of it goes to the Inkorg.
@@ -2063,7 +2065,7 @@ async function saveGenreState(found, triedNow){
   const cs=S.docs.cleanState=(S.docs.cleanState||{}); cs.genreTried2={...(cs.genreTried2||{}), ...t}; cs.genreFound={...(cs.genreFound||{}), ...f};
   if(Object.keys(f).length) render(); }
 // Books still missing a genre or a cover: a list to paste to Claude, who looks them up on Goodreads.
-function grNeed(){ return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title).map(b=>({b, g:!genresOf(b).length, c:!coverUrl(b)})).filter(r=>r.g||r.c)
+function grNeed(){ const ign=S.cleanIgnore||{}; return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !ign["gs:"+b.id]).map(b=>({b, g:!genresOf(b).length, c:!coverUrl(b)})).filter(r=>r.g||r.c)
   .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
 function grListText(){ return grNeed().map(r=>[r.b.id, r.b.title, r.b.author||"", r.b.year||"", [r.g?"genre":"", r.c?"omslag":""].filter(Boolean).join("+")].join("\t")).join("\n"); }
 function grListSec(){ const L=grNeed(); if(!L.length) return ""; const g=L.filter(r=>r.g).length, c=L.filter(r=>r.c).length;
@@ -2081,7 +2083,8 @@ async function applyGrCovers(){ const cs=S.docs.cleanState||{}; if(cs.grCovers1 
 const CLAUDE_GENRE={"t336":["Mystery & thriller"],"t102":["Mystery & thriller"],"bmwuwwgqwmkpf":["Mystery & thriller"],"t384":["Biografi"],"t311":["Facklitteratur"],"t259":["Skönlitteratur"],"t410":["Skönlitteratur"],
   "t827":["Skönlitteratur"],"t182":["Fantasy"],"t283":["Skönlitteratur","Historisk roman"],"t328":["Skönlitteratur","Historisk roman"],"t284":["Skönlitteratur","Historisk roman"],"t152":["Skönlitteratur"],"t480":["Science fiction"]};
 function genreReview(){ const F={...((S.docs.cleanState||{}).genreFound||{}), ...Object.fromEntries(Object.entries(CLAUDE_GENRE).map(([id,g])=>[id,{g, src:"Claude (saknas på Goodreads, kolla gärna)"}])), ...Object.fromEntries(Object.entries(GR_GENRE).map(([id,g])=>[id,{g, src:"Goodreads"}]))}; const ign=S.cleanIgnore||{};
-  return S.books.filter(b=>F[b.id] && !ign["gs:"+b.id] && !(Array.isArray(b.genres)&&b.genres.length)).map(b=>({b, g:F[b.id].g||[], src:F[b.id].src||""}))
+  return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !ign["gs:"+b.id] && (F[b.id] ? !(Array.isArray(b.genres)&&b.genres.length) : !genresOf(b).length))
+    .map(b=>F[b.id]?{b, g:F[b.id].g||[], src:F[b.id].src||""}:{b, g:allGenres(), src:"", pickAll:true})
     .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv"))
     .map(r=>{ const O=S.gsOrder||(S.gsOrder={}); if(O[r.b.id]==null) O[r.b.id]=Object.keys(O).length; return r; })
     .sort((x,y)=>S.gsOrder[x.b.id]-S.gsOrder[y.b.id]); }
@@ -2090,10 +2093,10 @@ function genreReviewSec(sec){ const L=genreReview(); if(!L.length && !S.genrePro
   const prog=S.genreProgress&&S.genreProgress.left?`<p class="muted small" style="margin-top:0">Letar genrer: ${S.genreProgress.total-S.genreProgress.left} av ${S.genreProgress.total} böcker sökta. Nya förslag läggs till längst ner.${genreGoogleOff?" Google Books svarar inte just nu; de böckerna söks igen nästa gång du öppnar appen.":""}</p>`:"";
   if(!L.length) return `<div class="card"><div class="sec-h"><h3>Genreförslag</h3></div>${prog}</div>`;
   return sec("genres","Genreförslag",L.length,prog+`<p class="muted small" style="margin-top:0">Från Goodreads, Open Library och Google Books, för böcker som saknar genre. Klicka i de genrer som stämmer och tryck Genomför. "Ny" betyder att genren inte finns i din lista än; den läggs till när du godkänner.</p>
-    <button class="chip" data-act="gsall">Klicka i alla förslag</button>`+L.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <button class="chip" data-act="gsall">Klicka i alla förslag</button> <span class="small muted">(inte de där du väljer själv)</span>`+L.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
       <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="gs:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button></div>
-      <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · enligt ${esc(r.src)}</div>
-      <div class="chips">${r.g.map(g=>`<button class="chip" data-act="gspick" data-id="${esc(r.b.id)}" data-g="${esc(g)}" aria-pressed="${!!(X["gs:"+r.b.id]||[]).includes(g)}">${esc(g)}${known.has(g)?"":` <span class="muted">(ny)</span>`}</button>`).join("")}</div></div>`).join("")+ibxButton()); }
+      <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${r.pickAll?"inget förslag hittades, välj själv eller Dölj":"enligt "+esc(r.src)}</div>
+      <div class="chips">${r.g.map(g=>`<button class="chip" data-act="gspick" data-id="${esc(r.b.id)}" data-g="${esc(g)}" aria-pressed="${!!(X["gs:"+r.b.id]||[]).includes(g)}">${esc(g)}${known.has(g)||r.pickAll?"":` <span class="muted">(ny)</span>`}</button>`).join("")}</div></div>`).join("")+ibxButton()); }
 // Spelling fixes found during the Goodreads run (1 dec 2026). Suggested in the Inkorg; only applied if the field still has the old value.
 const SPELL_FIX=[["t539","title","Levaiatan Wakes","Leviathan Wakes"],["t550","title","Stone Matress","Stone Mattress"],["t498","title","The Handmaids Tale","The Handmaid's Tale"],
   ["t24","title","Slaughterhouse 5","Slaughterhouse-Five"],["t831","author","John Sclazi","John Scalzi"],["t548","title","Life Before Men","Life Before Man"],["t210","title","The Toy Makers","The Toymakers"],["t224","author","Tonny Gullöv","Tonny Gulløv"]];
@@ -2117,14 +2120,16 @@ function ibxDecorate(){ if(view()!=="stada") return; const X=S.ibx||{};
 async function inboxAvApply(){ const D=S.avDraft||{}; const patches={}, hide=[]; let n=0;
         for(const [id,dr] of Object.entries(D)){ const b=S.books.find(x=>x.id===id); if(!b) continue;
           if(dr.hide){ hide.push("av:"+id); n++; continue; }
-          if(dr.none){ patches[id]={avail:availOf(b).filter(x=>!LIB_TYPES.includes(x.type))}; n++; continue; }
-          const ch=Object.entries(dr.libs||{}); if(!ch.length) continue;
+          const own=Object.entries(dr.owns=dr.own||{}).filter(([,v])=>v).map(([t])=>t);
+          const ownAdd=list=>{ own.forEach(t=>{ if(!list.some(x=>x.type===t)) list.push(t==="fil"?{id:uid("a"), type:"fil", how:""}:{id:uid("a"), type:"fysisk", how:"köpt"}); }); return list; };
+          if(dr.none){ const list=ownAdd(availOf(b).filter(x=>!LIB_TYPES.includes(x.type))); patches[id]=own.length?{avail:list, ...legacyFromAvail(b,list)}:{avail:list}; n++; continue; }
+          const ch=Object.entries(dr.libs||{}); if(!ch.length && !own.length) continue;
           let list=availOf(b).filter(x=>!(LIB_TYPES.includes(x.type) && ch.some(([l])=>norm(l)===norm(x.lib))));
           for(const [lib,v] of ch){ const e={id:uid("a"), type:v, lib};
             if(v==="ko") Object.assign(e,{weeks:b.holdWeeks||"", set:b.holdSet||todayISO(), paused:b.status==="Suspended"});
             if(v==="lan") Object.assign(e,{loaned:b.loaned||todayISO(), due:b.due||""});
             list.push(e); }
-          const patch={avail:list, ...legacyFromAvail(b,list)}; if(ch.some(([,v])=>v==="notify")) patch.libby="notify";
+          ownAdd(list); const patch={avail:list, ...legacyFromAvail(b,list)}; if(ch.some(([,v])=>v==="notify")) patch.libby="notify";
           patches[id]=patch; n++; }
         if(Object.keys(patches).length){ if(!await batchUpdate(patches)) return {n:0, hide:[], fail:true}; Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); }
         S.avDraft={}; return {n, hide}; }
@@ -3226,9 +3231,10 @@ document.addEventListener("click", async e=>{
       case "gspick": { const X={...(S.ibx||{})}; const k="gs:"+d.id; const cur=X[k]||[]; X[k]=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; if(!X[k].length) delete X[k]; delete X["ig:gs:"+d.id]; S.ibx=X; render(); return; }
       case "grcopy": { const t=grListText(); try{ await navigator.clipboard.writeText(t); toast("Listan är kopierad: "+grNeed().length+" böcker. Klistra in den i chatten."); }catch(_){ S.grShow=true; render(); toast("Kunde inte kopiera automatiskt. Markera texten i rutan och kopiera."); } return; }
       case "sppick": { const X={...(S.ibx||{})}; if(X[d.k]) delete X[d.k]; else { X[d.k]=true; delete X["ig:"+d.k]; } S.ibx=X; render(); return; }
-      case "gsall": { const X={...(S.ibx||{})}; genreReview().forEach(r=>{ if(!X["ig:gs:"+r.b.id]) X["gs:"+r.b.id]=[...r.g]; }); S.ibx=X; render(); return; }
+      case "gsall": { const X={...(S.ibx||{})}; genreReview().forEach(r=>{ if(!r.pickAll && !X["ig:gs:"+r.b.id]) X["gs:"+r.b.id]=[...r.g]; }); S.ibx=X; render(); return; }
       case "avpick": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; const libs={...(cur.libs||{})};
         if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; cur.none=false; D[d.id]=cur; S.avDraft=D; render(); return; }
+      case "avownpick": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.own={...(cur.own||{}), [d.t]:!(cur.own||{})[d.t]}; cur.hide=false; D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avnone": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.none=!cur.none; if(cur.none){ cur.libs={}; cur.hide=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avhide": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.hide=!cur.hide; if(cur.hide){ cur.libs={}; cur.none=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avapply": case "ibxapply": await inboxApply(); return;
