@@ -1763,7 +1763,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.3.8 beta (b39)";
+const APP_VERSION = "v1.3.8 beta (b40)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2078,7 +2078,8 @@ async function applyGrCovers(){ const cs=S.docs.cleanState||{}; if(cs.grCovers1 
   if(Object.keys(patches).length && !await batchUpdate(patches)) return;
   try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({grCovers1:true})); }catch(_){}
   if(Object.keys(patches).length) toast(Object.keys(patches).length+" omslag från Goodreads är inlagda."); }
-const CLAUDE_GENRE={"t336":["Mystery & thriller"],"t102":["Mystery & thriller"],"bmwuwwgqwmkpf":["Mystery & thriller"],"t384":["Biografi"],"t311":["Facklitteratur"],"t259":["Skönlitteratur"],"t410":["Skönlitteratur"]};
+const CLAUDE_GENRE={"t336":["Mystery & thriller"],"t102":["Mystery & thriller"],"bmwuwwgqwmkpf":["Mystery & thriller"],"t384":["Biografi"],"t311":["Facklitteratur"],"t259":["Skönlitteratur"],"t410":["Skönlitteratur"],
+  "t827":["Skönlitteratur"],"t182":["Fantasy"],"t283":["Skönlitteratur","Historisk roman"],"t328":["Skönlitteratur","Historisk roman"],"t284":["Skönlitteratur","Historisk roman"],"t152":["Skönlitteratur"],"t480":["Science fiction"]};
 function genreReview(){ const F={...((S.docs.cleanState||{}).genreFound||{}), ...Object.fromEntries(Object.entries(CLAUDE_GENRE).map(([id,g])=>[id,{g, src:"Claude (saknas på Goodreads, kolla gärna)"}])), ...Object.fromEntries(Object.entries(GR_GENRE).map(([id,g])=>[id,{g, src:"Goodreads"}]))}; const ign=S.cleanIgnore||{};
   return S.books.filter(b=>F[b.id] && !ign["gs:"+b.id] && !(Array.isArray(b.genres)&&b.genres.length)).map(b=>({b, g:F[b.id].g||[], src:F[b.id].src||""}))
     .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv"))
