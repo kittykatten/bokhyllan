@@ -18,7 +18,8 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 ## Senare
 - Redigera, listan Serie: visa inte avslutade serier. Det appen vet: serier där du har läst alla kända delar, och serier du har sagt att du inte fortsätter med. Om författaren har skrivit klart serien går inte att veta säkert (Wikidata och Open Library säger det sällan), så den bedömningen får bygga på dina egna böcker. Förslag: avslutade serier längst ner under en rubrik, eller ett sökfält i stället för en lång lista.
 - Inkorgen: byt namn på Dölj till något tydligare (förslag: "Visa inte igen"). Den ändrar inget på boken, den tar bara bort förslaget från Inkorgen för gott. Att inte välja något alls = boken ligger kvar till nästa gång.
-- Genreförslag (t.ex. Facklitteratur) från Google Books kategorier via Inkorgen.
+- Genreförslag från Open Library och Google Books: byggt i betan (b33), körs nu.
+- Nästa steg, Goodreads: knapp i appen som kopierar en lista över böcker som saknar genre eller omslag. Claude hämtar från Goodreads. Genrer blir förslag i Inkorgen, omslag läggs in direkt (Kitty 1 dec).
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 - Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, till Inkorgen för godkännande (som Hugo och Nebula). Vinnarna utses 3 december (påminnelse 4 december).
 - Kanske: helt automatisk bevakning via GitHub med notiser (kräver Firebase-nyckel hos GitHub).
