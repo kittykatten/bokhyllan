@@ -1768,7 +1768,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b44)";
+const APP_VERSION = "v1.4 beta (b45)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2075,7 +2075,7 @@ async function saveGenreState(found, triedNow){
   const cs=S.docs.cleanState=(S.docs.cleanState||{}); cs.genreTried2={...(cs.genreTried2||{}), ...t}; cs.genreFound={...(cs.genreFound||{}), ...f};
   if(Object.keys(f).length) render(); }
 // Books still missing a genre or a cover: a list to paste to Claude, who looks them up on Goodreads.
-function grNeed(){ const ign=S.cleanIgnore||{}; return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !ign["gs:"+b.id]).map(b=>({b, g:!genresOf(b).length, c:!coverUrl(b)})).filter(r=>r.g||r.c)
+function grNeed(){ const ign=S.cleanIgnore||{}; return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !ign["gs:"+b.id] && !isUnreleased(b)).map(b=>({b, g:!genresOf(b).length, c:!coverUrl(b)})).filter(r=>r.g||r.c)
   .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
 function grListText(){ return grNeed().map(r=>[r.b.id, r.b.title, r.b.author||"", r.b.year||"", [r.g?"genre":"", r.c?"omslag":""].filter(Boolean).join("+")].join("\t")).join("\n"); }
 function grListSec(){ const L=grNeed(); if(!L.length) return ""; const g=L.filter(r=>r.g).length, c=L.filter(r=>r.c).length;
@@ -2094,6 +2094,7 @@ const CLAUDE_GENRE={"t336":["Mystery & thriller"],"t102":["Mystery & thriller"],
   "t827":["Skönlitteratur"],"t182":["Fantasy"],"t283":["Skönlitteratur","Historisk roman"],"t328":["Skönlitteratur","Historisk roman"],"t284":["Skönlitteratur","Historisk roman"],"t152":["Skönlitteratur"],"t480":["Science fiction"]};
 function genreReview(){ const F={...((S.docs.cleanState||{}).genreFound||{}), ...Object.fromEntries(Object.entries(CLAUDE_GENRE).map(([id,g])=>[id,{g, src:"Claude (saknas på Goodreads, kolla gärna)"}])), ...Object.fromEntries(Object.entries(GR_GENRE).map(([id,g])=>[id,{g, src:"Goodreads"}]))}; const ign=S.cleanIgnore||{};
   return S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !ign["gs:"+b.id] && (F[b.id] ? !(Array.isArray(b.genres)&&b.genres.length) : !genresOf(b).length))
+    .filter(b=>F[b.id] || !isUnreleased(b))
     .map(b=>F[b.id]?{b, g:F[b.id].g||[], src:F[b.id].src||""}:{b, g:allGenres(), src:"", pickAll:true})
     .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv"))
     .map(r=>{ const O=S.gsOrder||(S.gsOrder={}); if(O[r.b.id]==null) O[r.b.id]=Object.keys(O).length; return r; })
@@ -2233,12 +2234,12 @@ function infoSec(sec){ const L=infoReview(); if(!L.length) return ""; const X=S.
 
 // Overview of missing information in all books (not removed ones)
 const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length]];
-function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title);
+function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
   const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
   if(!rows.some(r=>r[2].length)) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
-    <p class="muted small" style="margin-top:0">Böcker där något saknas. Appen letar själv: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Nya och kommande böcker letas igen varje vecka.</p>
+    <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Nya böcker letas igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
     ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
 
