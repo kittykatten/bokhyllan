@@ -1776,7 +1776,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b47)";
+const APP_VERSION = "v1.4 beta (b48)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2164,7 +2164,7 @@ let relRun=false;
 async function checkReleases(){
   if(relRun || !S.db || !S.loaded || S.isOwner===false) return; relRun=true;
   const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO(); const ISO=/^\d{4}-\d{2}-\d{2}$/;
-  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ISO.test(b.release||"") && b.release>today && !b.relManual && (!chk[b.id] || (Date.parse(today)-Date.parse(chk[b.id]))/864e5>=7)).slice(0,40);
+  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ISO.test(b.release||"") && b.release>today && !b.relManual && !isPlaceholderTitle(b.title) && (!chk[b.id] || (Date.parse(today)-Date.parse(chk[b.id]))/864e5>=7)).slice(0,40);
   const checked={}, changed={}, patches={};
   for(const b of todo){ const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
     let date="";
