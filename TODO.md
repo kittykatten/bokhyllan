@@ -16,11 +16,6 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
-- Böcker med titeln Untitled (eller TBA): när veckobevakningen hittar en ny bok av samma författare med ungefär samma utgivning, föreslå i Inkorgen "Untitled → [riktig titel]" i stället för en ny bok. Gäller Ja-författare (de som bevakas). Efter bytet letas omslag och resten upp som vanligt.
-- Läsmål 2027: justera non-fiction-målet (facklitteratur + biografi) från 5 till 3 eller 4. Kitty har läst 4 under 2026, vilket verkar vara det mesta hittills. Bestäm före 1 januari.
-- Redigera, listan Serie: visa inte avslutade serier. Det appen vet: serier där du har läst alla kända delar, och serier du har sagt att du inte fortsätter med. Om författaren har skrivit klart serien går inte att veta säkert (Wikidata och Open Library säger det sällan), så den bedömningen får bygga på dina egna böcker. Förslag: avslutade serier längst ner under en rubrik, eller ett sökfält i stället för en lång lista.
-- Inkorgen: byt namn på Dölj till något tydligare (förslag: "Visa inte igen"). Den ändrar inget på boken, den tar bara bort förslaget från Inkorgen för gott. Att inte välja något alls = boken ligger kvar till nästa gång.
-- Genrer och omslag: klart i v1.4. Nya böcker får genre när de läggs till; det som saknas syns i Inkorgen och i Lista till Goodreads (klistra in till Claude, som hämtar från Goodreads; genrer blir förslag, omslag läggs in direkt).
+- Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, till Inkorgen för godkännande (som Hugo och Nebula). Vinnarna utses 3 december; Claude hämtar dem 4 december (påminnelse).
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
-- Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, till Inkorgen för godkännande (som Hugo och Nebula). Vinnarna utses 3 december (påminnelse 4 december).
 - Kanske: helt automatisk bevakning via GitHub med notiser (kräver Firebase-nyckel hos GitHub).

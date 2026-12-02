@@ -4,6 +4,26 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.5 – 2 december 2026
+
+**Veckokörningen och städning** (se README för exakt vad varje jobb gör)
+- Nya böcker av Ja-författare söks i Open Library, Google Books och Libris (förut bara Open Library).
+- Hittas en ny bok av en författare som har en "Untitled"-bok med ungefär samma utgivning föreslås "Untitled → riktig titel" i Inkorgen i stället för en ny bok.
+- Kommande böcker: utgivningsdatumet kollas varje vecka tills boken är ute. Ändringar görs direkt och visas i Inkorgen (Behåll / Ångra).
+- Allt som saknas letas efter varje vecka, för alla böcker. Sidantal, år och omslag fylls i direkt (bara tomma fält, inget skrivs över). Genre, kön och originalspråk blir förslag i Inkorgen.
+- Kommande böcker letas också, men visas inte i Inkorgen förrän de är utgivna.
+- Inkorgen: Saknade uppgifter (det som återstår efter sökningen), Kön och originalspråk, Nya omslag, Ändrade utgivningsdatum, Titel för Untitled.
+
+**Omslag**
+- Klicka på omslaget på bokkortet för att byta (Open Library, Google Books, egen länk) eller ta bort det. Ett borttaget eller utbytt omslag läggs aldrig in igen.
+- Strängare kontroll: titeln måste stämma och författarens för- och efternamn finnas med. Titlar som Untitled/TBA söks inte alls.
+
+**Övrigt**
+- Å, Ä och Ö är egna bokstäver i sortering och sökning (Ø som Ö, Æ som Ä).
+- Serielistan i Redigera visar bara författarens egna serier (även avslutade) och följer författarfältet direkt.
+- Inkorgen: Dölj heter Visa inte igen.
+- Läsmål 2027: non-fiction (facklitteratur + biografi) är 4.
+
 ## v1.4 – 1 december 2026
 
 **Genre**
