@@ -926,7 +926,7 @@ function viewHtml(){
 function render(){
   const v=view(); if(v!=="bocker") S.pickId=null; const top=["statistik","serier","priser","bibliotek","import","bortvalda"].includes(v)?"mer":(v==="forfattare"?"bocker":v);
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
-  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
+  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
   const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
@@ -1317,7 +1317,7 @@ async function watchAuthors(manual){
   const SKIP=/\b(best of|collected|collection|complete|omnibus|box ?set|boxed|books? \d|trilogy|duology|stories|anthology|summary|study guide|graphic novel|colou?ring|journal|calendar|sampler|preview|excerpt|vol\.?|volume|edition|novellas?|essays?|edited|editor|sneak peek|teaser|first chapters?|chapter one|bonus|free preview|extract)\b/i;
   const SKIPSUBJ=/comic|graphic novel|short stor|antholog|novella|poetry|juvenile|picture book/i;
   const LC={eng:"engelska", swe:"svenska"};
-  let found={}, checked={}, total=0;
+  let found={}, checked={}, total=0; const phFound={};
   // A manual search ("Sök nya böcker nu") saves what it finds but does not count as this week's automatic search.
   const save=async()=>{ if(!Object.keys(checked).length) return; const upd=manual?{}:{watchChecked3:checked}; if(Object.keys(found).length) upd.watch3=found; if(!Object.keys(upd).length){ checked={}; return; }
     try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update(upd)); total+=Object.keys(found).length; found={}; checked={}; }catch(_){} };
@@ -1352,11 +1352,18 @@ async function watchAuthors(manual){
         langs:want.length>1?langs.map(l=>LC[l]).join(" och "):"", release:first>today?first:"", pages:w.number_of_pages_median||"", src:"Open Library"};
     }
     await watchMore(name, k, want, {Y, today, yearAgo, have, found, SKIP, SKIPSUBJ});
+    // An "Untitled" book by the same author with about the same publication: suggest its real title instead of a new book
+    const ph=list.filter(b=>isPlaceholderTitle(b.title) && ["tbr","reading"].includes(phase(b)));
+    if(ph.length) for(const [key,f] of Object.entries(found)){ if(authorKey(f.author)!==k) continue;
+      const when=x=>relDate(x)||(x.year?x.year+"-07-01":""); const fw=f.release||(f.year?f.year+"-07-01":"");
+      const near=ph.map(b=>({b, d:Math.abs((Date.parse(when(b)||fw)-Date.parse(fw||when(b)||today))/864e5)})).filter(x=>!isNaN(x.d) && x.d<=200).sort((a,b)=>a.d-b.d)[0];
+      if(near){ phFound[near.b.id]={title:f.title, release:f.release||"", year:f.year||"", src:f.src||"Open Library", from:near.b.title}; delete found[key]; } }
     S.watchProgress={left:authors.length-i, total:authors.length};
     if(i%8===0){ await save(); if(location.hash==="#stada") render(); }
     await new Promise(r=>setTimeout(r,700));
   }
   await save(); S.watchProgress=null; S.watchDone={authors:authors.length, found:total};
+  if(Object.keys(phFound).length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({phFound})); }catch(_){} const c2=S.docs.cleanState=(S.docs.cleanState||{}); c2.phFound={...(c2.phFound||{}), ...phFound}; }
   if(authors.length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({watchLast:{date:todayISO(), authors:authors.length, found:total}})); }catch(_){} }
   render();
   if(authors.length) toast(fails>=5?"Open Library svarar inte just nu. Försök igen senare.":total?total+(total===1?" ny bok":" nya böcker")+" av dina författare. Se Inkorgen.":"Bevakningen är klar: inga nya böcker i dag.");
@@ -1564,7 +1571,7 @@ function holdEst(b){ const w=+b.holdWeeks; return b.status==="On hold" && w>0 &&
 function holdText(b){ if(b.status==="Suspended") return "Pausad kö"; const e=holdEst(b); return e?`I kö · <b>ca ${esc(fmtDate(e))}</b> <span class="muted">(${+b.holdWeeks} v)</span>`:esc(b.status==="On hold"?"I kö":b.status); }
 // ---- Läsmål ----
 // Goals per year (decided 30 Nov 2026). Computed from the books; nothing is stored.
-const GOALS={2027:{novels:50, backlog:10, langs:4, prizes:6, fakta:5}};
+const GOALS={2027:{novels:50, backlog:10, langs:4, prizes:6, fakta:4}};
 function goalsActiveYear(){ const y=+todayISO().slice(0,4); if(GOALS[y]) return y; return (S.goalPreview && GOALS[y+1]) ? y : null; }
 function goalTargets(Y){ return GOALS[Y] || (S.goalPreview ? GOALS[Y+1] : null); }
 // Pages per day for books in one language (falls back to all languages). Used by Läser nu and the plan check.
@@ -1726,7 +1733,7 @@ function homeView(){
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
-  const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const nIssues=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
   const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
   const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
@@ -1779,9 +1786,9 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b49)";
+const APP_VERSION = "v1.4 beta (b50)";
 function moreView(){
-  const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
   return `<h2 style="font-size:22px">Mer</h2><div class="menu">
     ${it("serier","Serier","Påbörjade, olästa och färdiga serier")}
@@ -2030,11 +2037,11 @@ function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames(); const D=S.avDraft||{}; const n=avDraftCount();
   const btn=ibxButton();
-  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra), Inget bibliotek, Lokal fil, Fysisk bok eller Dölj, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
+  return sec("avreview","Tillgång att se över",L.length,`<p class="muted small" style="margin-top:0">Här räcker inte den gamla statusen för att veta var boken finns. Klicka i bibliotek (flera går bra), Inget bibliotek, Lokal fil, Fysisk bok eller Visa inte igen, och tryck sedan Genomför. Böcker du inte väljer något för lämnas orörda.</p>`+btn+L.map(r=>{ const d=D[r.b.id]||{}; const on=d.libs||{};
     const stateRow=r.opts?`<div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap"><span class="small" style="width:90px">${esc(r.lib)}</span><div class="chips">${r.opts.map(([v,l])=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(r.lib)}" data-v="${v}" aria-pressed="${on[r.lib]===v}">${l}</button>`).join("")}</div></div>`:"";
     const others=libs.filter(n=>!r.opts||norm(n)!==norm(r.lib));
     return `<div style="padding:8px 0;border-bottom:1px solid var(--line);${d.hide?"opacity:.5":""}">
-    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-act="avhide" data-id="${esc(r.b.id)}" aria-pressed="${!!d.hide}" title="Visa inte här igen">${d.hide?"Döljs":"Dölj"}</button></div>
+    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-act="avhide" data-id="${esc(r.b.id)}" aria-pressed="${!!d.hide}" title="Visa inte här igen">${d.hide?"Visas inte igen":"Visa inte igen"}</button></div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
     ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}<button class="chip" data-act="avnone" data-id="${esc(r.b.id)}" aria-pressed="${!!d.none}" title="Finns inte på något av dina bibliotek">Inget bibliotek</button></div></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small muted" style="width:90px">Annat</span><div class="chips">${[["fil","Lokal fil"],["fysisk","Fysisk bok (köpt)"]].map(([t,l])=>`<button class="chip" data-act="avownpick" data-id="${esc(r.b.id)}" data-t="${t}" aria-pressed="${!!(d.own||{})[t]}">${l}</button>`).join("")}</div></div></div>`; }).join("")+btn);
@@ -2116,8 +2123,8 @@ function genreReviewSec(sec){ const L=genreReview(); if(!L.length && !S.genrePro
   if(!L.length) return `<div class="card"><div class="sec-h"><h3>Genreförslag</h3></div>${prog}</div>`;
   return sec("genres","Genreförslag",L.length,prog+`<p class="muted small" style="margin-top:0">Från Goodreads, Open Library och Google Books, för böcker som saknar genre. Klicka i de genrer som stämmer och tryck Genomför. "Ny" betyder att genren inte finns i din lista än; den läggs till när du godkänner.</p>
     <button class="chip" data-act="gsall">Klicka i alla förslag</button> <span class="small muted">(inte de där du väljer själv)</span>`+L.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-      <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="gs:${esc(r.b.id)}" title="Visa inte här igen">Dölj</button></div>
-      <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${r.pickAll?"inget förslag hittades, välj själv eller Dölj":"enligt "+esc(r.src)}</div>
+      <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="gs:${esc(r.b.id)}" title="Visa inte här igen">Visa inte igen</button></div>
+      <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${r.pickAll?"inget förslag hittades, välj själv eller Visa inte igen":"enligt "+esc(r.src)}</div>
       <div class="chips">${r.g.map(g=>`<button class="chip" data-act="gspick" data-id="${esc(r.b.id)}" data-g="${esc(g)}" aria-pressed="${!!(X["gs:"+r.b.id]||[]).includes(g)}">${esc(g)}${known.has(g)||r.pickAll?"":` <span class="muted">(ny)</span>`}</button>`).join("")}</div></div>`).join("")+ibxButton()); }
 // Spelling fixes found during the Goodreads run (1 dec 2026). Suggested in the Inkorg; only applied if the field still has the old value.
 const SPELL_FIX=[["t539","title","Levaiatan Wakes","Leviathan Wakes"],["t550","title","Stone Matress","Stone Mattress"],["t498","title","The Handmaids Tale","The Handmaid's Tale"],
@@ -2127,7 +2134,7 @@ function spellSec(sec){ const L=spellReview(); if(!L.length) return ""; const X=
   return sec("spell","Stavfel",L.length,`<p class="muted small" style="margin-top:0">Hittades när genrer och omslag hämtades från Goodreads. Klicka i de rättelser du vill göra och tryck Genomför.</p>`+L.map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap">
     <button class="chip" data-act="sppick" data-k="sp:${esc(r.id)}:${r.f}" aria-pressed="${!!X["sp:"+r.id+":"+r.f]}">Rätta</button>
     <div class="grow"><span class="muted small">${r.f==="title"?"Titel":"Författare"}:</span> <s class="muted">${esc(r.from)}</s> → <b>${esc(r.to)}</b>${r.f==="author"?` <span class="muted small">· ${esc(r.b.title)}</span>`:""}</div>
-    <button class="chip" data-ignore="sp:${esc(r.id)}:${r.f}" title="Visa inte här igen">Dölj</button></div>`).join("")+ibxButton()); }
+    <button class="chip" data-ignore="sp:${esc(r.id)}:${r.f}" title="Visa inte här igen">Visa inte igen</button></div>`).join("")+ibxButton()); }
 // ---- Veckokörning (v1.5): more sources for new books, release dates, missing information ----
 // A book counts as "new" for re-searching: published this or last year, coming, or released in the last four months.
 function isNewBook(b){ const Yn=+todayISO().slice(0,4); const r=relDate(b); return (+b.year>=Yn-1) || isUnreleased(b) || (!!r && r>=addDaysISO(todayISO(),-120)); }
@@ -2240,10 +2247,18 @@ function infoReview(){ const F=(S.docs.cleanState||{}).infoFound||{}; const ign=
 function infoSec(sec){ const L=infoReview(); if(!L.length) return ""; const X=S.ibx||{}; const ign=S.cleanIgnore||{};
   const chip=(r,f,label)=>!r.o[f]||r.b[f]||ign["if:"+r.id+":"+f]?"":`<button class="chip" data-act="ifpick" data-id="${esc(r.id)}" data-f="${f}" aria-pressed="${!!X["if:"+r.id+":"+f]}">${label}</button>`;
   return sec("info","Kön och originalspråk",L.length,`<p class="muted small" style="margin-top:0">Saknas på boken. Förslagen kommer från dina andra böcker av samma författare, eller från Wikidata. Klicka i det som stämmer och tryck Genomför.</p><button class="chip" data-act="ifall">Klicka i alla förslag</button>`+L.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="if:${esc(r.id)}:gender\nif:${esc(r.id)}:origLang">Dölj</button></div>
+    <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="if:${esc(r.id)}:gender\nif:${esc(r.id)}:origLang">Visa inte igen</button></div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · enligt ${esc(r.o.src||"")}</div>
     <div class="chips">${chip(r,"gender","Kön: "+(GENDER[r.o.gender]||r.o.gender))}${chip(r,"origLang","Originalspråk: "+langName(r.o.origLang))}</div></div>`).join("")+ibxButton()); }
 
+// Untitled books that the weekly watch found the real title for
+function phList(){ const F=(S.docs.cleanState||{}).phFound||{}; const ign=S.cleanIgnore||{};
+  return Object.entries(F).map(([id,f])=>({id, f, b:S.books.find(x=>x.id===id)})).filter(r=>r.b && isPlaceholderTitle(r.b.title) && !ign["ph:"+r.id+":"+norm(r.f.title)]); }
+function phSec(sec){ const L=phList(); if(!L.length) return ""; const X=S.ibx||{};
+  return sec("ph","Titel för Untitled",L.length,`<p class="muted small" style="margin-top:0">Veckobevakningen har hittat en ny bok av samma författare med ungefär samma utgivning. Byt titel på din Untitled-bok så letas omslag och resten upp som vanligt.</p>`+L.map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap">
+    <button class="chip" data-act="phpick" data-id="${esc(r.id)}" aria-pressed="${!!X["ph:"+r.id]}">Byt titel</button>
+    <div class="grow"><s class="muted">${esc(r.b.title)}</s> → <b>${esc(r.f.title)}</b> <span class="muted small">· ${esc(r.b.author||"")}${r.f.release?" · "+esc(shortDate(r.f.release)):r.f.year?" · "+esc(r.f.year):""} · enligt ${esc(r.f.src)}</span></div>
+    <button class="chip" data-ignore="ph:${esc(r.id)}:${esc(norm(r.f.title))}">Visa inte igen</button></div>`).join("")+ibxButton()); }
 // New covers found automatically: shown once so you can check them
 function coverNewList(){ const C=(S.docs.cleanState||{}).coverNew||{}; const ign=S.cleanIgnore||{};
   return Object.keys(C).map(id=>S.books.find(x=>x.id===id)).filter(b=>b && coverUrl(b) && !ign["cn:"+b.id]).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
@@ -2311,6 +2326,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
     else if(t==="nm"){ drops[id]={dropped:{date:todayISO(), reason:"Lockar inte längre"}}; n++; }
     else if(t==="ap"){ prefs[id]=v; n++; }
     else if(t==="if"){ const [bid,f]=id.split(":"); const F=((S.docs.cleanState||{}).infoFound||{})[bid]; const b=S.books.find(x=>x.id===bid); if(F && F[f] && b && !b[f]){ gpat[bid]={...(gpat[bid]||{}), [f]:F[f]}; n++; } }
+    else if(t==="ph"){ const F=((S.docs.cleanState||{}).phFound||{})[id]; const b=S.books.find(x=>x.id===id); if(F && b && isPlaceholderTitle(b.title)){ gpat[id]={...(gpat[id]||{}), title:F.title, ...(F.release&&!relDate(b)?{release:F.release}:{}), ...(F.year&&!b.year?{year:+F.year}:{}), coverTried:"", pagesTried:"", yearTried:""}; n++; } }
     else if(t==="ru"){ const C=((S.docs.cleanState||{}).relChanged||{})[id]; const b=S.books.find(x=>x.id===id); if(C && b){ gpat[id]={...(gpat[id]||{}), release:C.from, relManual:true, ...(b.added===b.release?{added:C.from}:{})}; ign.push("rc:"+id+":"+C.to); n++; } }
     else if(t==="sp"){ const [bid,f]=id.split(":"); const fx=SPELL_FIX.find(x=>x[0]===bid&&x[1]===f); const b=S.books.find(x=>x.id===bid); if(fx && b && String(b[f]||"").trim()===fx[2]){ gpat[bid]={...(gpat[bid]||{}), [f]:fx[3]}; n++; } }
     else if(t==="gs" && Array.isArray(v) && v.length){ const b=S.books.find(x=>x.id===id); if(b) gpat[id]={...(gpat[id]||{}), genres:[...new Set(v)], fakta:v.includes("Facklitteratur")}; n++; } }
@@ -2348,10 +2364,10 @@ function cleanView(){
       <div class="grow"><b>${p.bookId?`<button type="button" class="alink" data-book="${esc(p.bookId)}">${esc(p.title)}</button>`:esc(p.title)}</b><div class="muted small">${esc(p.detail)}</div></div>${p.key?`<button class="chip" data-ignore="${esc(p.key)}" title="Ta bort förslaget för gott">Nej tack</button>`:""}</div>`).join("")+
       `<button class="btn primary" data-apply="${k}" style="margin-top:10px" ${on?"":"disabled"}>Godkänn ${on} förslag</button>`+(k==="sermissing"?` <button class="btn" data-apply="${k}" data-tbr="1" style="margin-top:10px" ${on?"":"disabled"}>Godkänn och lägg titlarna bland Att läsa</button>`:""));
   }).join("");
-  const bookList=(list,extra,gk)=>list.length?list.slice(0,200).map(b=>`<div class="mini" data-book="${esc(b.id)}" role="button" tabindex="0">${coverHtml(b)}<div class="grow"><div class="t">${esc(b.title)}</div><div class="s">${authorLink(b.author)}${extra?" · "+extra(b):""}</div></div>${gk?`<button class="chip" data-ignore="${esc("i:"+gk+":"+b.id)}" title="Visa inte här igen">Dölj</button>`:""}</div>`).join("")+(gk&&list.length>1?`<button class="btn small" data-ignore="${esc(list.map(b=>"i:"+gk+":"+b.id).join("\n"))}" style="margin-top:10px">Ta bort alla ${list.length} härifrån</button>`:""):`<p class="muted small">Inget att åtgärda.</p>`;
+  const bookList=(list,extra,gk)=>list.length?list.slice(0,200).map(b=>`<div class="mini" data-book="${esc(b.id)}" role="button" tabindex="0">${coverHtml(b)}<div class="grow"><div class="t">${esc(b.title)}</div><div class="s">${authorLink(b.author)}${extra?" · "+extra(b):""}</div></div>${gk?`<button class="chip" data-ignore="${esc("i:"+gk+":"+b.id)}" title="Visa inte här igen">Visa inte igen</button>`:""}</div>`).join("")+(gk&&list.length>1?`<button class="btn small" data-ignore="${esc(list.map(b=>"i:"+gk+":"+b.id).join("\n"))}" style="margin-top:10px">Ta bort alla ${list.length} härifrån</button>`:""):`<p class="muted small">Inget att åtgärda.</p>`;
   const info=g.filter(x=>["epub","noname","nodue","nopages","oddlang","many"].includes(x.key) && x.count).map(x=>{
     if(x.key==="titles") return sec(x.key,x.title,x.books.length, x.books.length?`<p class="muted small" style="margin-top:0">Engelska titlar skrevs om till engelsk stil. Ångra de som blev fel.</p>`+x.books.map(b=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${esc(b.title)}</b><div class="muted small">var: ${esc(b.titleOrig)}</div></div><button class="btn small" data-undotitle="${esc(b.id)}">Ångra</button></div>`).join(""):`<p class="muted small">Inga.</p>`);
-    return sec(x.key,x.title,x.count, `<p class="muted small" style="margin-top:0">Här finns inget säkert förslag. Öppna boken och fyll i själv, eller tryck Dölj så visas den inte här igen.</p>`+bookList(x.books, x.key==="noname"?(b=>"#"+esc(firstNum(b.num))):x.key==="oddlang"?(b=>esc([b.lang,b.origLang].filter(Boolean).join(" / "))):x.key==="epub"?(b=>"Format: "+esc(b.format)):x.key==="many"?(b=>esc(phase(b)==="read"?"Läst":phase(b)==="dnf"?"Bortvald":"På listan")):null, x.key));
+    return sec(x.key,x.title,x.count, `<p class="muted small" style="margin-top:0">Här finns inget säkert förslag. Öppna boken och fyll i själv, eller tryck Visa inte igen.</p>`+bookList(x.books, x.key==="noname"?(b=>"#"+esc(firstNum(b.num))):x.key==="oddlang"?(b=>esc([b.lang,b.origLang].filter(Boolean).join(" / "))):x.key==="epub"?(b=>"Format: "+esc(b.format)):x.key==="many"?(b=>esc(phase(b)==="read"?"Läst":phase(b)==="dnf"?"Bortvald":"På listan")):null, x.key));
   }).join("");
   return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
@@ -2359,6 +2375,7 @@ function cleanView(){
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
   ${avReviewSec(sec)}
+  ${phSec(sec)}
   ${relChangedSec(sec)}
   ${coverNewSec(sec)}
   ${genreReviewSec(sec)}
@@ -2460,7 +2477,7 @@ function renderModal(){
       ${inp("year","Utgivningsår","number")}
       ${inp("release","Utgivningsdatum","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}" title="Fyll i för böcker som inte kommit ut än, så räknar appen ner"')}
       ${inp("pages","Sidor","number")}
-      ${pick("series","Serie",b.series,[...new Set([...S.series.map(x=>(x.series||"").trim()),...S.books.map(x=>x.series)].filter(Boolean))])}
+      ${pick("series","Serie",b.series,openSeriesNames())}
       ${inp("num","Nummer i serien")}
       ${inp("added","Tillagd","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"')}
       <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)==="bok"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option></select></label>
@@ -3019,6 +3036,9 @@ function statsView(){
 }
 
 /* --- series --- */
+// Series to choose from in Redigera: not the ones you are done with (every known part read, or not continuing).
+function openSeriesNames(){ const done=new Set(seriesGroups().filter(g=>isAbandoned(g.name) || (g.items.length && g.items.filter(i=>!i.unknown).every(i=>i.read))).map(g=>g.name.toLowerCase()));
+  return [...new Set([...S.series.map(x=>(x.series||"").trim()),...S.books.map(x=>x.series)].filter(Boolean))].filter(n=>!done.has(String(n).trim().toLowerCase())); }
 function seriesGroups(){
   const g={}; const readT=new Set(S.books.filter(everRead).map(b=>norm(b.title)));
   const add=(name,it)=>{ name=String(name||"").trim().replace(/\s+/g," "); if(!name || isNumLike(name)) return; name=fixSeriesName(name,it.lang); const k=name.toLowerCase();
@@ -3425,6 +3445,7 @@ document.addEventListener("click", async e=>{
       case "ifpick": { const X={...(S.ibx||{})}; const k="if:"+d.id+":"+d.f; if(X[k]) delete X[k]; else { X[k]=true; delete X["ig:if:"+d.id+":gender\nif:"+d.id+":origLang"]; } S.ibx=X; render(); return; }
       case "ifall": { const X={...(S.ibx||{})}; infoReview().forEach(r=>["gender","origLang"].forEach(f=>{ if(r.o[f] && !r.b[f]) X["if:"+r.id+":"+f]=true; })); S.ibx=X; render(); return; }
       case "rupick": { const X={...(S.ibx||{})}; const k="ru:"+d.id; if(X[k]) delete X[k]; else X[k]=true; S.ibx=X; render(); return; }
+      case "phpick": { const X={...(S.ibx||{})}; const k="ph:"+d.id; if(X[k]) delete X[k]; else X[k]=true; S.ibx=X; render(); return; }
       case "cnall": { const X={...(S.ibx||{})}; coverNewList().forEach(b=>{ X["ig:cn:"+b.id]=true; }); S.ibx=X; render(); return; }
       case "coverremove": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm(); const old=coverUrl(b);
         const pt={coverUrl:"", coverTried:todayISO(), coverRejected:[...new Set([...(b.coverRejected||[]), old].filter(Boolean))]};
