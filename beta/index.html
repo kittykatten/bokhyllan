@@ -1786,7 +1786,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b52)";
+const APP_VERSION = "v1.4 beta (b53)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3333,6 +3333,9 @@ document.addEventListener("change", e=>{
   if(id==="statYear"){ S.statYear=+e.target.value; render(); }
   if(id==="e_release" && S.edit && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value.trim())){ const a=$("#e_added"); if(a && !S.edit.read && !S.edit.started) a.value=e.target.value.trim(); }
   if(id==="e_holdWeeks" && S.edit){ S.edit.holdSet=todayISO(); }
+  // The Serie list follows the author: redraw it when the author is changed
+  if(id==="e_author" && S.edit){ const sel=$("#e_series"); readForm(); if(sel){ const cur=S.edit.series||""; const all=[...new Set([...openSeriesNames(S.edit),cur].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv"));
+    sel.innerHTML=`<option value="">–</option>${all.map(o=>`<option ${o===cur?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}<option value="__new">Lägg till ny …</option>`; } }
   if((id==="e_format"||id==="e_source"||id==="e_loaned"||id==="e_status") && S.edit && e.target.value!=="__new"){ readForm(); const b=S.edit;
     if(id==="e_status"){ if(isBok(b) && (b.status==="Köpt"||b.status==="Lånad")) b.source=b.status; if(!isBok(b) && b.status==="Lokal fil") b.source="Lokal fil";
       if(b.status==="Lånad" && !b.loaned){ b.loaned=todayISO(); toast("Lånedatum satt till idag. Ändra det om du lånade tidigare."); } }
