@@ -1786,7 +1786,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b51)";
+const APP_VERSION = "v1.4 beta (b52)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3036,11 +3036,14 @@ function statsView(){
 }
 
 /* --- series --- */
-// Series to choose from in Redigera: not the ones you are done with (every known part read, or not continuing).
-// The author's own series are always there, so a new part can be added to a series you had finished.
-function openSeriesNames(b){ const ak=authorKey(b&&b.author||"");
-  const done=new Set(seriesGroups().filter(g=>(isAbandoned(g.name) || (g.items.length && g.items.filter(i=>!i.unknown).every(i=>i.read))) && !(ak && g.items.some(i=>authorKey(i.author||"")===ak))).map(g=>g.name.toLowerCase()));
-  return [...new Set([...S.series.map(x=>(x.series||"").trim()),...S.books.map(x=>x.series)].filter(Boolean))].filter(n=>!done.has(String(n).trim().toLowerCase())); }
+// Series to choose from in Redigera: only the author's own series (finished ones too, so a new part can be added).
+// Books by several authors match on any of them. With no author filled in yet: series you have not finished.
+function splitAuthors(a){ return String(a||"").split(/\s*(?:&|;|\/| och | and )\s*/).map(x=>authorKey(x)).filter(Boolean); }
+function openSeriesNames(b){ const mine=new Set(splitAuthors(b&&b.author));
+  const groups=seriesGroups();
+  const names=mine.size ? groups.filter(g=>g.items.some(i=>splitAuthors(i.author).some(k=>mine.has(k)))).map(g=>g.name)
+    : groups.filter(g=>!isAbandoned(g.name) && !(g.items.length && g.items.filter(i=>!i.unknown).every(i=>i.read))).map(g=>g.name);
+  return [...new Set(names)]; }
 function seriesGroups(){
   const g={}; const readT=new Set(S.books.filter(everRead).map(b=>norm(b.title)));
   const add=(name,it)=>{ name=String(name||"").trim().replace(/\s+/g," "); if(!name || isNumLike(name)) return; name=fixSeriesName(name,it.lang); const k=name.toLowerCase();
