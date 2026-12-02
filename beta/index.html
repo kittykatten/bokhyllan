@@ -1786,7 +1786,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b50)";
+const APP_VERSION = "v1.4 beta (b51)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2477,7 +2477,7 @@ function renderModal(){
       ${inp("year","Utgivningsår","number")}
       ${inp("release","Utgivningsdatum","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}" title="Fyll i för böcker som inte kommit ut än, så räknar appen ner"')}
       ${inp("pages","Sidor","number")}
-      ${pick("series","Serie",b.series,openSeriesNames())}
+      ${pick("series","Serie",b.series,openSeriesNames(b))}
       ${inp("num","Nummer i serien")}
       ${inp("added","Tillagd","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"')}
       <label>Typ<select id="e_type"><option value="bok" ${kindOf(b)==="bok"?"selected":""}>Roman</option><option value="novella" ${kindOf(b)==="novella"?"selected":""}>Novell</option></select></label>
@@ -3037,7 +3037,9 @@ function statsView(){
 
 /* --- series --- */
 // Series to choose from in Redigera: not the ones you are done with (every known part read, or not continuing).
-function openSeriesNames(){ const done=new Set(seriesGroups().filter(g=>isAbandoned(g.name) || (g.items.length && g.items.filter(i=>!i.unknown).every(i=>i.read))).map(g=>g.name.toLowerCase()));
+// The author's own series are always there, so a new part can be added to a series you had finished.
+function openSeriesNames(b){ const ak=authorKey(b&&b.author||"");
+  const done=new Set(seriesGroups().filter(g=>(isAbandoned(g.name) || (g.items.length && g.items.filter(i=>!i.unknown).every(i=>i.read))) && !(ak && g.items.some(i=>authorKey(i.author||"")===ak))).map(g=>g.name.toLowerCase()));
   return [...new Set([...S.series.map(x=>(x.series||"").trim()),...S.books.map(x=>x.series)].filter(Boolean))].filter(n=>!done.has(String(n).trim().toLowerCase())); }
 function seriesGroups(){
   const g={}; const readT=new Set(S.books.filter(everRead).map(b=>norm(b.title)));
