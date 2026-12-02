@@ -297,6 +297,9 @@ const truthy = v => /^(true|yes|ja|x|1)$/i.test(String(v ?? "").trim());
 const norm0 = s => String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9åäö]+/g," ").trim();
 // Apostrophes are dropped, so "Old Mans War" and "Old Man's War" are the same title.
 const norm = s => norm0(String(s||"").replace(/['’‘`´]/g,""));
+// For search and sorting: Å, Ä and Ö are their own letters (Ø counts as Ö, Æ as Ä). norm() stays as it is, since saved keys are built with it.
+const normSv = s => String(s||"").toLowerCase().replace(/['’‘`´]/g,"").replace(/ø/g,"ö").replace(/æ/g,"ä").replace(/å/g,"\uE001").replace(/ä/g,"\uE002").replace(/ö/g,"\uE003")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\uE001/g,"å").replace(/\uE002/g,"ä").replace(/\uE003/g,"ö").replace(/[^a-z0-9åäö]+/g," ").trim();
 const todayISO = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2600); }
@@ -1020,7 +1023,7 @@ function downloadBackup(){
 }
 
 function filteredBooks(){
-  const f=S.f; const q=norm(f.q); const AMall=authorMore(); const AM=f.auth?AMall:{};
+  const f=S.f; const q=normSv(f.q); const AMall=authorMore(); const AM=f.auth?AMall:{};
   const serNext=(f.nextSer||f.sort==="plan")?seriesNextMap():{}; const planT=new Set((S.plans[yymm(new Date())]||[]).map(i=>norm(i.title)));
   let list=S.books.filter(b=>{
     if(phase(b)==="dnf") return false;
@@ -1042,14 +1045,14 @@ function filteredBooks(){
     if(f.ser==="noname" && !(b.num && !b.series && !seriesTabFor(b))) return false;
     if(f.ser==="none" && (seriesOf(b)||b.num)) return false;
     if(f.auth){ const v=AM[authorKey(b.author)]; if(f.auth==="more" && !(v>=4)) return false; if(f.auth==="less" && !(v && v<=2)) return false; }
-    if(q && !norm(b.title+" "+b.author+" "+(b.series||"")+" "+(b.comment||"")+" "+genresOf(b).join(" ")).includes(q)) return false;
+    if(q && !normSv(b.title+" "+b.author+" "+(b.series||"")+" "+(b.comment||"")+" "+genresOf(b).join(" ")).includes(q)) return false;
     return true;
   });
   const score=b=>(planT.has(norm(b.title))?100:0)+(serNext[norm(b.title)]?50:0)+(hasAccess(b)?20:0)+(b.libby==="ja"?10:0)+((AMall[authorKey(b.author)]||3)-3)*10+(b.reread?5:0);
   if(!sortOk(f.sort,f.phase)) f.sort=f.phase==="read"?"read":"plan";
-  const by={plan:score, short:b=>-(+b.pages||9999), old:b=>"~"+String(b.added||"9"), added:b=>b.added||"",read:b=>b.read||b.started||"",title:b=>norm(b.title),author:b=>norm(b.author),pages:b=>+b.pages||0,year:b=>+b.year||0,rating:b=>ratingOf(b)}[f.sort];
+  const by={plan:score, short:b=>-(+b.pages||9999), old:b=>"~"+String(b.added||"9"), added:b=>b.added||"",read:b=>b.read||b.started||"",title:b=>normSv(b.title),author:b=>normSv(b.author),pages:b=>+b.pages||0,year:b=>+b.year||0,rating:b=>ratingOf(b)}[f.sort];
   const desc=["added","read","pages","year","rating","plan","short"].includes(f.sort);
-  list.sort((a,b)=>{ const x=by(a),y=by(b); return (x<y?-1:x>y?1:0)*(desc?-1:1); });
+  list.sort((a,b)=>{ const x=by(a),y=by(b); return (typeof x==="string"&&typeof y==="string"&&(f.sort==="title"||f.sort==="author")?x.localeCompare(y,"sv"):(x<y?-1:x>y?1:0))*(desc?-1:1); });
   if(f.phase==="unreleased"){ const rk=b=>relDate(b)||(b.year?b.year+"-12-31":"9999"); list.sort((a,b)=>rk(a).localeCompare(rk(b))); }
   if(f.sort==="old") list.sort((a,b)=>String(a.added||"9").localeCompare(String(b.added||"9")));
   if(S.pickId){ const i=list.findIndex(b=>b.id===S.pickId); if(i>0) list.unshift(list.splice(i,1)[0]); }
@@ -1776,7 +1779,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b48)";
+const APP_VERSION = "v1.4 beta (b49)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3034,10 +3037,10 @@ function seriesGroups(){
   });
 }
 function seriesView(){
-  const q=norm(S.serQ);
+  const q=normSv(S.serQ);
   const all=seriesGroups();
   const st=g=>isAbandoned(g.name)?"stopped":g.read===0?"unstarted":(g.read>=g.items.filter(i=>!i.unknown).length?"done":"open");
-  let groups=all.filter(g=>!q||norm(g.name+" "+g.author+" "+g.items.map(i=>i.title).join(" ")).includes(q));
+  let groups=all.filter(g=>!q||normSv(g.name+" "+g.author+" "+g.items.map(i=>i.title).join(" ")).includes(q));
   const f=S.serFilter;
   if(f!=="all") groups=groups.filter(g=>st(g)===f);
   groups.sort((a,b)=>a.name.localeCompare(b.name,"sv"));
@@ -3072,8 +3075,8 @@ function gcView(){
   const readT=new Set(S.books.filter(everRead).map(b=>norm(b.title)));
   const isRead=g=>!!g.read||readT.has(norm(g.title));
   const cats=[...new Set(S.gc.map(g=>g.category).filter(Boolean))].sort();
-  const q=norm(S.awQ); const f=S.awFilter;
-  let list=S.gc.filter(g=>(!S.gcCat||g.category===S.gcCat)&&(!S.awYear||String(g.year)===S.awYear)&&(!q||norm(g.title+" "+g.author).includes(q)));
+  const q=normSv(S.awQ); const f=S.awFilter;
+  let list=S.gc.filter(g=>(!S.gcCat||g.category===S.gcCat)&&(!S.awYear||String(g.year)===S.awYear)&&(!q||normSv(g.title+" "+g.author).includes(q)));
   if(f==="winners"||f==="both") list=list.filter(g=>g.winner);
   if(f==="unread") list=list.filter(g=>g.winner&&!isRead(g)&&!/no thanks/i.test(g.comment||""));
   list.sort((a,b)=>(+b.year||0)-(+a.year||0) || (b.votes||0)-(a.votes||0));
@@ -3096,13 +3099,13 @@ function awYearSelect(years){ const ys=[...new Set(years.map(y=>String(y||"").tr
 function hnView(P){
   // One prize at a time (P = "h" Hugo or "n" Nebula); the other prize is shown as a small badge so overlap is visible.
   const O=P==="h"?"n":"h", NAME={h:"Hugo",n:"Nebula"};
-  const q=norm(S.awQ); const f=S.awFilter||"winners";
+  const q=normSv(S.awQ); const f=S.awFilter||"winners";
   const readTitles=new Set(S.books.filter(everRead).map(b=>norm(b.title)));
   const isRead=a=>a.read||readTitles.has(norm(a.title));
   const nom=(a,p)=>!!(a[p+"Nom"]||a[p+"Win"]), win=(a,p)=>!!a[p+"Win"];
   const mine=S.awards.filter(a=>nom(a,P));
   const isNovella=a=>!!a.novella && !a.novel; const form=S.awForm||"";
-  let list=mine.filter(a=>(!q||norm(a.title+" "+a.author).includes(q)) && (!S.awYear||String(a[P+"Year"])===S.awYear) && (!form || (form==="novella")===isNovella(a)));
+  let list=mine.filter(a=>(!q||normSv(a.title+" "+a.author).includes(q)) && (!S.awYear||String(a[P+"Year"])===S.awYear) && (!form || (form==="novella")===isNovella(a)));
   if(f==="winners") list=list.filter(a=>win(a,P));
   if(f==="unread") list=list.filter(a=>win(a,P)&&!isRead(a));
   if(f==="both") list=list.filter(a=>win(a,P)&&win(a,O));
@@ -3238,8 +3241,8 @@ function planMonthView(){
   const keys=[...new Set([...Object.keys(S.plans), now])].sort();
   const k=S.planKey||now; const items=S.plans[k]||[];
   const total=items.reduce((s,i)=>{ const b=findBook(i.title); return s+(+(b&&b.pages)||+i.pages||0); },0);
-  const q=norm(S.planQ||"");
-  const sugg=q?S.books.filter(b=>phase(b)!=="read"&&norm(b.title+" "+b.author).includes(q)).slice(0,8):[];
+  const q=normSv(S.planQ||"");
+  const sugg=q?S.books.filter(b=>phase(b)!=="read"&&normSv(b.title+" "+b.author).includes(q)).slice(0,8):[];
   const i=keys.indexOf(k);
   return `<div class="row"><button class="btn" data-act="planback">← Hela året</button></div>
   <div class="row"><button class="btn" data-plan="${esc(prevKey(k))}" aria-label="Föregående månad">←</button>
