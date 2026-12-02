@@ -1507,7 +1507,7 @@ async function findPages(){
   // Older books: one search (plus one more with Google Books for books searched before it was added). New and coming books
   // (this or last year): again after 30 days, since the sources often add them some time after publication.
   const Yn=+todayISO().slice(0,4); const isNew=b=>(+b.year>=Yn-1) || isUnreleased(b);
-  const stale=b=>{ const v=b.pagesTried; return !v || v===true || (isNew(b) && typeof v==="string" && (Date.parse(todayISO())-Date.parse(v))/864e5>=7); };
+  const stale=b=>triedDue(b.pagesTried,b);
   const todo=S.books.filter(b=>!b.pages && stale(b) && b.title && phase(b)!=="dnf").slice(0,30);
   const patches={};
   for(const b of todo){
@@ -1776,7 +1776,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b46)";
+const APP_VERSION = "v1.4 beta (b47)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2128,8 +2128,8 @@ function spellSec(sec){ const L=spellReview(); if(!L.length) return ""; const X=
 // ---- Veckokörning (v1.5): more sources for new books, release dates, missing information ----
 // A book counts as "new" for re-searching: published this or last year, coming, or released in the last four months.
 function isNewBook(b){ const Yn=+todayISO().slice(0,4); const r=relDate(b); return (+b.year>=Yn-1) || isUnreleased(b) || (!!r && r>=addDaysISO(todayISO(),-120)); }
-// Searched before? Older books: once. New and coming books: again after a week.
-function triedDue(v, b){ if(!v) return true; if(!isNewBook(b)) return false; const d=typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:"2026-11-01"; return (Date.parse(todayISO())-Date.parse(d))/864e5>=7; }
+// One rule for every book: if something is missing it is searched for again once a week, however old the book is.
+function triedDue(v, b){ if(!v) return true; const d=typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:"2026-11-01"; return (Date.parse(todayISO())-Date.parse(d))/864e5>=7; }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let watchGoogleOff=false;
 async function isReissue(t, name, Y){ try{ const o=await fetchJson("https://openlibrary.org/search.json?title="+encodeURIComponent(t)+"&author="+encodeURIComponent(name)+"&fields=title,first_publish_year,publish_year&limit=10");
@@ -2257,7 +2257,7 @@ function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!
   if(!rows.some(r=>r[2].length)) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
-    <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Nya böcker letas igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
+    <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Allt som saknas letas efter igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
     ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
 
