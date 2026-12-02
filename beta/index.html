@@ -141,6 +141,10 @@ input[type=search]{flex:1;min-width:180px}
 .seglegend{display:flex;flex-wrap:wrap;gap:4px 10px} .segkey{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;color:var(--ink);background:none;border:0;border-radius:6px;padding:3px 6px;cursor:pointer} .segkey:hover,.segkey[aria-pressed="true"]{background:var(--accent-soft)} .segkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .goalcard summary::-webkit-details-marker{display:none} .goalcard:not([open]) summary{margin-bottom:0}
 [data-scard]{cursor:grab} .scard-drag{opacity:.5} [data-scard].drop-over{outline:2px dashed var(--accent);outline-offset:2px}
+.coverbtn{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:8px;flex:none;line-height:0}
+.coverbtn>span:last-child{position:absolute;left:0;right:0;bottom:0;line-height:1.3;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.55);padding:5px 0;border-radius:0 0 8px 8px;opacity:0;transition:opacity .15s;text-align:center}
+.coverbtn:hover>span:last-child,.coverbtn:focus-visible>span:last-child{opacity:1}
+@media (hover:none){.coverbtn>span:last-child{opacity:.85}}
 .hbar{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:14px}
 .hbar .track{height:12px;background:var(--accent-soft);border-radius:4px;overflow:hidden}
 .hbar .fill{height:100%;background:var(--accent);border-radius:0 4px 4px 0}
@@ -1764,7 +1768,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.4 beta (b43)";
+const APP_VERSION = "v1.4 beta (b44)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2397,7 +2401,7 @@ function renderModal(){
     return `<label>${l}<select id="e_${k}" data-pick="${k}"><option value="">–</option>${all.map(o=>`<option ${o===cur?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}<option value="__new">Lägg till ny …</option></select></label>`; };
   const extras=Object.entries(b.extra||{}).filter(([k])=>!HIDE_EXTRA.test(k.trim()));
   m.innerHTML=`<div class="overlay" data-act="close-bg"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgT">
-    <div class="row" style="align-items:flex-start">${b.id?coverHtml(b,true):""}<div class="grow"><h2 id="dlgT" style="font-size:20px">${b.id?esc(b.title):"Ny bok"}</h2>${b.author?`<div class="muted">${authorLink(b.author)}</div>`:""}${b.filled&&Object.values(b.filled).some(Boolean)?`<div class="muted small" style="margin-top:6px">${Object.keys(b.filled).filter(k=>b.filled[k]).map(k=>(({pages:"Sidantal",year:"Utgivningsår",series:"Serie"})[k]||k)+" ifyllt från "+b.filled[k]).join(". ")}.</div>`:""}${b.id&&!S.editMeta&&isUnreleased(b)?`<div class="small" style="margin-top:6px"><b>${esc(releaseText(b))}</b></div>`:""}${b.id&&!S.editMeta&&phase(b)==="tbr"&&!isUnreleased(b)&&listAge(b)!=null?`<div class="small ${listAge(b)>=24?"due-soon":"muted"}" style="margin-top:6px">${esc(ageText(listAge(b)))} på listan (tillagd ${esc(fmtDate(b.added))})</div>`:""}${b.id&&!S.editMeta?`<div class="muted small" style="margin-top:6px">${esc(bookFacts(b))}${b.title?` · <a href="${esc(goodreadsUrl(b))}" target="_blank" rel="noopener">Goodreads ↗</a>`:""}</div>`:""}</div><div class="row" style="gap:6px;flex-wrap:nowrap">${b.id?`<button class="btn" data-act="editmeta" aria-expanded="${!!S.editMeta}" title="Visa eller dölj titel, författare, språk, sidor och andra fasta uppgifter">${S.editMeta?"Dölj uppgifter":"✎ Redigera"}</button>`:""}<button class="btn" data-act="close">Stäng</button></div></div>
+    <div class="row" style="align-items:flex-start">${b.id?`<button type="button" class="coverbtn" data-act="coverpick" title="Byt omslag" aria-label="Byt omslag">${coverHtml(b,true)}<span>Byt omslag</span></button>`:""}<div class="grow"><h2 id="dlgT" style="font-size:20px">${b.id?esc(b.title):"Ny bok"}</h2>${b.author?`<div class="muted">${authorLink(b.author)}</div>`:""}${b.filled&&Object.values(b.filled).some(Boolean)?`<div class="muted small" style="margin-top:6px">${Object.keys(b.filled).filter(k=>b.filled[k]).map(k=>(({pages:"Sidantal",year:"Utgivningsår",series:"Serie"})[k]||k)+" ifyllt från "+b.filled[k]).join(". ")}.</div>`:""}${b.id&&!S.editMeta&&isUnreleased(b)?`<div class="small" style="margin-top:6px"><b>${esc(releaseText(b))}</b></div>`:""}${b.id&&!S.editMeta&&phase(b)==="tbr"&&!isUnreleased(b)&&listAge(b)!=null?`<div class="small ${listAge(b)>=24?"due-soon":"muted"}" style="margin-top:6px">${esc(ageText(listAge(b)))} på listan (tillagd ${esc(fmtDate(b.added))})</div>`:""}${b.id&&!S.editMeta?`<div class="muted small" style="margin-top:6px">${esc(bookFacts(b))}${b.title?` · <a href="${esc(goodreadsUrl(b))}" target="_blank" rel="noopener">Goodreads ↗</a>`:""}</div>`:""}</div><div class="row" style="gap:6px;flex-wrap:nowrap">${b.id?`<button class="btn" data-act="editmeta" aria-expanded="${!!S.editMeta}" title="Visa eller dölj titel, författare, språk, sidor och andra fasta uppgifter">${S.editMeta?"Dölj uppgifter":"✎ Redigera"}</button>`:""}<button class="btn" data-act="close">Stäng</button></div></div>
     ${b.id?`<div class="row">
       ${b.read?`<button class="btn" data-act="reread">Jag vill läsa den igen</button>`:""}
       ${!b.read?`<button class="btn" data-act="start">Börja läsa idag</button>`:""}
@@ -2408,7 +2412,6 @@ function renderModal(){
     </div>
     ${S.dropAsk&&phase(b)!=="dnf"?`<div class="card" style="padding:12px"><div class="small muted" style="margin-bottom:8px">Varför? Boken flyttas till Bortvalda och tas bort ur planen. Du kan alltid ångra.</div><div class="chips">${DROP_REASONS.map(r=>`<button class="chip" data-act="drop" data-reason="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`:""}
     ${phase(b)==="dnf"?`<div class="small muted">Bortvald${b.dropped&&b.dropped.date?" "+esc(fmtDate(b.dropped.date)):""}${b.dropped&&b.dropped.reason?" · "+esc(b.dropped.reason):""}</div>`:""}`:""}
-    ${b.id?`<div><button type="button" class="chip" data-act="coverpick">Byt omslag</button></div>`:""}
     ${b.id?coverPickHtml(b):""}
     ${b.id&&seriesOf(b)?`<div class="small">Serie: ${seriesLink(seriesOf(b).name, seriesOf(b).name+(seriesOf(b).num?" "+numLabel(seriesOf(b).num):""))}</div>`:""}
     ${b.reread&&!b.read?`<div class="small muted"><b>Läses om.</b></div>`:""}
