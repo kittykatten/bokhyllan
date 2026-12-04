@@ -16,7 +16,7 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
-- Böcker som läggs till från prislistorna (Goodreads Choice, Hugo, Nebula, "Lägg på listan" i Priser) ska få informationen på kortet ifylld på samma sätt som en ny bok: kön, originalspråk, serie, omslag, sidantal, år och genre. I dag får de bara det som prislistan har, och resten fylls på av veckokörningen.
+- Prislistorna (Goodreads Choice, Hugo, Nebula): varje bok som kommer in i en prislista ska få informationen ifylld direkt i listan, inte först när den läggs på läslistan: omslag (syns i listan under Priser), sidantal, år, serie, kön, originalspråk och genre. Gäller nya böcker när de godkänns i Inkorgen och de som redan finns i listorna (en körning för att fylla på dem). Läggs boken sedan på läslistan följer informationen med.
 - Hugo och Nebula 2027: när de är utdelade (påminnelse 6 september 2027) frågar Claude om de också ska gå direkt, och vad "direkt" ska betyda för dem.
 - Goodreads Choice 2027 (påminnelse 6 december 2027): Claude hämtar plats 1–3 per kategori och lägger dem i Inkorgen på samma sätt som 2026 (sektionen Nya i Goodreads Choice). Kitty 4 dec 2026: får släppas direkt till den vanliga appen utan att gå via betan.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
