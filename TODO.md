@@ -1,6 +1,6 @@
 # Att göra längre fram
 
-Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar läggs först i betan och släpps först när Kitty har sagt ja, precis som allt annat.
+Arbetssätt: nya önskemål samlas här och släpps som en större version (v1.1, v1.2 …). Buggfixar läggs först i betan och släpps först när Kitty har sagt ja, precis som allt annat. Undantag: den årliga Goodreads Choice-uppdateringen får gå direkt till den vanliga appen.
 
 Inkorgen: allt som hittas hamnar där, aldrig direkt på listan. Varje sektion fungerar likadant: klicka i val (eller Dölj), inget sparas förrän du trycker Genomför/Godkänn, och listan står still medan du klickar.
 
@@ -16,6 +16,6 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
-- Goodreads Choice 2026: hämtat 4 december (plats 1–3 efter röster i alla 15 kategorier). Ligger i betan som sektionen "Nya i Goodreads Choice 2026" i Inkorgen, bara för kategorier som redan finns i listan. Släpps till den vanliga appen när Kitty sagt ja.
+- Goodreads Choice 2027 (början av december 2027): Claude hämtar plats 1–3 per kategori och lägger dem i Inkorgen på samma sätt som 2026 (sektionen Nya i Goodreads Choice). Kitty 4 dec 2026: får släppas direkt till den vanliga appen utan att gå via betan.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 - Kanske: helt automatisk bevakning via GitHub med notiser (kräver Firebase-nyckel hos GitHub).
