@@ -16,6 +16,6 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
-- Goodreads Choice 2026: plats 1–3 i de kategorier som redan finns, till Inkorgen för godkännande (som Hugo och Nebula). Vinnarna utses 3 december; Claude hämtar dem 4 december (påminnelse).
+- Goodreads Choice 2026: hämtat 4 december (plats 1–3 efter röster i alla 15 kategorier). Ligger i betan som sektionen "Nya i Goodreads Choice 2026" i Inkorgen, bara för kategorier som redan finns i listan. Släpps till den vanliga appen när Kitty sagt ja.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
 - Kanske: helt automatisk bevakning via GitHub med notiser (kräver Firebase-nyckel hos GitHub).
