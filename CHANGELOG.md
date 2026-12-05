@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.5.3 – 5 december 2026
+
+- Bokkortet behåller rullningen när du klickar i det (betyg, tillgång, genre, omslag, Redigera …). Förut hoppade det upp till början.
+
 ## v1.5.2 – 5 december 2026
 
 - Läst %: siffran du skriver in ligger kvar även om sidan ritas om av ett bakgrundsjobb (förut kunde den hoppa tillbaka om man inte sparade snabbt, särskilt på telefonen).
