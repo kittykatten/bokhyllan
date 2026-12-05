@@ -928,12 +928,13 @@ function render(){
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
   { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
-  const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
+  const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; const progFocus=!!(ae&&ae.matches&&ae.matches('[data-prog="el"]')); let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
   main.innerHTML = `<div class="wrap">${html}</div>`;
   ibxDecorate();
   main.scrollTop=scroll;
   if(fid){ const el=document.getElementById(fid); if(el){ el.focus(); try{ if(sel) el.setSelectionRange(sel[0],sel[1]); }catch(_){} } }
+  if(progFocus){ const el=progVis("el"); if(el) el.focus(); }
 }
 function refreshResults(){
   const tmp=document.createElement("div"); tmp.innerHTML=viewHtml();
@@ -1695,7 +1696,8 @@ function progVis(k){ return [...document.querySelectorAll(`[data-prog="${k}"]`)]
 function progressBox(b){
   if(S.progressFor!==b.id) return "";
   const unit=S.progUnit||"pct", P=+b.pages||0; const cur=b.progress&&+b.progress.pct>=0?+b.progress.pct:"";
-  const val=unit==="pct"?cur:(cur!==""&&P?Math.round(P*cur/100):"");
+  const typed=S.progDraft&&S.progDraft.id===b.id&&S.progDraft.unit===unit?S.progDraft.v:null;
+  const val=typed!=null?typed:unit==="pct"?cur:(cur!==""&&P?Math.round(P*cur/100):"");
   return `<div class="card progbox" style="margin-top:12px;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,.12)"><div style="font-weight:600;margin-bottom:8px">Hur långt har du läst?</div>
     <div class="row" style="gap:8px"><input data-prog="el" type="number" inputmode="numeric" min="0" ${unit==="pct"?'max="100"':P?`max="${P}"`:""} value="${val}" style="width:90px;padding:8px;font-size:16px" aria-label="${unit==="pct"?"Procent":"Sida"}">
       <div class="chips"><button class="chip" data-act="progunit" data-u="pct" aria-pressed="${unit==="pct"}">%</button>${P?`<button class="chip" data-act="progunit" data-u="page" aria-pressed="${unit==="page"}">sida</button>`:""}</div></div>
@@ -1786,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.5.1 beta (b54)";
+const APP_VERSION = "v1.5.1 beta (b55)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3439,9 +3441,9 @@ document.addEventListener("click", async e=>{
         if(await batchUpdate({[b.id]:{reads}})){ b.reads=reads; renderModal(); toast(d.act==="addread"?"Läsningen är tillagd.":"Läsningen är borttagen."); } return; }
       case "watchnow": { if(watchRun){ toast("Bevakningen pågår redan."); return; } watchAuthors(true); toast("Sökningen har startat."); return; }
       case "holdloan": { const b=S.books.find(x=>x.id===d.id); if(!b) return; const ld=loanDays(b); if(await batchUpdate({[b.id]:{status:"Lånad", loaned:todayISO(), ...(ld?{due:addDaysISO(todayISO(),ld)}:{}), holdWeeks:null, holdSet:null}})) toast(b.title+" är lånad idag."+(loanDays(b)?" Lämnas tillbaka "+fmtDate(addDaysISO(todayISO(),loanDays(b)))+".":"")); return; }
-      case "progress": { S.progressFor=S.progressFor===d.id?null:d.id; S.progUnit="pct"; render(); setTimeout(()=>{ const el=progVis("el"); if(el){ el.focus(); el.select(); } },30); return; }
+      case "progress": { S.progressFor=S.progressFor===d.id?null:d.id; S.progUnit="pct"; S.progDraft=null; render(); setTimeout(()=>{ const el=progVis("el"); if(el){ el.focus(); el.select(); } },30); return; }
       case "progunit": { const el=progVis("el"); const b=S.books.find(x=>x.id===S.progressFor); const P=b&&+b.pages||0; const v=el&&el.value!==""?+el.value:null;
-        S.progUnit=d.u; render(); const el2=progVis("el"); if(el2&&v!=null&&P) el2.value=d.u==="page"?Math.round(P*v/100):Math.round(v/P*100); return; }
+        S.progUnit=d.u; if(v!=null&&P) S.progDraft={id:S.progressFor, unit:d.u, v:String(d.u==="page"?Math.round(P*v/100):Math.round(v/P*100))}; render(); return; }
       case "progcancel": { S.progressFor=null; render(); return; }
       case "progsave": { const b=S.books.find(x=>x.id===d.id); const el=progVis("el"); if(!b||!el||el.value===""){ toast("Fyll i procent eller sida."); return; }
         const P=+b.pages||0; let pct=+el.value; if((S.progUnit||"pct")==="page"){ if(!P){ toast("Boken saknar sidantal."); return; } pct=pct/P*100; }
@@ -3573,7 +3575,7 @@ document.addEventListener("click", async e=>{
     list.push({title:b.title,pages:b.pages||"",status:b.status||""}); months[k]=list; S.planQ=""; try{ await savePlans(months); toast("Tillagd i "+planLabel(k)); }catch(_){} return; }
 });
 window.addEventListener("hashchange", render);
-document.addEventListener("input", e=>{ if(!e.target.matches||!e.target.matches('[data-prog="el"]')) return; const b=S.books.find(x=>x.id===S.progressFor); const P=b&&+b.pages||0; const out=e.target.closest(".progbox").querySelector('[data-prog="prev"]'); if(!out||!P) return;
+document.addEventListener("input", e=>{ if(!e.target.matches||!e.target.matches('[data-prog="el"]')) return; S.progDraft={id:S.progressFor, unit:S.progUnit||"pct", v:e.target.value}; const b=S.books.find(x=>x.id===S.progressFor); const P=b&&+b.pages||0; const out=e.target.closest(".progbox").querySelector('[data-prog="prev"]'); if(!out||!P) return;
   const v=+e.target.value; out.textContent=e.target.value===""?"av "+P+" sidor":(S.progUnit||"pct")==="pct"?`${v} % av ${P} sidor = sidan ${Math.round(P*v/100)}`:`sidan ${v} av ${P} = ${Math.round(v/P*100)} %`; });
 document.addEventListener("keydown", e=>{ if(e.key==="Enter" && e.target.matches && e.target.matches('[data-prog="el"]')){ e.preventDefault(); const btn=e.target.closest(".progbox").querySelector('[data-act="progsave"]'); if(btn) btn.click(); } });
 
