@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b63)";
+const APP_VERSION = "v1.6 beta (b64)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2291,7 +2291,7 @@ async function fillPrizeInfo(){
   const due=all.filter(p=>{ const i=prizeInfo(p.title,p.author); return !prizeComplete(i) && (!i || !i.tried || (Date.parse(today)-Date.parse(i.tried))/864e5>=7); });
   if(!S.prizeTotal || !S.prizeProgress) S.prizeTotal={total:due.length, done:0};   // counts across the rounds of this visit
   S.prizeProgress={left:due.length, total:due.length};
-  let batch={}, n=0, googleOff=false;
+  let batch={}, n=0, googleOff=false, olFails=0; S.prizeStopped="";
   const flush=async()=>{ if(!Object.keys(batch).length) return; const b2=batch; batch={};
     try{ await queued("prizeInfo",()=>S.db.doc("lib/prizeInfo").update({info:b2})); }catch(_){ return; }
     const d=S.docs.prizeInfo=(S.docs.prizeInfo||{}); d.info={...(d.info||{})}; for(const [k,v] of Object.entries(b2)) d.info[k]={...(d.info[k]||{}), ...v}; if(view()==="priser") render(); };
@@ -2309,7 +2309,7 @@ async function fillPrizeInfo(){
         const doc=(d.docs||[]).find(x=>nbKey(x.title||"")===nbKey(p.title) && (x.author_name||[]).some(a=>authorMatches(au,a)));
         if(doc){ if(doc.cover_i) set("coverUrl","https://covers.openlibrary.org/b/id/"+doc.cover_i+"-M.jpg"); set("pages",doc.number_of_pages_median||""); set("year",doc.first_publish_year||"");
           set("genres",genreFromSubjects(doc.subject||[])); if((doc.language||[]).includes("eng") && !cur().origLang) set("origLang","Engelska"); }
-      }catch(_){ break; }
+        olFails=0; }catch(_){ if(++olFails>=3){ S.prizeStopped="Open Library"; break; } await wait(3000); continue; }
       if((!cur().coverUrl || !+cur().pages || !(cur().genres||[]).length) && !googleOff){ try{
         const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=5&q="+encodeURIComponent('intitle:"'+p.title+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
         const v=(d.items||[]).map(it=>it.volumeInfo||{}).find(v=>nbKey(v.title||"")===nbKey(p.title) && (v.authors||[]).some(a=>authorMatches(au,a)));
@@ -2323,7 +2323,7 @@ async function fillPrizeInfo(){
     if(n%10===0) await flush(); }
   await flush(); prizeRun=false;
   // More to do: the next round starts by itself while the app is open
-  const more=due.length>60 && n>=60;
+  const more=due.length>60 && n>=60 && !S.prizeStopped;
   if(more){ setTimeout(fillPrizeInfo, 5000); } else { S.prizeProgress=null; S.prizeTotal=null; }
   if(view()==="priser") render();
 }
@@ -2369,14 +2369,16 @@ function coverNewSec(sec){ const L=coverNewList(); if(!L.length) return ""; cons
 const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length]];
 function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
   const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
-  const pz=prizeBooks().filter(p=>{ if(findBook(p.title)) return false; const i=prizeInfo(p.title,p.author); return i && i.tried && !i.coverUrl; }).map(p=>({id:"", title:p.title, author:p.author, prize:true}));
+  const pz=prizeBooks().filter(p=>{ if(findBook(p.title)) return false; const i=prizeInfo(p.title,p.author); return !(i && i.coverUrl); }).map(p=>{ const i=prizeInfo(p.title,p.author); return {id:"", title:p.title, author:p.author, prize:true, notYet:!(i&&i.tried)}; })
+    .sort((a,b)=>(a.notYet-b.notYet) || String(a.title).localeCompare(String(b.title),"sv"));
   rows.push(["prize","Prisböcker utan omslag",pz]);
   if(!rows.some(r=>r[2].length)) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
     <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Allt som saknas letas efter igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
-    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
+    ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">${(()=>{ const ny=sel[2].filter(x=>x.notYet).length; return ny?ny+" av dem har inte sökts än. Appen tar dem efter hand medan den är öppen"+(S.prizeStopped?"; just nu svarar inte "+esc(S.prizeStopped)+", den försöker igen nästa gång appen öppnas":"")+".":"Alla har sökts. Välj omslag själv, eller be Claude hämta dem från Goodreads."; })()}</p>`:""}
+    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>${b.notYet?`<span class="muted small" style="margin-right:8px">inte sökt än</span>`:""}`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
 
 // Change cover: candidates from Open Library and Google Books, or a link of your own
 async function coverCandidates(b){ const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop()); const out=[];
@@ -3729,7 +3731,7 @@ function startData(){
     S.docs=docs; rebuild();
     if(!snap.metadata.fromCache){ S.loaded=true; clearTimeout(timer); }
     else if(Object.keys(docs).length) S.loaded=true;
-    if(S.loaded){ maybeEnrich(); setTimeout(findCovers, 4000); setTimeout(findSeries, 9000); setTimeout(findPages, 15000); setTimeout(findDeadAuthors, 6000); setTimeout(findFullNames, 3000); setTimeout(applyGrCovers, 5000); setTimeout(checkReleases, 25000); setTimeout(fillPrizeInfo, 45000); setTimeout(tidyMissing, 35000); setTimeout(fixGenreNames, 4000); setTimeout(findSeriesGaps, 5000); setTimeout(watchAuthors, 7000); setTimeout(findAwards, 12000); }
+    if(S.loaded){ maybeEnrich(); setTimeout(findCovers, 4000); setTimeout(findSeries, 9000); setTimeout(findPages, 15000); setTimeout(findDeadAuthors, 6000); setTimeout(findFullNames, 3000); setTimeout(applyGrCovers, 5000); setTimeout(checkReleases, 25000); setTimeout(fillPrizeInfo, 15000); setTimeout(tidyMissing, 35000); setTimeout(fixGenreNames, 4000); setTimeout(findSeriesGaps, 5000); setTimeout(watchAuthors, 7000); setTimeout(findAwards, 12000); }
     if(S.edit && S.edit.id){ const fresh=S.books.find(b=>b.id===S.edit.id); if(fresh) S.edit._doc=fresh._doc; }
     render();
   }, err=>{ clearTimeout(timer); S.loaded=true; S.error="Kunde inte läsa databasen ("+((err&&err.code)||"fel")+")."; render(); });
