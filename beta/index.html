@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b58)";
+const APP_VERSION = "v1.6 beta (b59)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2343,12 +2343,14 @@ function coverNewSec(sec){ const L=coverNewList(); if(!L.length) return ""; cons
 const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length]];
 function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
   const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
+  const pz=prizeBooks().filter(p=>{ if(findBook(p.title)) return false; const i=prizeInfo(p.title,p.author); return i && i.tried && !i.coverUrl; }).map(p=>({id:"", title:p.title, author:p.author, prize:true}));
+  rows.push(["prize","Prisböcker utan omslag",pz]);
   if(!rows.some(r=>r[2].length)) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
     <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Allt som saknas letas efter igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
-    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
+    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<span class="grow">${esc(b.title)}</span>`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
 
 // Change cover: candidates from Open Library and Google Books, or a link of your own
 async function coverCandidates(b){ const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop()); const out=[];
@@ -3171,10 +3173,9 @@ function awardsView(){
   const sw=`<div class="chips"><button class="chip" data-awsrc="h" aria-pressed="${src==="h"}">Hugo</button><button class="chip" data-awsrc="n" aria-pressed="${src==="n"}">Nebula</button><button class="chip" data-awsrc="gc" aria-pressed="${src==="gc"}">Goodreads Choice</button></div>`;
   return sw + prizeStatus() + (src==="gc"?gcView():hnView(src));
 }
-// One line at the top of Priser: how many prize books have their cover and information, and whether the search is running
-function prizeStatus(){ const all=prizeBooks(); if(!all.length) return ""; const withCover=all.filter(p=>{ const i=prizeInfo(p.title,p.author); const b=findBook(p.title); return (i&&i.coverUrl)||(b&&coverUrl(b)); }).length;
-  const run=S.prizeProgress&&S.prizeProgress.left;
-  return `<p class="muted small" style="margin:4px 0 0">Omslag och uppgifter: ${withCover} av ${all.length} prisböcker har omslag.${run?` Hämtar nu: ${S.prizeProgress.total-S.prizeProgress.left} av ${S.prizeProgress.total} klara den här gången.`:withCover<all.length?" Resten letas efter en stund efter att appen öppnats, ca 60 åt gången, och sedan varje vecka.":""}</p>`; }
+// Shown at the top of Priser only while covers and information are being fetched
+function prizeStatus(){ const r=S.prizeProgress; if(!r || !r.left) return "";
+  return `<p class="muted small" style="margin:4px 0 0">Hämtar omslag och uppgifter till prisböckerna: ${r.total-r.left} av ${r.total} klara.</p>`; }
 function gcView(){
   if(!S.gc.length) return `<div class="card"><p style="margin-top:0">Goodreads Choice finns inte i appen än. Den hämtas från fliken Goodreads Choice i arket. Bara den listan läses, inget annat ändras.</p>
     <button class="btn primary" data-act="gcimport" ${S.gcImporting||!S.mcp?"disabled":""}>${S.gcImporting?"Hämtar …":"Hämta Goodreads Choice från arket"}</button></div>`;
