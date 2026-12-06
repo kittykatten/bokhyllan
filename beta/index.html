@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b57)";
+const APP_VERSION = "v1.6 beta (b58)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2316,7 +2316,7 @@ async function fillPrizeInfo(){
       if(!cur().gender && au){ if(genderCache[au]==null){ try{ genderCache[au]=await wdGenderOf(au); }catch(_){ genderCache[au]=""; } } set("gender",genderCache[au]); }
       if(!old.seriesTried){ try{ const sr=await wdSeriesOf(p.title, au); set("series",sr.series); set("num",sr.num); o.seriesTried=true; }catch(_){} }
       await wait(700); }
-    batch[p.key]=o; n++; S.prizeProgress={left:S.prizeProgress.left-1, total:S.prizeProgress.total};
+    batch[p.key]=o; n++; S.prizeProgress={left:S.prizeProgress.left-1, total:S.prizeProgress.total}; if(view()==="priser" && n%3===0) render();
     if(n%10===0) await flush(); }
   await flush(); S.prizeProgress=null; prizeRun=false; if(view()==="priser") render();
 }
@@ -3169,8 +3169,12 @@ function seriesView(){
 function awardsView(){
   const src=S.awSrc==="hn"?"h":S.awSrc;
   const sw=`<div class="chips"><button class="chip" data-awsrc="h" aria-pressed="${src==="h"}">Hugo</button><button class="chip" data-awsrc="n" aria-pressed="${src==="n"}">Nebula</button><button class="chip" data-awsrc="gc" aria-pressed="${src==="gc"}">Goodreads Choice</button></div>`;
-  return sw + (src==="gc"?gcView():hnView(src));
+  return sw + prizeStatus() + (src==="gc"?gcView():hnView(src));
 }
+// One line at the top of Priser: how many prize books have their cover and information, and whether the search is running
+function prizeStatus(){ const all=prizeBooks(); if(!all.length) return ""; const withCover=all.filter(p=>{ const i=prizeInfo(p.title,p.author); const b=findBook(p.title); return (i&&i.coverUrl)||(b&&coverUrl(b)); }).length;
+  const run=S.prizeProgress&&S.prizeProgress.left;
+  return `<p class="muted small" style="margin:4px 0 0">Omslag och uppgifter: ${withCover} av ${all.length} prisböcker har omslag.${run?` Hämtar nu: ${S.prizeProgress.total-S.prizeProgress.left} av ${S.prizeProgress.total} klara den här gången.`:withCover<all.length?" Resten letas efter en stund efter att appen öppnats, ca 60 åt gången, och sedan varje vecka.":""}</p>`; }
 function gcView(){
   if(!S.gc.length) return `<div class="card"><p style="margin-top:0">Goodreads Choice finns inte i appen än. Den hämtas från fliken Goodreads Choice i arket. Bara den listan läses, inget annat ändras.</p>
     <button class="btn primary" data-act="gcimport" ${S.gcImporting||!S.mcp?"disabled":""}>${S.gcImporting?"Hämtar …":"Hämta Goodreads Choice från arket"}</button></div>`;
@@ -3230,7 +3234,7 @@ function hnView(P){
       ${!b&&prizeMeta(a.title,a.author)?`<div class="m">${prizeMeta(a.title,a.author)}</div>`:""}
       <div class="row" style="margin-top:4px;gap:6px">${badge(a,P)}${badge(a,O,true)}</div></div>
     <div class="r">${isRead(a)?`<span class="pill ph-read">Läst</span>`:b?`<span class="pill ph-tbr">På listan</span>`:prizeAddBtn(a.title,a.author,a.novella&&!a.novel)}</div></div>`; }).join("")}</div>`:`<div class="empty">Inget matchar.</div>`}</div>
-  <p class="muted small">Nya års nominerade och vinnare hämtas från Wikidata en gång i månaden och läggs i Inkorgen för godkännande.${S.prizeProgress&&S.prizeProgress.left?` Hämtar omslag och uppgifter: ${S.prizeProgress.total-S.prizeProgress.left} av ${S.prizeProgress.total} prisböcker klara.`:""}</p>`;
+  <p class="muted small">Nya års nominerade och vinnare hämtas från Wikidata en gång i månaden och läggs i Inkorgen för godkännande.</p>`;
 }
 
 /* --- next book --- */
