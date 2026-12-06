@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b65)";
+const APP_VERSION = "v1.6 beta (b66)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2344,7 +2344,8 @@ function renderPrizeCard(){ let el=$("#prizecard"); if(!el){ el=document.createE
       <div class="row" style="gap:6px;margin-top:10px"><input id="pz_coverurl" placeholder="Eller klistra in en bildlänk" class="grow" style="min-width:0"><button type="button" class="btn small" data-act="prizecoverurl">Använd</button></div>
       <p class="muted small" style="margin:6px 0 0">Hittar du inget här kan Claude hämta omslaget från Goodreads.</p></div>
     <div class="form">${inp("title","Titel",c.title,'class="wide"').replace("<label>",'<label style="grid-column:1/-1">')}${inp("author","Författare",c.author)}${inp("pages","Sidor",i.pages,'inputmode="numeric"')}${inp("year","År",i.year,'inputmode="numeric"')}${inp("series","Serie",i.series)}${inp("num","Nummer i serien",i.num)}
-      <label>Kön<select id="pz_gender">${["","K","M","B"].map(v=>`<option value="${v}" ${i.gender===v?"selected":""}>${v?GENDER[v]:"–"}</option>`).join("")}</select></label>${inp("origLang","Originalspråk",i.origLang)}</div>
+      <label>Kön<select id="pz_gender">${["","K","M","B"].map(v=>`<option value="${v}" ${i.gender===v?"selected":""}>${v?GENDER[v]:"–"}</option>`).join("")}</select></label>${inp("origLang","Originalspråk",i.origLang)}
+      <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${allGenres().map(g=>`<button type="button" class="chip" data-act="pzgenre" data-g="${esc(g)}" aria-pressed="${(c.genres||i.genres||[]).includes(g)}">${esc(g)}</button>`).join("")}</div></div></div>
     <div class="row" style="gap:8px"><button class="btn primary" data-act="prizesave">Spara</button><button class="btn" data-act="prizeadd" data-t="${esc(c.title)}" data-a="${esc(c.author||"")}" data-nov="${c.novella?1:""}">Lägg på listan</button></div></div></div>`; }
 async function openPrizeCard(t,a,novella){ S.prizeCard={title:t, author:a, novella:!!novella, list:null}; renderPrizeCard();
   const list=await coverCandidates({title:t, author:a}); if(S.prizeCard && S.prizeCard.title===t){ S.prizeCard.list=list; renderPrizeCard(); } }
@@ -2371,16 +2372,18 @@ function coverNewSec(sec){ const L=coverNewList(); if(!L.length) return ""; cons
 const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length]];
 function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
   const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
-  const pz=prizeBooks().filter(p=>{ if(findBook(p.title)) return false; const i=prizeInfo(p.title,p.author); return !(i && i.coverUrl); }).map(p=>{ const i=prizeInfo(p.title,p.author); return {id:"", title:p.title, author:p.author, prize:true, notYet:!(i&&i.tried)}; })
-    .sort((a,b)=>(a.notYet-b.notYet) || String(a.title).localeCompare(String(b.title),"sv"));
-  rows.push(["prize","Prisböcker utan omslag",pz]);
+  const PZF=[["coverUrl","omslag"],["pages","sidantal"],["year","år"],["gender","kön"],["origLang","originalspråk"],["genres","genre"]];
+  const pzAll=prizeBooks().filter(p=>!findBook(p.title)); S.prizeNotYet=pzAll.filter(p=>{ const i=prizeInfo(p.title,p.author); return !(i&&i.tried); }).length;
+  const pz=pzAll.map(p=>{ const i=prizeInfo(p.title,p.author); if(!(i&&i.tried)) return null; const miss=PZF.filter(([k])=>Array.isArray(i[k])?!i[k].length:!i[k]).map(([,l])=>l);
+      return miss.length?{id:"", title:p.title, author:p.author, prize:true, miss}:null; }).filter(Boolean).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv"));
+  rows.push(["prize","Prisböcker",pz]);
   if(!rows.some(r=>r[2].length)) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
     <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Allt som saknas letas efter igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
-    ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">${(()=>{ const ny=sel[2].filter(x=>x.notYet).length; return ny?ny+" av dem har inte sökts än. Appen tar dem efter hand medan den är öppen"+(S.prizePausedUntil&&S.prizePausedUntil>Date.now()?"; just nu svarar inte "+esc(S.prizeStopped)+", så den pausar några minuter och fortsätter sedan av sig själv":"")+".":"Alla har sökts. Välj omslag själv, eller be Claude hämta dem från Goodreads."; })()}</p>`:""}
-    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>${b.notYet?`<span class="muted small" style="margin-right:8px">inte sökt än</span>`:""}`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
+    ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">Prisböcker som har sökts men där något saknas. Klicka på en bok för att fylla i, eller be Claude hämta från Goodreads.${S.prizeNotYet?` ${S.prizeNotYet} prisböcker har inte sökts än; appen tar dem efter hand medan den är öppen${S.prizePausedUntil&&S.prizePausedUntil>Date.now()?" (just nu en kort paus, "+esc(S.prizeStopped)+" svarar inte)":""}.`:""}</p>`:""}
+    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>${b.miss?`<span class="muted small" style="margin-right:8px">saknar ${esc(b.miss.join(", "))}</span>`:""}`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
 
 // Change cover: candidates from Open Library and Google Books, or a link of your own
 async function coverCandidates(b){ const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop()); const out=[];
@@ -3575,8 +3578,11 @@ document.addEventListener("click", async e=>{
       case "prizecover": case "prizecoverurl": { const c=S.prizeCard; if(!c) return; const u=d.act==="prizecover"?d.u:String(($("#pz_coverurl")||{}).value||"").trim();
         if(!/^https:\/\//.test(u)){ toast("Klistra in en länk som börjar med https://"); return; }
         if(await savePrizeInfo(c.title,c.author,{coverUrl:u})){ toast("Omslaget är sparat."); renderPrizeCard(); render(); } return; }
+      case "pzgenre": { const c=S.prizeCard; if(!c) return; const keep={}; ["title","author","pages","year","series","num","gender","origLang","coverurl"].forEach(k=>{ const el=$("#pz_"+k); if(el) keep[k]=el.value; });
+        const cur=c.genres||((prizeInfo(c.title,c.author)||{}).genres)||[]; c.genres=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; renderPrizeCard();
+        Object.entries(keep).forEach(([k,v])=>{ const el=$("#pz_"+k); if(el) el.value=v; }); return; }
       case "prizesave": { const c=S.prizeCard; if(!c) return; const g=k=>String(($("#pz_"+k)||{}).value||"").trim();
-        const patch={pages:+g("pages")||"", year:+g("year")||"", series:g("series"), num:g("num"), gender:g("gender"), origLang:g("origLang")?langName(g("origLang")):""};
+        const patch={pages:+g("pages")||"", year:+g("year")||"", series:g("series"), num:g("num"), gender:g("gender"), origLang:g("origLang")?langName(g("origLang")):"", ...(c.genres?{genres:c.genres}:{})};
         const nt=g("title")||c.title, na=g("author")||c.author;
         if(nt!==c.title || na!==c.author){
           // the original title/author (as in the list from Goodreads/Wikidata) is the key for the correction
