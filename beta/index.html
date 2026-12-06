@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b64)";
+const APP_VERSION = "v1.6 beta (b65)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2202,6 +2202,7 @@ function relChangedSec(sec){ const L=relChangedList(); if(!L.length) return ""; 
 // Missing information: looked up only when the field is empty. Year and cover are filled in; genre, gender and original language are suggestions.
 let tidyRun=false, tidyGoogleOff=false;
 async function tidyMissing(){
+  if(prizeRun){ setTimeout(tidyMissing, 60000); return; }
   if(tidyRun || !S.db || !S.loaded || S.isOwner===false) return; tidyRun=true;
   const cs=S.docs.cleanState||{}; const ign=S.cleanIgnore||{}; const GT=cs.genreTried2||{}, IT=cs.infoTried||{};
   const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title);
@@ -2309,7 +2310,7 @@ async function fillPrizeInfo(){
         const doc=(d.docs||[]).find(x=>nbKey(x.title||"")===nbKey(p.title) && (x.author_name||[]).some(a=>authorMatches(au,a)));
         if(doc){ if(doc.cover_i) set("coverUrl","https://covers.openlibrary.org/b/id/"+doc.cover_i+"-M.jpg"); set("pages",doc.number_of_pages_median||""); set("year",doc.first_publish_year||"");
           set("genres",genreFromSubjects(doc.subject||[])); if((doc.language||[]).includes("eng") && !cur().origLang) set("origLang","Engelska"); }
-        olFails=0; }catch(_){ if(++olFails>=3){ S.prizeStopped="Open Library"; break; } await wait(3000); continue; }
+        olFails=0; }catch(_){ if(++olFails>=3){ S.prizeStopped="Open Library"; break; } await wait(5000); continue; }
       if((!cur().coverUrl || !+cur().pages || !(cur().genres||[]).length) && !googleOff){ try{
         const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=5&q="+encodeURIComponent('intitle:"'+p.title+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
         const v=(d.items||[]).map(it=>it.volumeInfo||{}).find(v=>nbKey(v.title||"")===nbKey(p.title) && (v.authors||[]).some(a=>authorMatches(au,a)));
@@ -2318,13 +2319,14 @@ async function fillPrizeInfo(){
       }catch(_){ googleOff=true; } }
       if(!cur().gender && au){ if(genderCache[au]==null){ try{ genderCache[au]=await wdGenderOf(au); }catch(_){ genderCache[au]=""; } } set("gender",genderCache[au]); }
       if(!old.seriesTried){ try{ const sr=await wdSeriesOf(p.title, au); set("series",sr.series); set("num",sr.num); o.seriesTried=true; }catch(_){} }
-      await wait(700); }
+      await wait(1500); }
     batch[p.key]=o; n++; S.prizeTotal.done++; S.prizeProgress={left:S.prizeProgress.left-1, total:S.prizeProgress.total}; if(view()==="priser" && n%3===0) render();
     if(n%10===0) await flush(); }
   await flush(); prizeRun=false;
   // More to do: the next round starts by itself while the app is open
-  const more=due.length>60 && n>=60 && !S.prizeStopped;
-  if(more){ setTimeout(fillPrizeInfo, 5000); } else { S.prizeProgress=null; S.prizeTotal=null; }
+  const more=due.length>60 && !S.prizeStopped;   // more books than this round took
+  if(S.prizeStopped){ S.prizePausedUntil=Date.now()+3*60000; setTimeout(()=>{ S.prizePausedUntil=0; fillPrizeInfo(); }, 3*60000); }   // paused: try again in 3 minutes
+  else if(more){ setTimeout(fillPrizeInfo, 5000); } else { S.prizeProgress=null; S.prizeTotal=null; }
   if(view()==="priser") render();
 }
 // A small card for prize books that are not on your reading list: change the cover and fill in information
@@ -2377,7 +2379,7 @@ function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
     <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Allt som saknas letas efter igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
-    ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">${(()=>{ const ny=sel[2].filter(x=>x.notYet).length; return ny?ny+" av dem har inte sökts än. Appen tar dem efter hand medan den är öppen"+(S.prizeStopped?"; just nu svarar inte "+esc(S.prizeStopped)+", den försöker igen nästa gång appen öppnas":"")+".":"Alla har sökts. Välj omslag själv, eller be Claude hämta dem från Goodreads."; })()}</p>`:""}
+    ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">${(()=>{ const ny=sel[2].filter(x=>x.notYet).length; return ny?ny+" av dem har inte sökts än. Appen tar dem efter hand medan den är öppen"+(S.prizePausedUntil&&S.prizePausedUntil>Date.now()?"; just nu svarar inte "+esc(S.prizeStopped)+", så den pausar några minuter och fortsätter sedan av sig själv":"")+".":"Alla har sökts. Välj omslag själv, eller be Claude hämta dem från Goodreads."; })()}</p>`:""}
     ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>${b.notYet?`<span class="muted small" style="margin-right:8px">inte sökt än</span>`:""}`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}</div>`; }
 
 // Change cover: candidates from Open Library and Google Books, or a link of your own
@@ -3203,6 +3205,7 @@ function awardsView(){
 }
 // Shown at the top of Priser only while covers and information are being fetched
 function prizeStatus(){ const t=S.prizeTotal; if(!S.prizeProgress || !t) return "";
+  if(S.prizePausedUntil && S.prizePausedUntil>Date.now()) return `<p class="muted small" style="margin:4px 0 0">Hämtar omslag och uppgifter till prisböckerna: ${Math.min(t.done,t.total)} av ${t.total} klara. ${esc(S.prizeStopped||"Källan")} svarar inte just nu, så den tar en paus och fortsätter av sig själv om några minuter.</p>`;
   return `<p class="muted small" style="margin:4px 0 0">Hämtar omslag och uppgifter till prisböckerna: ${Math.min(t.done,t.total)} av ${t.total} klara. Fortsätter så länge appen är öppen.</p>`; }
 function gcView(){
   if(!S.gc.length) return `<div class="card"><p style="margin-top:0">Goodreads Choice finns inte i appen än. Den hämtas från fliken Goodreads Choice i arket. Bara den listan läses, inget annat ändras.</p>
