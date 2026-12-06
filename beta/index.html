@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b59)";
+const APP_VERSION = "v1.6 beta (b60)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2287,6 +2287,7 @@ async function fillPrizeInfo(){
   const today=todayISO(); const all=prizeBooks(); const genderCache={};
   const most=(list,f)=>{ const c={}; list.forEach(x=>{ const v=x[f]; if(v) c[v]=(c[v]||0)+1; }); const e=Object.entries(c).sort((a,b)=>b[1]-a[1]); return e.length?e[0][0]:""; };
   const due=all.filter(p=>{ const i=prizeInfo(p.title,p.author); return !prizeComplete(i) && (!i || !i.tried || (Date.parse(today)-Date.parse(i.tried))/864e5>=7); });
+  if(!S.prizeTotal || !S.prizeProgress) S.prizeTotal={total:due.length, done:0};   // counts across the rounds of this visit
   S.prizeProgress={left:due.length, total:due.length};
   let batch={}, n=0, googleOff=false;
   const flush=async()=>{ if(!Object.keys(batch).length) return; const b2=batch; batch={};
@@ -2316,9 +2317,13 @@ async function fillPrizeInfo(){
       if(!cur().gender && au){ if(genderCache[au]==null){ try{ genderCache[au]=await wdGenderOf(au); }catch(_){ genderCache[au]=""; } } set("gender",genderCache[au]); }
       if(!old.seriesTried){ try{ const sr=await wdSeriesOf(p.title, au); set("series",sr.series); set("num",sr.num); o.seriesTried=true; }catch(_){} }
       await wait(700); }
-    batch[p.key]=o; n++; S.prizeProgress={left:S.prizeProgress.left-1, total:S.prizeProgress.total}; if(view()==="priser" && n%3===0) render();
+    batch[p.key]=o; n++; S.prizeTotal.done++; S.prizeProgress={left:S.prizeProgress.left-1, total:S.prizeProgress.total}; if(view()==="priser" && n%3===0) render();
     if(n%10===0) await flush(); }
-  await flush(); S.prizeProgress=null; prizeRun=false; if(view()==="priser") render();
+  await flush(); prizeRun=false;
+  // More to do: the next round starts by itself while the app is open
+  const more=due.length>60 && n>=60;
+  if(more){ setTimeout(fillPrizeInfo, 5000); } else { S.prizeProgress=null; S.prizeTotal=null; }
+  if(view()==="priser") render();
 }
 function prizeMeta(t,a){ const i=prizeInfo(t,a); if(!i) return ""; return [i.pages?i.pages+" sidor":"", i.series?(i.series+(i.num?" #"+i.num:"")):"", (i.genres||[]).slice(0,2).join(", ")].filter(Boolean).map(esc).join(" · "); }
 function prizeAddBtn(t,a,novella){ return `<button class="chip" data-act="prizeadd" data-t="${esc(t)}" data-a="${esc(a||"")}" data-nov="${novella?1:""}" title="Lägg boken bland Att läsa">Lägg på listan</button>`; }
@@ -3174,8 +3179,8 @@ function awardsView(){
   return sw + prizeStatus() + (src==="gc"?gcView():hnView(src));
 }
 // Shown at the top of Priser only while covers and information are being fetched
-function prizeStatus(){ const r=S.prizeProgress; if(!r || !r.left) return "";
-  return `<p class="muted small" style="margin:4px 0 0">Hämtar omslag och uppgifter till prisböckerna: ${r.total-r.left} av ${r.total} klara.</p>`; }
+function prizeStatus(){ const t=S.prizeTotal; if(!S.prizeProgress || !t) return "";
+  return `<p class="muted small" style="margin:4px 0 0">Hämtar omslag och uppgifter till prisböckerna: ${Math.min(t.done,t.total)} av ${t.total} klara. Fortsätter så länge appen är öppen.</p>`; }
 function gcView(){
   if(!S.gc.length) return `<div class="card"><p style="margin-top:0">Goodreads Choice finns inte i appen än. Den hämtas från fliken Goodreads Choice i arket. Bara den listan läses, inget annat ändras.</p>
     <button class="btn primary" data-act="gcimport" ${S.gcImporting||!S.mcp?"disabled":""}>${S.gcImporting?"Hämtar …":"Hämta Goodreads Choice från arket"}</button></div>`;
