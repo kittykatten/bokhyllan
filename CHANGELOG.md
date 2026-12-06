@@ -4,6 +4,14 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.6 – 6 december 2026
+
+**Prislistorna**
+- Goodreads Choice, Hugo och Nebula: varje prisbok får omslag, sidantal, år, serie, kön, originalspråk och genre direkt i listan under Priser, även om den inte finns på läslistan. Under titeln syns sidantal, serie och genre.
+- Uppgifterna tas från din egen bok med samma titel om den finns, annars från Open Library, Google Books och Wikidata. Saknas något letas det efter en gång i veckan; inget skrivs över.
+- Lägg på listan: prisböcker som inte finns på läslistan kan läggas bland Att läsa direkt från Priser, med alla uppgifter ifyllda.
+- Nya prisböcker som godkänns i Inkorgen får uppgifterna direkt efter Genomför.
+
 ## v1.5.3 – 5 december 2026
 
 - Bokkortet behåller rullningen när du klickar i det (betyg, tillgång, genre, omslag, Redigera …). Förut hoppade det upp till början.

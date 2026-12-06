@@ -1788,7 +1788,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.5.3 (b56)";
+const APP_VERSION = "v1.6 (b57)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2266,6 +2266,62 @@ function gcNewSec(sec){ const L=gcNewList(); if(!L.length) return ""; const X=S.
       <button class="chip" data-act="gcpick" data-i="${g.i}" aria-pressed="${!!X["gcn:"+g.i]}">Godkänn</button>
       <div class="grow">${g.winner?"<b>Vinnare:</b> ":""}${esc(g.title)} <span class="muted small">· ${esc(g.author)} · ${fmtN(g.votes)} röster</span>${findBook(g.title)?` <span class="small muted">(finns på din lista)</span>`:""}</div>
       <button class="chip" data-ignore="${esc(g.key)}">Visa inte igen</button></div>`).join("")}</div>`).join("")+ibxButton()); }
+// ---- Prisböcker (v1.6): information directly in the prize lists, stored in lib/prizeInfo by title|author ----
+// Filled from your own book with the same title when there is one, otherwise from Open Library, Google Books and Wikidata.
+// Searched again once a week while something is missing. Never overwrites what is already there.
+function prizeKey(t,a){ return norm(t)+"|"+authorKey(String(a||"").split(/[,;&]| och | and /)[0]); }
+function prizeInfo(t,a){ return ((S.docs.prizeInfo||{}).info||{})[prizeKey(t,a)]||null; }
+function prizeBooks(){ const out={}; const add=(t,a,y,novella)=>{ if(!t) return; const k=prizeKey(t,a); if(!out[k]) out[k]={key:k, title:t, author:a||"", year:y||"", novella:!!novella}; };
+  S.gc.forEach(g=>add(g.title,g.author,g.year)); S.awards.forEach(a=>add(a.title,a.author,a.hYear||a.nYear,a.novella&&!a.novel)); return Object.values(out); }
+function prizeComplete(i){ return !!(i && i.coverUrl && +i.pages && i.year && i.gender && i.origLang && i.genres && i.genres.length && i.seriesTried); }
+async function wdSeriesOf(title, author){ const e=s=>String(s||"").replace(/["\\]/g,"");
+  const q='SELECT ?sLabel ?n WHERE { ?w rdfs:label "'+e(title)+'"@en; wdt:P50 ?a. ?a rdfs:label "'+e(author)+'"@en. ?w p:P179 ?st. ?st ps:P179 ?s. OPTIONAL { ?st pq:P1545 ?n } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 1';
+  const d=await fetchJson("https://query.wikidata.org/sparql?format=json&query="+encodeURIComponent(q)); const r=((d.results&&d.results.bindings)||[])[0];
+  return r?{series:r.sLabel.value, num:r.n?r.n.value:""}:{series:"", num:""}; }
+async function wdGenderOf(author){ const q='SELECT ?g WHERE { ?p rdfs:label "'+String(author||"").replace(/["\\]/g,"")+'"@en; wdt:P31 wd:Q5; wdt:P106 ?occ; wdt:P21 ?g. VALUES ?occ { wd:Q36180 wd:Q6625963 wd:Q482980 wd:Q4853732 wd:Q11774202 } } LIMIT 3';
+  const d=await fetchJson("https://query.wikidata.org/sparql?format=json&query="+encodeURIComponent(q)); const ids=[...new Set(((d.results&&d.results.bindings)||[]).map(x=>x.g.value.split("/").pop()))];
+  return ids.length===1?(ids[0]==="Q6581072"?"K":ids[0]==="Q6581097"?"M":""):""; }
+let prizeRun=false;
+async function fillPrizeInfo(){
+  if(prizeRun || !S.db || !S.loaded || S.isOwner===false) return; prizeRun=true;
+  const today=todayISO(); const all=prizeBooks(); const genderCache={};
+  const most=(list,f)=>{ const c={}; list.forEach(x=>{ const v=x[f]; if(v) c[v]=(c[v]||0)+1; }); const e=Object.entries(c).sort((a,b)=>b[1]-a[1]); return e.length?e[0][0]:""; };
+  const due=all.filter(p=>{ const i=prizeInfo(p.title,p.author); return !prizeComplete(i) && (!i || !i.tried || (Date.parse(today)-Date.parse(i.tried))/864e5>=7); });
+  S.prizeProgress={left:due.length, total:due.length};
+  let batch={}, n=0, googleOff=false;
+  const flush=async()=>{ if(!Object.keys(batch).length) return; const b2=batch; batch={};
+    try{ await queued("prizeInfo",()=>S.db.doc("lib/prizeInfo").update({info:b2})); }catch(_){ return; }
+    const d=S.docs.prizeInfo=(S.docs.prizeInfo||{}); d.info={...(d.info||{})}; for(const [k,v] of Object.entries(b2)) d.info[k]={...(d.info[k]||{}), ...v}; if(view()==="priser") render(); };
+  for(const p of due.slice(0,60)){
+    const old=prizeInfo(p.title,p.author)||{}; const o={tried:today};
+    const set=(k,v)=>{ if(v!=null && v!=="" && !(Array.isArray(v)&&!v.length) && (old[k]==null || old[k]==="" || (Array.isArray(old[k])&&!old[k].length))) o[k]=v; };
+    const ak=authorKey(String(p.author).split(/[,;&]| och | and /)[0]); const mine=S.books.filter(b=>authorKey(b.author)===ak);
+    const own=S.books.find(b=>nbKey(b.title)===nbKey(p.title) && (!ak || authorKey(b.author)===ak));
+    if(own){ set("coverUrl",coverUrl(own)); set("pages",+own.pages||""); set("year",+own.year||""); set("series",seriesOf(own)&&seriesOf(own).name); set("num",seriesOf(own)&&seriesOf(own).num);
+      set("gender",own.gender); set("origLang",own.origLang); set("genres",genresOf(own)); }
+    set("gender",most(mine,"gender")); set("origLang",most(mine,"origLang"));
+    const cur=()=>({...old, ...o});
+    if(!prizeComplete(cur())){ const au=String(p.author).split(/[,;&]| och | and /)[0].trim();
+      try{ const d=await fetchJson("https://openlibrary.org/search.json?limit=5&fields=title,author_name,cover_i,number_of_pages_median,first_publish_year,subject,language&title="+encodeURIComponent(p.title)+(au?"&author="+encodeURIComponent(au):""));
+        const doc=(d.docs||[]).find(x=>nbKey(x.title||"")===nbKey(p.title) && (x.author_name||[]).some(a=>authorMatches(au,a)));
+        if(doc){ if(doc.cover_i) set("coverUrl","https://covers.openlibrary.org/b/id/"+doc.cover_i+"-M.jpg"); set("pages",doc.number_of_pages_median||""); set("year",doc.first_publish_year||"");
+          set("genres",genreFromSubjects(doc.subject||[])); if((doc.language||[]).includes("eng") && !cur().origLang) set("origLang","Engelska"); }
+      }catch(_){ break; }
+      if((!cur().coverUrl || !+cur().pages || !(cur().genres||[]).length) && !googleOff){ try{
+        const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=5&q="+encodeURIComponent('intitle:"'+p.title+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
+        const v=(d.items||[]).map(it=>it.volumeInfo||{}).find(v=>nbKey(v.title||"")===nbKey(p.title) && (v.authors||[]).some(a=>authorMatches(au,a)));
+        if(v){ if(v.imageLinks) set("coverUrl",httpsUrl(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail).replace("&edge=curl","")); set("pages",v.pageCount||""); set("genres",genreFromSubjects(v.categories||[]));
+          set("year",+String(v.publishedDate||"").slice(0,4)||""); if(v.language==="en" && !cur().origLang) set("origLang","Engelska"); }
+      }catch(_){ googleOff=true; } }
+      if(!cur().gender && au){ if(genderCache[au]==null){ try{ genderCache[au]=await wdGenderOf(au); }catch(_){ genderCache[au]=""; } } set("gender",genderCache[au]); }
+      if(!old.seriesTried){ try{ const sr=await wdSeriesOf(p.title, au); set("series",sr.series); set("num",sr.num); o.seriesTried=true; }catch(_){} }
+      await wait(700); }
+    batch[p.key]=o; n++; S.prizeProgress={left:S.prizeProgress.left-1, total:S.prizeProgress.total};
+    if(n%10===0) await flush(); }
+  await flush(); S.prizeProgress=null; prizeRun=false; if(view()==="priser") render();
+}
+function prizeMeta(t,a){ const i=prizeInfo(t,a); if(!i) return ""; return [i.pages?i.pages+" sidor":"", i.series?(i.series+(i.num?" #"+i.num:"")):"", (i.genres||[]).slice(0,2).join(", ")].filter(Boolean).map(esc).join(" · "); }
+function prizeAddBtn(t,a,novella){ return `<button class="chip" data-act="prizeadd" data-t="${esc(t)}" data-a="${esc(a||"")}" data-nov="${novella?1:""}" title="Lägg boken bland Att läsa">Lägg på listan</button>`; }
 // Untitled books that the weekly watch found the real title for
 function phList(){ const F=(S.docs.cleanState||{}).phFound||{}; const ign=S.cleanIgnore||{};
   return Object.entries(F).map(([id,f])=>({id, f, b:S.books.find(x=>x.id===id)})).filter(r=>r.b && isPlaceholderTitle(r.b.title) && !ign["ph:"+r.id+":"+norm(r.f.title)]); }
@@ -2351,7 +2407,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
   for(const k of Object.keys(X)){ if(!k.startsWith("gcn:")) continue; const g=GC_2026[+k.slice(4)]; if(!g || !gcNewList().some(x=>x.i===+k.slice(4))) continue;
     try{ await putItem("gc", uid("g"), {title:g.title, author:g.author, year:"2026", category:g.category, votes:g.votes, winner:g.winner}); n++; }catch(e){ dbFail(e); fail=true; } }
   for(const [k,v] of Object.entries(X)){ if(k.startsWith("bl:")){ await backlogAct(v, k.slice(3)); n++; } else if(k.startsWith("nb:")){ await addNewBook(k.slice(3)); n++; } }
-  S.ibx={}; if(ign.length) await cleanIgnore(ign); else render();
+  S.ibx={}; if(ign.length) await cleanIgnore(ign); else render(); setTimeout(fillPrizeInfo, 3000);
   toast(fail?"Något kunde inte sparas. Försök igen.":n+" "+(n===1?"ändring genomförd":"ändringar genomförda")+"."); }
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
@@ -3134,10 +3190,11 @@ function gcView(){
     <select id="gcCat" aria-label="Kategori"><option value="">Alla kategorier</option>${cats.map(c=>`<option ${S.gcCat===c?"selected":""} value="${esc(c)}">${esc(GC_GENRE[c.toLowerCase()]||c)}</option>`).join("")}</select>${awYearSelect(S.gc.map(g=>g.year))}</div>
   <div class="chips">${chip("winners","Vinnare")}${chip("unread","Olästa vinnare")}${chip("all","Hela listan")}</div>
   <div id="results">${list.length?`<div class="list">${list.map(g=>{ const b=findBook(g.title); return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:`style="cursor:default"`}>
-    <span class="stripe ${isRead(g)?"ph-read":"ph-tbr"}"></span>${coverHtml(b||{title:g.title})}
+    <span class="stripe ${isRead(g)?"ph-read":"ph-tbr"}"></span>${coverHtml(b||{title:g.title, coverUrl:(prizeInfo(g.title,g.author)||{}).coverUrl})}
     <div><div class="t">${esc(g.title)}</div><div class="a">${authorLink(g.author)}</div>
-      <div class="m">${[g.year, GC_GENRE[String(g.category).toLowerCase()]||g.category, g.votes?fmtN(g.votes)+" röster":"", g.pct].filter(Boolean).map(esc).join(" · ")}${g.comment?` · <i>${esc(g.comment)}</i>`:""}</div></div>
-    <div class="r">${g.winner?`<span class="pill ph-read">Vinnare ${esc(g.year)}</span>`:`<span class="pill ph-tbr">Nominerad ${esc(g.year)}</span>`}${isRead(g)?`<span class="pill ph-read">Läst</span>`:""}</div></div>`; }).join("")}</div>`:`<div class="empty">Inget matchar.</div>`}</div>
+      <div class="m">${[g.year, GC_GENRE[String(g.category).toLowerCase()]||g.category, g.votes?fmtN(g.votes)+" röster":"", g.pct].filter(Boolean).map(esc).join(" · ")}${g.comment?` · <i>${esc(g.comment)}</i>`:""}</div>
+      ${!b&&prizeMeta(g.title,g.author)?`<div class="m">${prizeMeta(g.title,g.author)}</div>`:""}</div>
+    <div class="r">${g.winner?`<span class="pill ph-read">Vinnare ${esc(g.year)}</span>`:`<span class="pill ph-tbr">Nominerad ${esc(g.year)}</span>`}${isRead(g)?`<span class="pill ph-read">Läst</span>`:""}${b?"":prizeAddBtn(g.title,g.author)}</div></div>`; }).join("")}</div>`:`<div class="empty">Inget matchar.</div>`}</div>
 `;
 }
 function awYearSelect(years){ const ys=[...new Set(years.map(y=>String(y||"").trim()).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
@@ -3168,11 +3225,12 @@ function hnView(P){
   <div class="chips">${chip("winners","Vinnare")}${chip("unread","Olästa vinnare")}${chip("all","Alla nominerade")}${chip("both","Vann båda")}${chip("bothnom","Nominerad till båda")}</div>
   <div id="results" style="display:flex;flex-direction:column;gap:16px"><p class="muted small" style="margin:0">${list.length} böcker${list.length>300?", de 300 senaste visas":""}</p>
   ${list.length?`<div class="list">${list.slice(0,300).map(a=>{ const b=findBook(a.title); return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:`style="cursor:default"`}>
-    <span class="stripe ${isRead(a)?"ph-read":"ph-tbr"}"></span>${coverHtml(b||{title:a.title})}
+    <span class="stripe ${isRead(a)?"ph-read":"ph-tbr"}"></span>${coverHtml(b||{title:a.title, coverUrl:(prizeInfo(a.title,a.author)||{}).coverUrl})}
     <div><div class="t">${esc(a.title)}</div><div class="a">${authorLink(a.author)}${a.novella?" · novell":""}</div>
+      ${!b&&prizeMeta(a.title,a.author)?`<div class="m">${prizeMeta(a.title,a.author)}</div>`:""}
       <div class="row" style="margin-top:4px;gap:6px">${badge(a,P)}${badge(a,O,true)}</div></div>
-    <div class="r">${isRead(a)?`<span class="pill ph-read">Läst</span>`:b?`<span class="pill ph-tbr">På listan</span>`:""}</div></div>`; }).join("")}</div>`:`<div class="empty">Inget matchar.</div>`}</div>
-  <p class="muted small">Nya års nominerade och vinnare hämtas från Wikidata en gång i månaden och läggs i Inkorgen för godkännande.</p>`;
+    <div class="r">${isRead(a)?`<span class="pill ph-read">Läst</span>`:b?`<span class="pill ph-tbr">På listan</span>`:prizeAddBtn(a.title,a.author,a.novella&&!a.novel)}</div></div>`; }).join("")}</div>`:`<div class="empty">Inget matchar.</div>`}</div>
+  <p class="muted small">Nya års nominerade och vinnare hämtas från Wikidata en gång i månaden och läggs i Inkorgen för godkännande.${S.prizeProgress&&S.prizeProgress.left?` Hämtar omslag och uppgifter: ${S.prizeProgress.total-S.prizeProgress.left} av ${S.prizeProgress.total} prisböcker klara.`:""}</p>`;
 }
 
 /* --- next book --- */
@@ -3476,6 +3534,10 @@ document.addEventListener("click", async e=>{
       case "rupick": { const X={...(S.ibx||{})}; const k="ru:"+d.id; if(X[k]) delete X[k]; else X[k]=true; S.ibx=X; render(); return; }
       case "gcpick": { const X={...(S.ibx||{})}; const k="gcn:"+d.i; if(X[k]) delete X[k]; else X[k]=true; S.ibx=X; render(); return; }
       case "gcall": { const X={...(S.ibx||{})}; gcNewList().forEach(g=>{ X["gcn:"+g.i]=true; }); S.ibx=X; render(); return; }
+      case "prizeadd": { const t=d.t, a=d.a; if(findBook(t)){ toast(t+" finns redan på listan."); return; } const i=prizeInfo(t,a)||{};
+        const item={kind:d.nov?"novella":"bok", title:t, author:a, gender:i.gender||"", lang:i.origLang||"", origLang:i.origLang||"", year:i.year||"", pages:i.pages||"", series:i.series||"", num:i.num||"",
+          genres:i.genres||[], coverUrl:i.coverUrl||"", coverTried:i.coverUrl?todayISO():"", status:"", source:"", format:"", started:"", read:"", due:"", comment:"", rating:0, extra:{}, ratingForm:{}, moreAuthor:0, added:todayISO(), libby:"", loaned:"", release:""};
+        try{ await putItem("books", uid("b"), item); toast(t+" ligger nu bland Att läsa."); }catch(e){ dbFail(e); } return; }
       case "phpick": { const X={...(S.ibx||{})}; const k="ph:"+d.id; if(X[k]) delete X[k]; else X[k]=true; S.ibx=X; render(); return; }
       case "cnall": { const X={...(S.ibx||{})}; coverNewList().forEach(b=>{ X["ig:cn:"+b.id]=true; }); S.ibx=X; render(); return; }
       case "coverremove": { const b=S.edit&&S.books.find(x=>x.id===S.edit.id); if(!b) return; readForm(); const old=coverUrl(b);
@@ -3617,7 +3679,7 @@ function startData(){
     S.docs=docs; rebuild();
     if(!snap.metadata.fromCache){ S.loaded=true; clearTimeout(timer); }
     else if(Object.keys(docs).length) S.loaded=true;
-    if(S.loaded){ maybeEnrich(); setTimeout(findCovers, 4000); setTimeout(findSeries, 9000); setTimeout(findPages, 15000); setTimeout(findDeadAuthors, 6000); setTimeout(findFullNames, 3000); setTimeout(applyGrCovers, 5000); setTimeout(checkReleases, 25000); setTimeout(tidyMissing, 35000); setTimeout(fixGenreNames, 4000); setTimeout(findSeriesGaps, 5000); setTimeout(watchAuthors, 7000); setTimeout(findAwards, 12000); }
+    if(S.loaded){ maybeEnrich(); setTimeout(findCovers, 4000); setTimeout(findSeries, 9000); setTimeout(findPages, 15000); setTimeout(findDeadAuthors, 6000); setTimeout(findFullNames, 3000); setTimeout(applyGrCovers, 5000); setTimeout(checkReleases, 25000); setTimeout(fillPrizeInfo, 45000); setTimeout(tidyMissing, 35000); setTimeout(fixGenreNames, 4000); setTimeout(findSeriesGaps, 5000); setTimeout(watchAuthors, 7000); setTimeout(findAwards, 12000); }
     if(S.edit && S.edit.id){ const fresh=S.books.find(b=>b.id===S.edit.id); if(fresh) S.edit._doc=fresh._doc; }
     render();
   }, err=>{ clearTimeout(timer); S.loaded=true; S.error="Kunde inte läsa databasen ("+((err&&err.code)||"fel")+")."; render(); });

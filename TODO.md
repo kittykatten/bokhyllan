@@ -16,11 +16,6 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
-- Prislistorna (Goodreads Choice, Hugo, Nebula): varje bok i en prislista ska ha omslag, sidantal, år, serie, kön, originalspråk och genre direkt i listan under Priser, inte först när den läggs på läslistan. Läggs boken sedan på läslistan följer informationen med. Plan (Claude 4 dec):
-  1. Prislistan visar omslag och uppgifter som sparats på själva prisboken (i dag hämtas omslaget bara från en bok med samma titel på läslistan, annars blir det en bokstav). Kodändring, måste ut i den vanliga appen.
-  2. Engångskörning på alla befintliga prisböcker. Räcker att göra i betan, eftersom datan är gemensam.
-  3. Nya prisböcker får uppgifterna när de godkänns i Inkorgen. Hugo och Nebula (från Wikidata, sparas i cleanState) behöver ett eget ställe för uppgifterna.
-  Väntar tills det finns mer att göra i nästa version.
 - Hugo och Nebula 2027: när de är utdelade (påminnelse 6 september 2027) frågar Claude om de också ska gå direkt, och vad "direkt" ska betyda för dem.
 - Goodreads Choice 2027 (påminnelse 6 december 2027): Claude hämtar plats 1–3 per kategori och lägger dem i Inkorgen på samma sätt som 2026 (sektionen Nya i Goodreads Choice). Kitty 4 dec 2026: får släppas direkt till den vanliga appen utan att gå via betan.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
