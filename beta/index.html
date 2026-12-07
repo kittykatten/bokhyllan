@@ -1791,7 +1791,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b75)";
+const APP_VERSION = "v1.6 beta (b76)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2278,7 +2278,18 @@ function gcNewSec(sec){ const L=gcNewList(); if(!L.length) return ""; const X=S.
 function prizeRename(list){ const R=(S.docs.prizeInfo||{}).renames||{}; if(!Object.keys(R).length) return list;
   return list.map(x=>{ const r=R[prizeKey(x.title,x.author)]; return r?{...x, title:r.title||x.title, author:r.author||x.author, origTitle:x.title, origAuthor:x.author}:x; }); }
 function prizeKey(t,a){ return norm(t)+"|"+authorKey(String(a||"").split(/[,;&]| och | and /)[0]); }
-function prizeInfo(t,a){ return ((S.docs.prizeInfo||{}).info||{})[prizeKey(t,a)]||null; }
+function prizeInfoRaw(t,a){ return ((S.docs.prizeInfo||{}).info||{})[prizeKey(t,a)]||null; }
+// Gender and original language are the author's: taken from your own books by the author, else (gender) from other prize books by them.
+function prizeAuthorFacts(){ const pi=S.docs.prizeInfo; if(S._paf && S._paf.books===S.books && S._paf.pi===pi && S._paf.n===Object.keys((pi||{}).info||{}).length) return S._paf.m;
+  const cnt={}; const add=(ak,f,v)=>{ if(!ak||!v) return; const c=((cnt[ak] ||= {})[f] ||= {}); c[v]=(c[v]||0)+1; };
+  for(const b of S.books){ const ak=prizeKey("",b.author).split("|")[1]; add(ak,"gender",b.gender); add(ak,"origLang",b.origLang?langName(b.origLang):""); add(ak,"own",1); }
+  for(const [k,v] of Object.entries((pi||{}).info||{})){ const ak=k.split("|")[1]; if(!(cnt[ak]&&cnt[ak].own)) add(ak,"gender",v&&v.gender); }
+  const top=o=>{ const e=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]); return e.length?e[0][0]:""; };
+  const m={}; for(const [ak,c] of Object.entries(cnt)) m[ak]={gender:top(c.gender), origLang:top(c.origLang)};
+  S._paf={books:S.books, pi, n:Object.keys((pi||{}).info||{}).length, m}; return m; }
+function prizeInfo(t,a){ const i=prizeInfoRaw(t,a); if(i && i.gender && i.origLang) return i;
+  const f=prizeAuthorFacts()[prizeKey(t,a).split("|")[1]]; if(!f || (!f.gender && !f.origLang)) return i;
+  return {...(i||{}), gender:(i&&i.gender)||f.gender||"", origLang:(i&&i.origLang)||f.origLang||""}; }
 function prizeBooks(){ const out={}; const add=(t,a,y,novella)=>{ if(!t) return; const k=prizeKey(t,a); if(!out[k]) out[k]={key:k, title:t, author:a||"", year:y||"", novella:!!novella}; };
   S.gc.forEach(g=>add(g.title,g.author,g.year)); S.awards.forEach(a=>add(a.title,a.author,a.hYear||a.nYear,a.novella&&!a.novel)); return Object.values(out); }
 function prizeComplete(i){ return !!(i && i.coverUrl && +i.pages && i.year && i.gender && i.origLang && i.genres && i.genres.length && i.seriesTried); }
@@ -2350,7 +2361,8 @@ function renderPrizeCard(){ let el=$("#prizecard"); if(!el){ el=document.createE
       <div class="row" style="gap:6px;margin-top:10px"><input id="pz_coverurl" placeholder="Eller klistra in en bildlänk" class="grow" style="min-width:0"><button type="button" class="btn small" data-act="prizecoverurl">Använd</button></div>
       <p class="muted small" style="margin:6px 0 0">Hittar du inget här kan Claude hämta omslaget från Goodreads.</p></div>
     <div class="form">${inp("title","Titel",c.title,'class="wide"').replace("<label>",'<label style="grid-column:1/-1">')}${inp("author","Författare",c.author)}${inp("pages","Sidor",i.pages,'inputmode="numeric"')}${inp("year","År",i.year,'inputmode="numeric"')}${inp("series","Serie",i.series)}${inp("num","Nummer i serien",i.num)}
-      <label>Kön<select id="pz_gender">${["","K","M","B"].map(v=>`<option value="${v}" ${i.gender===v?"selected":""}>${v?GENDER[v]:"–"}</option>`).join("")}</select></label>${inp("origLang","Originalspråk",i.origLang)}
+      <label>Kön<select id="pz_gender">${["","K","M","B"].map(v=>`<option value="${v}" ${i.gender===v?"selected":""}>${v?GENDER[v]:"–"}</option>`).join("")}</select></label>${(()=>{ const cur=i.origLang?langName(i.origLang):""; const all=[...new Set([...S.books.flatMap(x=>[x.lang,x.origLang]).filter(Boolean).map(langName), cur].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv"));
+        return `<label>Originalspråk<select id="pz_origLang" data-pick="origLang"><option value="">–</option>${all.map(o=>`<option ${o===cur?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}<option value="__new">Lägg till ny …</option></select></label>`; })()}
       <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${allGenres().map(g=>`<button type="button" class="chip" data-act="pzgenre" data-g="${esc(g)}" aria-pressed="${(c.genres||i.genres||[]).includes(g)}">${esc(g)}</button>`).join("")}</div></div></div>
     <div class="row" style="gap:8px"><button class="btn primary" data-act="prizesave">Spara</button><button class="btn" data-act="prizeadd" data-t="${esc(c.title)}" data-a="${esc(c.author||"")}" data-nov="${c.novella?1:""}">Lägg på listan</button></div></div></div>`; }
 async function openPrizeCard(t,a,novella){ S.prizeCard={title:t, author:a, novella:!!novella, list:null}; renderPrizeCard();
