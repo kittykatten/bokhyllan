@@ -4,6 +4,31 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.7 – 7 december 2026
+
+**Prisböcker**
+- Prisböcker som inte ligger på läslistan har ett eget kort: omslag, uppgifter, Goodreads-länk. Titel, författare och genre kan rättas, och boken kan läggas på listan därifrån.
+- Omslag och uppgifter från Goodreads för närmare 1000 prisböcker (lades in en gång, bara i tomma fält).
+- Kön och originalspråk tas från dina egna böcker av samma författare, annars från Wikidata. År tas från prislistan när inget annat finns.
+- Kortromaner utan egen utgåva kan markeras Ingen egen utgåva (förslag i Inkorgen). Priskortet visar då vilken bok novellen finns i, och om den boken ligger på din lista.
+- Pristitlar som egentligen är två böcker (Blackout/All Clear) räknas som på listan när båda delarna finns där, och som lästa när båda är lästa.
+- Ingen löpande koll av prisböcker som inte ligger på listan. Varje ny prisbok söks en gång; läggs den på listan kollas den som alla andra böcker.
+
+**Plan**
+- Ospecificerat: böcker du vill läsa ett visst år men inte bestämt månad för. Finns som ruta i Plan och som val på bokkortet.
+- Bokkortet och Plan-fliken visar alltid samma sak.
+
+**Nya böcker av dina författare**
+- Förslag som du redan har med en annan undertitel döljs.
+- Svenska nyutgåvor av äldre böcker (kollas i Libris) och rollspel hoppas över.
+- Mer info hämtas även från Google Books, och har alltid en Goodreads-länk.
+- Senast sökt visar hur många träffar som faktiskt hamnade i Inkorgen.
+
+**Övrigt**
+- Statusraden i Inkorgen visar bara sökningar som faktiskt pågår, med siffror.
+- Goodreads logotyp räknas aldrig som omslag (en bok på listan hade fått den).
+- Frågor till andra tjänster avbryts efter 20 sekunder i stället för att hänga.
+
 ## v1.6 – 6 december 2026
 
 **Prislistorna**

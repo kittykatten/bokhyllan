@@ -29,7 +29,7 @@ Alla jobb körs i den version av appen som är öppen (den vanliga appen eller b
 | **Avlidna författare** | En gång per författare | Om författaren har dött | Wikidata | Förslag i Inkorgen |
 | **Fullständiga namn** | En gång per författare | "Power R" → "Rory Power" | Open Library | Förslag i Inkorgen |
 | **Hugo och Nebula** | En gång i månaden | Nya nominerade och vinnare | Wikidata | Förslag i Inkorgen |
-| **Uppgifter i prislistorna** | En stund efter att appen öppnats, ca 60 prisböcker åt gången; sedan varje vecka så länge något saknas | Omslag, sidantal, år, serie, kön, originalspråk och genre för böckerna i Goodreads Choice, Hugo och Nebula | Din egen bok med samma titel, annars Open Library, Google Books, Wikidata | Sparas direkt på prisboken (syns under Priser); följer med vid Lägg på listan |
+| **Uppgifter i prislistorna** | En gång per ny prisbok, en stund efter att appen öppnats (ca 60 åt gången). Inga omförsök: prisböcker som inte ligger på listan kollas inte löpande | Omslag, sidantal, år, serie, kön, originalspråk och genre för böckerna i Goodreads Choice, Hugo och Nebula. Kön och originalspråk tas annars från författarens andra böcker eller Wikidata, år från prislistan | Din egen bok med samma titel, annars Open Library, Google Books, Wikidata | Sparas direkt på prisboken (syns under Priser); följer med vid Lägg på listan, och därefter kollas boken som alla andra |
 | **Goodreads Choice** | Inte automatiskt (appen kan inte läsa Goodreads) | Plats 1–3 i dina kategorier | Claude hämtar | Inkorgen |
 | **Goodreads för det som saknas** | När du vill | Genre och omslag som appen inte hittat | Kopiera "Lista till Goodreads" i Inkorgen och klistra in till Claude | Genrer som förslag, omslag direkt |
 
