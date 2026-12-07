@@ -1319,7 +1319,7 @@ async function watchAuthors(manual){
   S.watchProgress={left:authors.length, total:authors.length}; if(location.hash==="#stada") render();
   const have=new Set([...S.books.map(b=>nbKey(b.title)), ...S.series.map(x=>nbKey(x.title))]);
   const SKIP=/\b(best of|collected|collection|complete|omnibus|box ?set|boxed|books? \d|trilogy|duology|stories|anthology|summary|study guide|graphic novel|colou?ring|journal|calendar|sampler|preview|excerpt|vol\.?|volume|edition|novellas?|essays?|edited|editor|sneak peek|teaser|first chapters?|chapter one|bonus|free preview|extract)\b/i;
-  const SKIPSUBJ=/comic|graphic novel|short stor|antholog|novella|poetry|juvenile|picture book/i;
+  const SKIPSUBJ=/comic|graphic novel|short stor|antholog|novella|poetry|juvenile|picture book|games? & activities|role.?playing|rollspel/i;
   const LC={eng:"engelska", swe:"svenska"};
   let found={}, checked={}, total=0; const phFound={};
   // A manual search ("Sök nya böcker nu") saves what it finds but does not count as this week's automatic search.
@@ -1791,7 +1791,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b76)";
+const APP_VERSION = "v1.6 beta (b77)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2149,6 +2149,11 @@ function isNewBook(b){ const Yn=+todayISO().slice(0,4); const r=relDate(b); retu
 function triedDue(v, b){ if(!v) return true; const d=typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:"2026-11-01"; return (Date.parse(todayISO())-Date.parse(d))/864e5>=7; }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let watchGoogleOff=false;
+// Role-playing games, game modules and the like are not books to read
+const WATCH_GAME=/rollspel|role.?playing|\brpg\b|dragonbane|drakar och demoner|dungeons|spelledare|game ?master|äventyrsmodul|kampanjmodul|brädspel|board ?game|vildhallon|fria ligan|free league|games? & activities/i;
+// A Swedish book that Libris has from earlier years too is a new edition (pocket, reprint), not a new book
+async function librisOlder(t, name, Y){ try{ const d=await fetchJson("https://libris.kb.se/xsearch?format=json&n=30&query="+encodeURIComponent(t.split(/:\s/)[0]+" "+name));
+  return ((d.xsearch&&d.xsearch.list)||[]).map(librisResult).some(r=>nbMain(r.title)===nbMain(t) && +r.year && +r.year<Y-1); }catch(_){ return false; } }
 async function isReissue(t, name, Y){ try{ const o=await fetchJson("https://openlibrary.org/search.json?title="+encodeURIComponent(t)+"&author="+encodeURIComponent(name)+"&fields=title,first_publish_year,publish_year&limit=10");
   return (o.docs||[]).filter(x=>nbKey(x.title)===nbKey(t)).flatMap(x=>[+x.first_publish_year||9999, ...(x.publish_year||[]).map(Number)]).some(y=>y && y<Y-1); }catch(_){ return false; } }
 async function watchMore(name, k, want, c){
@@ -2163,7 +2168,8 @@ async function watchMore(name, k, want, c){
       const t=stripNovel(String(v.title||"").trim()); if(!t || c.SKIP.test(t) || (v.subtitle && c.SKIP.test(v.subtitle)) || seen(t) || !titleLangOk(t,want)) continue;
       const L=v.language==="sv"?"swe":v.language==="en"?"eng":v.language; if(!want.includes(L)) continue;
       if(v.pageCount && v.pageCount<120) continue; if((v.categories||[]).some(x=>c.SKIPSUBJ.test(x))) continue;
-      if(await isReissue(t, name, c.Y)) continue;
+      if(WATCH_GAME.test([v.title,v.subtitle,v.publisher,v.description,...(v.categories||[])].join(" "))) continue;
+      if(await isReissue(t, name, c.Y) || (L==="swe" && await librisOlder(t, name, c.Y))) continue;
       add(t, {year:yy||c.Y, lang:L==="swe"?"Svenska":"Engelska", release:date>c.today?date:"", pages:v.pageCount||"", src:"Google Books"}); }
   }catch(_){ watchGoogleOff=true; } }
   // Libris: Swedish books (year only)
@@ -2171,7 +2177,8 @@ async function watchMore(name, k, want, c){
     for(const v of (d.xsearch&&d.xsearch.list)||[]){ if(/ljud|audio|film|video|musik/i.test(String(v.type||""))) continue; const r=librisResult(v);
       if(authorKey(r.author)!==k || (+r.year||0)<c.Y || v.language!=="swe") continue;
       const t=stripNovel(r.title); if(!t || c.SKIP.test(t) || seen(t)) continue;
-      if(await isReissue(t, name, c.Y)) continue;
+      if(WATCH_GAME.test(JSON.stringify(v))) continue;
+      if(await isReissue(t, name, c.Y) || await librisOlder(t, name, c.Y)) continue;
       add(t, {year:+r.year, lang:"Svenska", release:"", src:"Libris"}); }
   }catch(_){} }
 }
@@ -2853,7 +2860,7 @@ function newBookList(){
   const W=Object.values((S.docs.cleanState&&S.docs.cleanState.watch3)||{}).filter(Boolean);
   const fixed=NEW_BOOKS.map(([author,title,year,lang])=>({author,title,year,lang:lang||"Engelska",key:"p:new:"+norm(author)+"|"+norm(title)}));
   const seen=new Set(fixed.map(n=>n.key));
-  return fixed.concat(W.filter(n=>!seen.has(n.key) && !isDeadAuthor(n.author) && !/^we will rise again$/i.test(n.title) && !/\b(sneak peek|teaser|preview|sampler|excerpt)\b/i.test(n.title)
+  return fixed.concat(W.filter(n=>!seen.has(n.key) && !isDeadAuthor(n.author) && !/^we will rise again$/i.test(n.title) && !/\b(sneak peek|teaser|preview|sampler|excerpt)\b/i.test(n.title) && !WATCH_GAME.test(n.title)
       && titleLangOk(n.title, n.langs?["swe","eng"]:n.lang==="Svenska"?["swe"]:["eng"])).map(n=>({...n, title:stripNovel(n.title), pages:n.pages||pagesFix(n.title,n.author)||""})))
     .filter(n=>!IG[n.key] && !IG["p:new:"+norm(n.author)+"|"+norm(n.title.replace(/&/g,"and"))] && !have.has(nbKey(n.title)) && !haveA.has(authorKey(n.author)+"|"+nbMain(n.title)))
     .map(n=>({...n, title:n.title.replace(/\s*\.\s*:\s*/,": ")}));
