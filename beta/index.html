@@ -702,7 +702,9 @@ function rebuild(){
   }
   { const cs=S.docs.cleanState||{}; const ok=cs.awardsOk||{}; const wd=cs.awardsWd||{};
     S.books=books; S.series=series; S.awardsRaw=awards.slice(); S.awards=prizeRename(mergeAwards(awards, Object.fromEntries(Object.entries(wd).filter(([k])=>ok[k])))); S.gc=prizeRename(gcl); }
-  S.plans=(S.docs.plans && S.docs.plans.months) || {};
+  { const raw=(S.docs.plans && S.docs.plans.months) || {}; const pl={};
+    for(const [k,v] of Object.entries(raw)){ const kk=isPlanMonth(k)||!/^\d{4}$/.test(k)?k:k.slice(0,2)+"00"; pl[kk]=[...(pl[kk]||[]), ...(v||[])]; }
+    S.plans=pl; }
   S.meta=S.docs.meta || null;
   S.libs=(S.docs.libraries && S.docs.libraries.list) || [];
   S.abandoned=(S.docs.seriesState && S.docs.seriesState.abandoned) || {};
@@ -1603,7 +1605,7 @@ function goalData(Y){
   const pageTarget=Math.round((T.novels*avgPages)/100)*100;
   // planned, not read: this month onward in the year
   const kNow=cur?yymm(new Date()):(today<from?String(Y).slice(2)+"01":"9999");
-  const planned=[]; Object.entries(S.plans||{}).forEach(([k,items])=>{ if(k.slice(0,2)!==String(Y).slice(2) || k<kNow) return; (items||[]).forEach(it=>{ const b=findBook(it.title); if(b && ["tbr","reading"].includes(phase(b))) planned.push(b); }); });
+  const planned=[]; Object.entries(S.plans||{}).forEach(([k,items])=>{ if(k.slice(0,2)!==String(Y).slice(2) || (k<kNow && !isPlanYear(k))) return; (items||[]).forEach(it=>{ const b=findBook(it.title); if(b && ["tbr","reading"].includes(phase(b))) planned.push(b); }); });
   const uniqP=[...new Set(planned)];
   // languages
   const langSet=[...new Set(reads.map(r=>langName(r.b.origLang||r.b.lang)).filter(Boolean))];
@@ -1789,7 +1791,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b72)";
+const APP_VERSION = "v1.6 beta (b73)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2946,10 +2948,13 @@ async function addNewBook(key){
   const inf=(S.nbInfo||{})[key]; if(inf&&!inf.err){ if(inf.pages) item.pages=inf.pages; if(inf.cover) item.coverUrl="https://covers.openlibrary.org/b/id/"+inf.cover+"-M.jpg"; }
   try{ await putItem("books", uid("b"), item); toast(n.title+" ligger nu bland Att läsa."); }catch(_){}
 }
-function planOf(b){ const t=norm(b.title); if(!t) return ""; return Object.keys(S.plans||{}).sort().reverse().find(k=>(S.plans[k]||[]).some(i=>norm(i.title)===t))||""; }
+function isPlanMonth(k){ return /^\d{2}(0[0-9]|1[0-2])$/.test(String(k)); }
+function isPlanYear(k){ return /^\d{2}00$/.test(String(k)); }
+function planOf(b){ const t=norm(b.title); if(!t) return ""; return Object.keys(S.plans||{}).filter(isPlanMonth).sort((a,b)=>(isPlanYear(a)-isPlanYear(b))||b.localeCompare(a)).find(k=>(S.plans[k]||[]).some(i=>norm(i.title)===t))||""; }
 function planSelect(b){
   const cur=b.plan!==undefined?b.plan:planOf(b); const d=new Date(); const keys=[];
   for(let i=0;i<12;i++){ keys.push(yymm(new Date(d.getFullYear(), d.getMonth()+i, 1))); }
+  for(const y of [d.getFullYear(), d.getFullYear()+1]) keys.push(String(y).slice(2)+"00");
   if(cur && !keys.includes(cur)) keys.unshift(cur);
   return `<label style="grid-column:1">Plan<select id="e_plan"><option value="">–</option>${keys.map(k=>`<option value="${k}" ${k===cur?"selected":""}>${esc(planLabel(k))}</option>`).join("")}</select></label>`;
 }
@@ -3374,14 +3379,14 @@ function nextView(){
 
 /* --- plan --- */
 function yymm(d){ return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0"); }
-function planLabel(k){ return MON_SV_LONG[+k.slice(2)-1]+" 20"+k.slice(0,2); }
+function planLabel(k){ k=String(k||""); return isPlanYear(k) ? "20"+k.slice(0,2)+", ingen månad" : isPlanMonth(k) ? MON_SV_LONG[+k.slice(2)-1]+" 20"+k.slice(0,2) : "okänd månad ("+k+")"; }
 function findBook(title){ const t=norm(title); return t?S.books.find(b=>norm(b.title)===t):null; }
 function planView(){ return S.planKey ? planMonthView() : planYearView(); }
 // Is a month fuller than you usually manage? Unread pages in the month's plan (plus what is left of the book you are
 // reading, for the current month) in days at your pace for each book's language, against the days in the month
 // (only the days left for the current month). Yellow over 30 %, red over 60 %.
 function planLoad(k){
-  const now=new Date(), kNow=yymm(now); if(k<kNow) return null;
+  const now=new Date(), kNow=yymm(now); if(isPlanYear(k) || k<kNow) return null;
   const y=2000+ +k.slice(0,2), m=+k.slice(2)-1; const dim=new Date(y,m+1,0).getDate();
   const days=k===kNow?dim-now.getDate()+1:dim;
   const books=(S.plans[k]||[]).map(it=>findBook(it.title)).filter(b=>b && ["tbr","reading"].includes(phase(b)));
@@ -3396,11 +3401,11 @@ function planYearView(){
   const now=new Date(); const Y=S.planYear||now.getFullYear(); const nowK=yymm(now);
   const yy=String(Y).slice(2);
   let yBooks=0,yPages=0,yRead=0;
-  const cards=MON_SV_LONG.map((name,i)=>{
-    const k=yy+String(i+1).padStart(2,"0"); const items=S.plans[k]||[];
+  const cards=[...MON_SV_LONG.map((name,i)=>[name, yy+String(i+1).padStart(2,"0")]), ["ingen månad", yy+"00"]].map(([name,k])=>{
+    const items=S.plans[k]||[];
     let pages=0; const rows=items.map(it=>{ const b=findBook(it.title); const p=b?phase(b):"tbr"; pages+=+(b&&b.pages)||+it.pages||0; if(p==="read") yRead++; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
     yBooks+=items.length; yPages+=pages;
-    const cls=k===nowK?"now":(k<nowK?"past":"");
+    const cls=k===nowK?"now":(k<nowK&&!isPlanYear(k)?"past":"");
     return `<div class="mon ${cls}" data-planmonth="${k}" data-drop="month" role="button" tabindex="0">
       <h3>${name.charAt(0).toUpperCase()+name.slice(1)}<small>${items.length?items.length+" st · "+fmtN(pages)+" s.":""}${(()=>{ const L=items.length?planLoad(k):null; return L&&L.level?`<span class="gdot" style="background:${GCOL[L.level]};margin:0 0 0 6px;width:9px;height:9px" title="Mer än du brukar hinna: ca ${fmtN(L.pages)} sidor kvar, du brukar hinna ca ${fmtN(L.can)}."></span>`:""; })()}</small></h3>
       ${items.length?`<ul>${rows.slice(0,6).join("")}${rows.length>6?`<li class="muted">+${rows.length-6} till</li>`:""}</ul>`:`<span class="muted small">Inget planerat</span>`}
@@ -3410,9 +3415,9 @@ function planYearView(){
   <div class="tiles"><div class="tile"><div class="v">${yBooks}</div><div class="l">böcker planerade ${Y}</div></div><div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor planerade</div></div><div class="tile"><div class="v">${yBooks-yRead}</div><div class="l">kvar att läsa</div></div></div>
   ${goalCard(Y)}
   <div class="cal">${cards}</div>
-  <p class="muted small">Grön prick: läst. Blå: läser. Grå: inte läst än. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den.</p>`;
+  <p class="muted small">Grön prick: läst. Blå: läser. Grå: inte läst än. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den. Böcker du vill läsa i år men inte bestämt månad för lägger du i sista rutan.</p>`;
 }
-function prevKey(k){ let y=+k.slice(0,2), m=+k.slice(2)-1; if(m<1){m=12;y--;} return String(y).padStart(2,"0")+String(m).padStart(2,"0"); }
+function prevKey(k){ let y=+k.slice(0,2), m=Math.max(1,+k.slice(2))-1; if(m<1){m=12;y--;} return String(y).padStart(2,"0")+String(m).padStart(2,"0"); }
 function planMonthView(){
   const now=yymm(new Date());
   const keys=[...new Set([...Object.keys(S.plans), now])].sort();
@@ -3422,9 +3427,9 @@ function planMonthView(){
   const sugg=q?S.books.filter(b=>phase(b)!=="read"&&normSv(b.title+" "+b.author).includes(q)).slice(0,8):[];
   const i=keys.indexOf(k);
   return `<div class="row"><button class="btn" data-act="planback">← Hela året</button></div>
-  <div class="row"><button class="btn" data-plan="${esc(prevKey(k))}" aria-label="Föregående månad">←</button>
+  ${isPlanYear(k)?`<h2 style="font-size:22px;text-align:center">${esc(planLabel(k))}</h2>`:`<div class="row"><button class="btn" data-plan="${esc(prevKey(k))}" aria-label="Föregående månad">←</button>
     <h2 class="grow" style="font-size:22px;text-align:center">${esc(planLabel(k))}</h2>
-    <button class="btn" data-plan="${esc(nextKey(k))}" aria-label="Nästa månad">→</button></div>
+    <button class="btn" data-plan="${esc(nextKey(k))}" aria-label="Nästa månad">→</button></div>`}
   <div class="tiles"><div class="tile"><div class="v">${items.length}</div><div class="l">böcker planerade</div></div><div class="tile"><div class="v">${fmtN(total)}</div><div class="l">sidor totalt</div></div>
     <div class="tile"><div class="v">${items.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length}</div><div class="l">lästa av dem</div></div></div>
   ${items.length?`<div class="list">${items.map((it,ix)=>{ const b=findBook(it.title); const p=b?phase(b):"tbr";
