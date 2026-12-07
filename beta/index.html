@@ -1793,7 +1793,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b84)";
+const APP_VERSION = "v1.6 beta (b85)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2376,6 +2376,7 @@ function renderPrizeCard(){ let el=$("#prizecard"); if(!el){ el=document.createE
     <div class="form">${inp("title","Titel",c.title,'class="wide"').replace("<label>",'<label style="grid-column:1/-1">')}${inp("author","Författare",c.author)}${inp("pages","Sidor",i.pages,'inputmode="numeric"')}${inp("year","År",i.year,'inputmode="numeric"')}${inp("series","Serie",i.series)}${inp("num","Nummer i serien",i.num)}
       <label>Kön<select id="pz_gender">${["","K","M","B"].map(v=>`<option value="${v}" ${i.gender===v?"selected":""}>${v?GENDER[v]:"–"}</option>`).join("")}</select></label>${(()=>{ const cur=i.origLang?langName(i.origLang):""; const all=[...new Set([...S.books.flatMap(x=>[x.lang,x.origLang]).filter(Boolean).map(langName), cur].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv"));
         return `<label>Originalspråk<select id="pz_origLang" data-pick="origLang"><option value="">–</option>${all.map(o=>`<option ${o===cur?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}<option value="__new">Lägg till ny …</option></select></label>`; })()}
+      <label style="grid-column:1/-1">Finns i (samling, antologi eller roman)<input id="pz_partOf" value="${esc(i.partOf||"")}" placeholder="Till exempel Sooner or Later Everything Falls Into the Sea">${i.partOf&&findBook(i.partOf)?`<span class="small muted">Ligger på din lista.</span>`:""}</label>
       <label>Utgåva<select id="pz_noOwn"><option value="" ${i.noOwn?"":"selected"}>Finns som egen bok</option><option value="1" ${i.noOwn?"selected":""}>Ingen egen utgåva</option></select></label>
       <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${allGenres().map(g=>`<button type="button" class="chip" data-act="pzgenre" data-g="${esc(g)}" aria-pressed="${(c.genres||i.genres||[]).includes(g)}">${esc(g)}</button>`).join("")}</div></div></div>
     <div class="row" style="gap:8px"><button class="btn primary" data-act="prizesave">Spara</button><button class="btn" data-act="prizeadd" data-t="${esc(c.title)}" data-a="${esc(c.author||"")}" data-nov="${c.novella?1:""}">Lägg på listan</button></div></div></div>`; }
@@ -2416,7 +2417,8 @@ async function applyPrizeGr(){ const cs=S.docs.cleanState||{}; if(cs.prizeGr6 ||
   const d=S.docs.prizeInfo=(S.docs.prizeInfo||{}); d.info={...(d.info||{})}; for(const k of keys) d.info[k]={...(d.info[k]||{}), ...upd[k]};
   try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({prizeGr6:true})); }catch(_){}
   if(keys.length){ toast(keys.length+" prisböcker har fått omslag och uppgifter från Goodreads."); render(); } }
-function prizeMeta(t,a){ const i=prizeInfo(t,a); if(!i) return ""; return [i.noOwn?"Ingen egen utgåva":"", i.pages?i.pages+" sidor":"", i.series?(i.series+(i.num?" #"+i.num:"")):"", (i.genres||[]).slice(0,2).join(", ")].filter(Boolean).map(esc).join(" · "); }
+function partOfText(i){ if(!i||!i.partOf) return ""; const b=findBook(i.partOf); return "finns i "+i.partOf+(b?" (på din lista)":""); }
+function prizeMeta(t,a){ const i=prizeInfo(t,a); if(!i) return ""; return [i.noOwn?"Ingen egen utgåva":"", partOfText(i), i.pages?i.pages+" sidor":"", i.series?(i.series+(i.num?" #"+i.num:"")):"", (i.genres||[]).slice(0,2).join(", ")].filter(Boolean).map(esc).join(" · "); }
 function prizeAddBtn(t,a,novella){ return `<button class="chip" data-act="prizeadd" data-t="${esc(t)}" data-a="${esc(a||"")}" data-nov="${novella?1:""}" title="Lägg boken bland Att läsa">Lägg på listan</button>`; }
 // Untitled books that the weekly watch found the real title for
 function phList(){ const F=(S.docs.cleanState||{}).phFound||{}; const ign=S.cleanIgnore||{};
@@ -2508,7 +2510,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
     if(t==="ig"){ ign.push(...id.split("\n")); n++; }
     else if(t==="nm"){ drops[id]={dropped:{date:todayISO(), reason:"Lockar inte längre"}}; n++; }
     else if(t==="ap"){ prefs[id]=v; n++; }
-    else if(t==="no"){ noOwn[id]={noOwn:!!v}; n++; }
+    else if(t==="no"){ const i=((S.docs.prizeInfo||{}).info||{})[id]||{}; const po=typeof PRIZE_PARTOF!=="undefined"&&PRIZE_PARTOF[id]; noOwn[id]={noOwn:!!v, ...(v&&po&&!i.partOf?{partOf:po}:{})}; n++; }
     else if(t==="if"){ const [bid,f]=id.split(":"); const F=((S.docs.cleanState||{}).infoFound||{})[bid]; const b=S.books.find(x=>x.id===bid); if(F && F[f] && b && !b[f]){ gpat[bid]={...(gpat[bid]||{}), [f]:F[f]}; n++; } }
     else if(t==="ph"){ const F=((S.docs.cleanState||{}).phFound||{})[id]; const b=S.books.find(x=>x.id===id); if(F && b && isPlaceholderTitle(b.title)){ gpat[id]={...(gpat[id]||{}), title:F.title, ...(F.release&&!relDate(b)?{release:F.release}:{}), ...(F.year&&!b.year?{year:+F.year}:{}), coverTried:"", pagesTried:"", yearTried:""}; n++; } }
     else if(t==="ru"){ const C=((S.docs.cleanState||{}).relChanged||{})[id]; const b=S.books.find(x=>x.id===id); if(C && b){ gpat[id]={...(gpat[id]||{}), release:C.from, relManual:true, ...(b.added===b.release?{added:C.from}:{})}; ign.push("rc:"+id+":"+C.to); n++; } }
@@ -2925,7 +2927,8 @@ function noOwnSection(){ const l=noOwnAsk(); if(!l.length) return "";
   return `<div class="card"><div class="sec-h"><h3>Prisnoveller utan egen utgåva?</h3><span class="muted small">${l.length}</span></div>
     <p class="muted small" style="margin-top:0">De här kortromanerna hittas inte som egna böcker, bara i tidskrifter, antologier eller som del av en roman. Markerade som Ingen egen utgåva behöver de inget omslag eller sidantal.</p>
     <button class="btn small" data-noown="1" data-ks="${esc(l.map(p=>p.key).join("\n"))}">Alla ${l.length}: ingen egen utgåva</button>
-    ${l.map(p=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(p.title)}" data-a="${esc(p.author)}" data-nov="1">${esc(p.title)} <span class="muted small">${esc(p.author)}${p.year?" · "+esc(p.year):""}</span></button><button class="chip" data-noown="1" data-ks="${esc(p.key)}">Ingen egen utgåva</button></div>`).join("")}</div>`; }
+    ${l.map(p=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(p.title)}" data-a="${esc(p.author)}" data-nov="1">${esc(p.title)} <span class="muted small">${esc(p.author)}${p.year?" · "+esc(p.year):""}</span></button><button class="chip" data-noown="1" data-ks="${esc(p.key)}">Ingen egen utgåva</button></div>${(()=>{ const po=prizePartOfSugg(p); if(!po) return ""; const b=findBook(po); return `<div class="small muted" style="margin:-2px 0 6px">Finns i ${esc(po)}${b?` – <b>ligger på din lista</b>`:""}. Sparas med valet.</div>`; })()}`).join("")}</div>`; }
+function prizePartOfSugg(p){ const i=prizeInfo(p.title,p.author)||{}; return i.partOf || (typeof PRIZE_PARTOF!=="undefined" && PRIZE_PARTOF[p.key]) || ""; }
 function noMoreSection(){
   const l=noMoreAsk(); if(!l.length) return "";
   return `<div class="card"><div class="sec-h"><h3>Författare du inte vill läsa mer av</h3></div>
@@ -3684,11 +3687,11 @@ document.addEventListener("click", async e=>{
       case "prizecover": case "prizecoverurl": { const c=S.prizeCard; if(!c) return; const u=d.act==="prizecover"?d.u:String(($("#pz_coverurl")||{}).value||"").trim();
         if(!/^https:\/\//.test(u)){ toast("Klistra in en länk som börjar med https://"); return; }
         if(await savePrizeInfo(c.title,c.author,{coverUrl:u})){ toast("Omslaget är sparat."); renderPrizeCard(); render(); } return; }
-      case "pzgenre": { const c=S.prizeCard; if(!c) return; const keep={}; ["title","author","pages","year","series","num","gender","origLang","coverurl","noOwn"].forEach(k=>{ const el=$("#pz_"+k); if(el) keep[k]=el.value; });
+      case "pzgenre": { const c=S.prizeCard; if(!c) return; const keep={}; ["title","author","pages","year","series","num","gender","origLang","coverurl","noOwn","partOf"].forEach(k=>{ const el=$("#pz_"+k); if(el) keep[k]=el.value; });
         const cur=c.genres||((prizeInfo(c.title,c.author)||{}).genres)||[]; c.genres=cur.includes(d.g)?cur.filter(x=>x!==d.g):[...cur,d.g]; renderPrizeCard();
         Object.entries(keep).forEach(([k,v])=>{ const el=$("#pz_"+k); if(el) el.value=v; }); return; }
       case "prizesave": { const c=S.prizeCard; if(!c) return; const g=k=>String(($("#pz_"+k)||{}).value||"").trim();
-        const patch={pages:+g("pages")||"", year:+g("year")||"", series:g("series"), num:g("num"), gender:g("gender"), origLang:g("origLang")?langName(g("origLang")):"", noOwn:g("noOwn")==="1", ...(c.genres?{genres:c.genres}:{})};
+        const patch={pages:+g("pages")||"", year:+g("year")||"", series:g("series"), num:g("num"), gender:g("gender"), origLang:g("origLang")?langName(g("origLang")):"", noOwn:g("noOwn")==="1", partOf:g("partOf"), ...(c.genres?{genres:c.genres}:{})};
         const nt=g("title")||c.title, na=g("author")||c.author;
         if(nt!==c.title || na!==c.author){
           // the original title/author (as in the list from Goodreads/Wikidata) is the key for the correction
