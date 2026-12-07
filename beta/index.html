@@ -1793,7 +1793,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b87)";
+const APP_VERSION = "v1.6 beta (b88)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2379,8 +2379,8 @@ function renderPrizeCard(){ let el=$("#prizecard"); if(!el){ el=document.createE
     <div class="form">${inp("title","Titel",c.title,'class="wide"').replace("<label>",'<label style="grid-column:1/-1">')}${inp("author","Författare",c.author)}${inp("pages","Sidor",i.pages,'inputmode="numeric"')}${inp("year","År",i.year,'inputmode="numeric"')}${inp("series","Serie",i.series)}${inp("num","Nummer i serien",i.num)}
       <label>Kön<select id="pz_gender">${["","K","M","B"].map(v=>`<option value="${v}" ${i.gender===v?"selected":""}>${v?GENDER[v]:"–"}</option>`).join("")}</select></label>${(()=>{ const cur=i.origLang?langName(i.origLang):""; const all=[...new Set([...S.books.flatMap(x=>[x.lang,x.origLang]).filter(Boolean).map(langName), cur].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv"));
         return `<label>Originalspråk<select id="pz_origLang" data-pick="origLang"><option value="">–</option>${all.map(o=>`<option ${o===cur?"selected":""} value="${esc(o)}">${esc(o)}</option>`).join("")}<option value="__new">Lägg till ny …</option></select></label>`; })()}
-      <label style="grid-column:1/-1">Finns i (samling, antologi eller roman)<input id="pz_partOf" value="${esc(i.partOf||"")}" placeholder="Till exempel Sooner or Later Everything Falls Into the Sea">${i.partOf&&findBook(i.partOf)?`<span class="small muted">Ligger på din lista.</span>`:""}</label>
-      <label>Utgåva<select id="pz_noOwn"><option value="" ${i.noOwn?"":"selected"}>Finns som egen bok</option><option value="1" ${i.noOwn?"selected":""}>Ingen egen utgåva</option></select></label>
+      ${c.novella||i.noOwn||i.partOf?`<label style="grid-column:1/-1">Finns i (samling, antologi eller roman)<input id="pz_partOf" value="${esc(i.partOf||"")}" placeholder="Till exempel Sooner or Later Everything Falls Into the Sea">${i.partOf&&findBook(i.partOf)?`<span class="small muted">Ligger på din lista.</span>`:""}</label>
+      <label>Utgåva<select id="pz_noOwn"><option value="" ${i.noOwn?"":"selected"}>Finns som egen bok</option><option value="1" ${i.noOwn?"selected":""}>Ingen egen utgåva</option></select></label>`:""}
       <div style="grid-column:1/-1"><div class="small muted" style="margin-bottom:6px">Genre</div><div class="chips">${allGenres().map(g=>`<button type="button" class="chip" data-act="pzgenre" data-g="${esc(g)}" aria-pressed="${(c.genres||i.genres||[]).includes(g)}">${esc(g)}</button>`).join("")}</div></div></div>
     <div class="row" style="gap:8px"><button class="btn primary" data-act="prizesave">Spara</button><button class="btn" data-act="prizeadd" data-t="${esc(c.title)}" data-a="${esc(c.author||"")}" data-nov="${c.novella?1:""}">Lägg på listan</button></div></div></div>`; }
 async function openPrizeCard(t,a,novella){ S.prizeCard={title:t, author:a, novella:!!novella, list:null}; renderPrizeCard();
@@ -3455,7 +3455,10 @@ function nextView(){
 /* --- plan --- */
 function yymm(d){ return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0"); }
 function planLabel(k){ k=String(k||""); return isPlanYear(k) ? "20"+k.slice(0,2)+", ospecificerat" : isPlanMonth(k) ? MON_SV_LONG[+k.slice(2)-1]+" 20"+k.slice(0,2) : "okänd månad ("+k+")"; }
-function findBook(title){ const t=norm(title); return t?S.books.find(b=>norm(b.title)===t):null; }
+function findBook(title){ const t=norm(title); if(!t) return null; const b=S.books.find(b=>norm(b.title)===t); if(b || !String(title).includes("/")) return b||null;
+  // A prize title that is really two books (Blackout/All Clear): on your list when both are; the one you have not finished counts.
+  const parts=String(title).split("/").map(x=>x.trim()).filter(Boolean).map(x=>S.books.find(b=>norm(b.title)===norm(x)));
+  if(parts.length<2 || parts.some(x=>!x)) return null; const rank={tbr:0,reading:1,read:2}; return parts.slice().sort((a,b)=>(rank[phase(a)]??0)-(rank[phase(b)]??0))[0]; }
 function planView(){ return S.planKey ? planMonthView() : planYearView(); }
 // Is a month fuller than you usually manage? Unread pages in the month's plan (plus what is left of the book you are
 // reading, for the current month) in days at your pace for each book's language, against the days in the month
