@@ -1321,10 +1321,10 @@ async function watchAuthors(manual){
   const SKIP=/\b(best of|collected|collection|complete|omnibus|box ?set|boxed|books? \d|trilogy|duology|stories|anthology|summary|study guide|graphic novel|colou?ring|journal|calendar|sampler|preview|excerpt|vol\.?|volume|edition|novellas?|essays?|edited|editor|sneak peek|teaser|first chapters?|chapter one|bonus|free preview|extract)\b/i;
   const SKIPSUBJ=/comic|graphic novel|short stor|antholog|novella|poetry|juvenile|picture book|games? & activities|role.?playing|rollspel/i;
   const LC={eng:"engelska", swe:"svenska"};
-  let found={}, checked={}, total=0; const phFound={};
+  let found={}, checked={}, total=0; const phFound={}; const foundKeys=[];
   // A manual search ("Sök nya böcker nu") saves what it finds but does not count as this week's automatic search.
   const save=async()=>{ if(!Object.keys(checked).length) return; const upd=manual?{}:{watchChecked3:checked}; if(Object.keys(found).length) upd.watch3=found; if(!Object.keys(upd).length){ checked={}; return; }
-    try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update(upd)); total+=Object.keys(found).length; found={}; checked={}; }catch(_){} };
+    try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update(upd)); total+=Object.keys(found).length; foundKeys.push(...Object.keys(found)); found={}; checked={}; }catch(_){} };
   let i=0, fails=0;
   for(const [k,list] of authors){ i++;
     const name=String(list[0].author).replace(/\s+/g," ").trim();
@@ -1368,7 +1368,7 @@ async function watchAuthors(manual){
   }
   await save(); S.watchProgress=null; S.watchDone={authors:authors.length, found:total};
   if(Object.keys(phFound).length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({phFound})); }catch(_){} const c2=S.docs.cleanState=(S.docs.cleanState||{}); c2.phFound={...(c2.phFound||{}), ...phFound}; }
-  if(authors.length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({watchLast:{date:todayISO(), authors:authors.length, found:total}})); }catch(_){} }
+  if(authors.length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({watchLast:{date:todayISO(), authors:authors.length, found:total, keys:foundKeys}})); }catch(_){} }
   render();
   if(authors.length) toast(fails>=5?"Open Library svarar inte just nu. Försök igen senare.":total?total+(total===1?" ny bok":" nya böcker")+" av dina författare. Se Inkorgen.":"Bevakningen är klar: inga nya böcker i dag.");
   watchRun=false;
@@ -1791,7 +1791,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.6 beta (b79)";
+const APP_VERSION = "v1.6 beta (b80)";
 function moreView(){
   const n=cleanProposals().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2189,8 +2189,8 @@ async function checkReleases(){
   if(relRun || !S.db || !S.loaded || S.isOwner===false) return; relRun=true;
   const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO(); const ISO=/^\d{4}-\d{2}-\d{2}$/;
   const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ISO.test(b.release||"") && b.release>today && !b.relManual && !isPlaceholderTitle(b.title) && (!chk[b.id] || (Date.parse(today)-Date.parse(chk[b.id]))/864e5>=7)).slice(0,40);
-  const checked={}, changed={}, patches={};
-  for(const b of todo){ const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
+  const checked={}, changed={}, patches={}; S.relProgress={done:0, total:todo.length};
+  for(const b of todo){ S.relProgress.done++; const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
     let date="";
     try{ const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=10&q="+encodeURIComponent('intitle:"'+b.title.split(":")[0]+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
       const ds=(d.items||[]).map(it=>it.volumeInfo||{}).filter(v=>nbKey(v.title||"")===nbKey(b.title) && (v.authors||[]).some(a=>norm(a).includes(sur)))
@@ -2456,9 +2456,9 @@ function coverPickHtml(b){ const c=S.coverPick; if(!c || c.id!==b.id) return "";
 // One line at the top of the Inkorg while any background search is running (updated every other second, without redrawing the page)
 function jobsStatusHtml(){ const on=[]; const pr=(a,b)=>a!=null&&b?` ${a} av ${b}`:"";
   if(prizeRun || (S.prizePausedUntil&&S.prizePausedUntil>Date.now())){ const t=S.prizeTotal; on.push("prisböcker"+(t?pr(Math.min(t.done,t.total),t.total):"")+(S.prizePausedUntil&&S.prizePausedUntil>Date.now()?" (kort paus, "+(S.prizeStopped||"källan")+" svarar inte)":"")); }
-  if(watchRun){ const w=S.watchProgress; on.push("nya böcker av dina författare"+(w?pr(w.total-w.left,w.total)+" författare":"")); }
-  if(tidyRun) on.push("saknade uppgifter"); if(relRun) on.push("utgivningsdatum"); if(coverRun) on.push("omslag"); if(pagesRun) on.push("sidantal");
-  if(seriesRun) on.push("serier"); if(gapRun) on.push("luckor i serier"+(S.gapProgress&&S.gapProgress.left?" ("+S.gapProgress.left+" kvar)":"")); if(awardRun) on.push("Hugo och Nebula");
+  if(watchRun && S.watchProgress && S.watchProgress.total){ const w=S.watchProgress; on.push("nya böcker av dina författare"+pr(w.total-w.left,w.total)+" författare"); }
+  if(tidyRun) on.push("saknade uppgifter"); if(relRun && S.relProgress && S.relProgress.total) on.push("utgivningsdatum"+pr(S.relProgress.done,S.relProgress.total)); if(coverRun) on.push("omslag"); if(pagesRun) on.push("sidantal");
+  if(seriesRun) on.push("serier"); if(gapRun && S.gapProgress && S.gapProgress.left) on.push("luckor i serier ("+S.gapProgress.left+" serier kvar)"); if(awardRun) on.push("Hugo och Nebula");
   if(deadRun) on.push("avlidna författare"); if(fullNameRun) on.push("författarnamn");
   return on.length?`<div class="notice small" style="margin:0 0 10px">Söker just nu: ${esc(on.join(" · "))}. Det som hittas dyker upp här efter hand.</div>`:""; }
 setInterval(()=>{ if(view()!=="stada") return; const el=document.getElementById("jobstatus"); if(el){ const h=jobsStatusHtml(); if(el.innerHTML!==h) el.innerHTML=h; } }, 2000);
@@ -2544,7 +2544,7 @@ function cleanView(){
   }).join("");
   return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><div id="jobstatus">${jobsStatusHtml()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
-      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"ny bok":"nya böcker"}`:""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${noMoreSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
+      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu, resten fanns redan, var bortvalda eller sorterades bort)`; })():""):""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${noMoreSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
   ${avReviewSec(sec)}
