@@ -4,6 +4,15 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.7.1 – 9 december 2026
+
+**Statistik**
+- En enda årsväljare, med Alla år som eget val. Ett valt år visar böcker och sidor per månad och Listan för det året; Alla år visar totaler, snitt per år och diagrammen per år. Fördelning och Rekord följer väljaren.
+- Nytt: sidor per månad, som ruta med snitt och som diagram bredvid böcker per månad.
+- Längsta uppehåll räknar bara dagar då ingen bok alls var igång. Tidigare blev det ett uppehåll om du började en bok innan den förra var slut.
+- Utgivningsdecennium i storleksordning.
+- Diagrammens axel har plats för stora tal (20 000 klipptes).
+
 ## v1.7 – 7 december 2026
 
 **Prisböcker**
