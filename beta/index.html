@@ -1793,7 +1793,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7 beta (b89)";
+const APP_VERSION = "v1.7 beta (b90)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3208,14 +3208,23 @@ function statsView(){
   // Best month and longest gap between finishing one book and starting the next.
   const bestOf=src=>{ let best=null; for(const [y,arr] of Object.entries(src)){ if(scope==="year"&&+y!==sel) continue; if(+y<MONTHS_FROM) continue; arr.forEach((v,m)=>{ if(v && (!best||v>best.v)) best={v,l:MON_SV_LONG[m]+" "+y}; }); } return best; };
   const monthBest=bestOf(books), pagesBest=bestOf(pages);
-  const gap=(()=>{ const r=base.filter(b=>exactDay(b.read)).sort((a,b)=>a.read.localeCompare(b.read)); let best=null;
-    for(let i=1;i<r.length;i++){ if(!exactDay(r[i].started)) continue; const st=r[i].started; const g=dd(r[i-1].read,st); if(g>0&&(!best||g>best.g)) best={g,from:r[i-1],to:r[i]}; } return best; })();
+  // A gap is a stretch of days when no book at all was going: every book's reading time counts, also books read alongside,
+  // the one you are reading now and books you gave up, so a book started before the previous one was finished closes the gap.
+  const gap=(()=>{ const iv=[], today=todayISO();
+    for(const b of S.books){ if(b.kind==="removed") continue; const p=phase(b); const s=exactDay(b.started)?b.started:null;
+      const e=p==="read"&&exactDay(b.read)?b.read:p==="reading"&&s?today:p==="dnf"?s:null;
+      if(s||e) iv.push({s:s||e, e:e||s, b});
+      for(const r of b.reads||[]) if(r&&exactDay(r.read)) iv.push({s:exactDay(r.started)?r.started:r.read, e:r.read, b}); }
+    iv.sort((a,b)=>a.s.localeCompare(b.s)); let best=null, end=null, endB=null;
+    for(const x of iv){ if(end && x.s>end){ const g=dd(end,x.s); if(g>0 && (scope!=="year"||end.startsWith(sel+"-")) && (!best||g>best.g)) best={g,from:endB,date:end}; }
+      if(!end||x.e>end){ end=x.e; endB=x.b; } }
+    return best; })();
   const recCard=`<div class="card"><div class="sec-h"><h3>Rekord</h3><span class="muted small">${scope==="year"?sel:"alla år"}</span></div>
     <div class="recs">${Object.entries(REC).map(([k,r])=>{ const top=recTop(k)[0]; return top?`<div class="rec" data-drill="rec|${k}" role="button" tabindex="0" title="Visa topplistan"><div class="muted small">${esc(r.t)}</div><div class="t">${esc(top.title)}</div><div class="small">${esc(r.f(top))}</div></div>`:""; }).join("")}
     ${monthBest?`<div class="rec"><div class="muted small">Flest böcker på en månad</div><div class="t">${monthBest.v} böcker</div><div class="small">${esc(monthBest.l)}</div></div>`:""}
     ${pagesBest?`<div class="rec"><div class="muted small">Flest sidor på en månad</div><div class="t">${fmtN(pagesBest.v)} sidor</div><div class="small">${esc(pagesBest.l)}</div></div>`:""}
-    ${gap?`<div class="rec"><div class="muted small">Längsta uppehåll</div><div class="t">${gap.g} dagar</div><div class="small">efter ${esc(gap.from.title)}, ${esc(fmtDate(gap.from.read))}</div></div>`:""}</div>
-    <p class="muted small" style="margin-bottom:0">Klicka på ett rekord för att se topplistan. Läshastighet, kortast tid på listan och uppehåll räknas bara på exakta datum (Började och Läst klart från september 2023, Tillagd från januari 2025). Längst tid på listan och bästa månad räknas på månad från 2016.</p></div>`;
+    ${gap?`<div class="rec"><div class="muted small">Längsta uppehåll</div><div class="t">${gap.g} dagar</div><div class="small">efter ${esc(gap.from.title)}, ${esc(fmtDate(gap.date))}</div></div>`:""}</div>
+    <p class="muted small" style="margin-bottom:0">Klicka på ett rekord för att se topplistan. Läshastighet, kortast tid på listan och uppehåll räknas bara på exakta datum. Uppehåll är dagar då du inte hade någon bok igång alls (Började och Läst klart från september 2023, Tillagd från januari 2025). Längst tid på listan och bästa månad räknas på månad från 2016.</p></div>`;
   let drill="";
   if(S.statDrill){ const [id,key]=S.statDrill.split("|"); let list; let recF=null;
     if(id==="rec" && REC[key]){ list=recTop(key).slice(0,25); recF=REC[key].f; }
@@ -3234,10 +3243,14 @@ function statsView(){
       <div><div class="v">${fmtN(yNov)}</div><div class="l">noveller ${sel}</div>${delta(yNov,pNov)}</div></div>
     <div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor ${sel}</div>${delta(yPages,pP)}</div>
     <div class="tile"><div class="v">${((yBooks-yNov)/monthsGone).toLocaleString("sv-SE",{maximumFractionDigits:1})}</div><div class="l">${yNov?"romaner":"böcker"} per månad</div></div>
+    <div class="tile"><div class="v">${fmtN(yPages/monthsGone)}</div><div class="l">sidor per månad</div></div>
     <div class="tile${rated.length?" click":""}" ${rated.length?`data-drill="rated|" role="button" tabindex="0" title="Visa alla betygsatta böcker ${sel}, rankade"`:""}><div class="v">${avg?avg.toLocaleString("sv-SE",{maximumFractionDigits:1}):"–"}</div><div class="l">snittbetyg ${sel} (${rated.length} betygsatta)</div></div>
   </div>
+  <div class="grid2">
   <div class="card"><div class="sec-h"><h3>Lästa böcker per månad ${sel}</h3></div>${sel<2016?`<p class="muted small" style="margin-top:0">För ${sel} finns bara året loggat, så fördelningen över månader stämmer inte.</p>`:sel<2023?`<p class="muted small" style="margin-top:0">För ${sel} finns månad men inte exakt datum.</p>`:sel===2023?`<p class="muted small" style="margin-top:0">Exakta läsdatum från september 2023, månad innan dess.</p>`:""}
     ${vbars(MON_SV.map((l,i)=>({l,v:(books[sel]||[])[i]||0,n:(nov[sel]||[])[i]||0,title:MON_SV_LONG[i]+" "+sel,now:sel===Y&&i===now.getMonth()})),{label:"Böcker per månad "+sel})}${legend}</div>
+    <div class="card"><div class="sec-h"><h3>Sidor per månad ${sel}</h3></div>${vbars(MON_SV.map((l,i)=>({l,v:(pages[sel]||[])[i]||0,title:MON_SV_LONG[i]+" "+sel,now:sel===Y&&i===now.getMonth()})),{label:"Sidor per månad "+sel})}</div>
+  </div>
   <div class="grid2">
     <div class="card"><div class="sec-h"><h3>Böcker per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(books[y]),n:sum(nov[y]),now:y===sel})),{label:"Böcker per år"})}${legend}</div>
     <div class="card"><div class="sec-h"><h3>Sidor per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(pages[y]),now:y===sel})),{label:"Sidor per år"})}</div>
