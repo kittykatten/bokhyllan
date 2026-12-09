@@ -1793,7 +1793,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7 beta (b90)";
+const APP_VERSION = "v1.7 beta (b91)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3125,7 +3125,7 @@ function monthCounts(){
 }
 function vbars(data, opts={}){
   const W=600,H=opts.h||200,P={l:36,r:6,t:14,b:24};
-  const max=Math.max(1,...data.map(d=>d.v)); const step=niceStep(max); const top=Math.ceil(max/step)*step;
+  const max=Math.max(1,...data.map(d=>d.v)); const step=niceStep(max); const top=Math.ceil(max/step)*step; P.l=Math.max(36,fmtN(top).length*7+10);
   const bw=(W-P.l-P.r)/data.length; const y=v=>H-P.b-(v/top)*(H-P.t-P.b);
   let g="";
   for(let v=0; v<=top; v+=step){ g+=`<line class="grid" x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${P.l-6}" y="${y(v)+4}" text-anchor="end">${fmtN(v)}</text>`; }
@@ -3172,19 +3172,22 @@ function statsView(){
   const sum=a=>(a||[]).reduce((s,x)=>s+x,0);
   const readAll=S.books.filter(b=>phase(b)==="read");
   const readSel=readAll.filter(b=>String(b.read).startsWith(sel+"-"));
-  const rated=readSel.filter(b=>ratingOf(b)); const avg=rated.length?(rated.reduce((s,b)=>s+ratingOf(b),0)/rated.length):0;
+  const scope = S.statScope||"year"; const ALL=scope==="all";
+  const rated=(ALL?readAll:readSel).filter(b=>ratingOf(b)); const avg=rated.length?(rated.reduce((s,b)=>s+ratingOf(b),0)/rated.length):0;
   const yBooks=sum(books[sel]), yPages=sum(pages[sel]); const yNov=sum(nov[sel]);
   const upto=(a,n)=>(a||[]).slice(0,n).reduce((x,y)=>x+y,0); const nM=sel===Y?now.getMonth()+1:12;
   const pB=upto(books[sel-1],nM), pP=upto(pages[sel-1],nM); const pNov=upto(nov[sel-1],nM);
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot ${sel===Y?"samma tid ":""}${sel-1} (${fmtN(b)})</div>`; };
   const legend=`<div class="legend"><span><i style="background:var(--accent)"></i>Romaner</span><span><i style="background:var(--nov)"></i>Noveller</span></div>`;
   const monthsGone = sel===Y ? now.getMonth()+1 : 12;
-  const scope = S.statScope||"year"; const base = scope==="year"?readSel:readAll;
+  const base = ALL?readAll:readSel;
+  const aBooks=years.reduce((x,y)=>x+sum(books[y]),0), aNov=years.reduce((x,y)=>x+sum(nov[y]),0), aPages=years.reduce((x,y)=>x+sum(pages[y]),0);
+  const fullYears=years.filter(y=>y<Y);
   const dec=b=>{ const y=+b.year; if(!y) return ""; if(y<1920) return "före 1920"; return Math.floor(y/10)*10+"-talet"; };
   const decEntries = tally(base,dec,20).sort((a,b)=>(a[0]==="före 1920"?0:parseInt(a[0]))-(b[0]==="före 1920"?0:parseInt(b[0])));
   const gl=GENDER;
   const DIM={author:b=>noAuthor(b.author)?"":String(b.author||"").replace(/\s+/g," ").trim(), lang:b=>langName(b.lang), orig:b=>langName(b.origLang), gender:b=>gl[b.gender]||"", dec, genre:b=>genresOf(b), source:srcLabel, format:b=>b.format==="Bok"?"Fysisk bok":b.format?"EPUB":"", rating:b=>ratingOf(b)?String(Math.round(ratingOf(b))):""};
-  const T={author:"Författare", rec:"Rekord", lang:"Språk jag läste på", orig:"Originalspråk", gender:"Författarens kön", dec:"Utgivningsdecennium", genre:"Genre", source:"Källa", format:"Format", rating:"Betyg", rated:"Betygsatta böcker "+sel};
+  const T={author:"Författare", rec:"Rekord", lang:"Språk jag läste på", orig:"Originalspråk", gender:"Författarens kön", dec:"Utgivningsdecennium", genre:"Genre", source:"Källa", format:"Format", rating:"Betyg", rated:"Betygsatta böcker "+(ALL?"alla år":sel)};
   // Records. Days are counted inclusive (start and finish the same day = 1 day).
   const ISOd=/^\d{4}-\d{2}-\d{2}$/; const dd=(a,b)=>Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
   // Exact dates are only reliable from 2024; 2016–2023 have month precision; 2014–2015 only the year.
@@ -3236,7 +3239,18 @@ function statsView(){
       ${list.length?`<div class="list">${list.map((b,i)=>id==="rated"||id==="rec"?bookRow(b).replace('<div class="m">',recF?`<div class="m"><b>${esc(recF(b))}</b> · `:'<div class="m">').replace('<div class="item"',`<div class="item" style="position:relative"`).replace('<div class="t">',`<div class="t"><span class="muted" style="font-variant-numeric:tabular-nums">${i+1}.</span> `):bookRow(b)).join("")}</div>`:`<p class="muted small">Inga böcker.</p>`}</div>`; }
   return `
   <div class="row"><h2 class="grow" style="font-size:22px">Statistik</h2>
-    <select id="statYear" aria-label="År">${years.slice().reverse().map(y=>`<option ${y===sel?"selected":""}>${y}</option>`).join("")}</select></div>
+    <select id="statYear" aria-label="År"><option value="all" ${ALL?"selected":""}>Alla år</option>${years.slice().reverse().map(y=>`<option ${!ALL&&y===sel?"selected":""}>${y}</option>`).join("")}</select></div>
+${ALL?`
+  <div class="tiles">
+    <div class="tile" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1px 1fr;gap:14px">
+      <div><div class="v">${fmtN(aBooks-aNov)}</div><div class="l">romaner ${years[0]}–${years[years.length-1]}</div></div><div style="background:var(--line)"></div>
+      <div><div class="v">${fmtN(aNov)}</div><div class="l">noveller</div></div></div>
+    <div class="tile"><div class="v">${fmtN(aPages)}</div><div class="l">sidor totalt</div></div>
+    <div class="tile"><div class="v">${fmtN(fullYears.reduce((x,y)=>x+sum(books[y])-sum(nov[y]),0)/(fullYears.length||1))}</div><div class="l">romaner per år</div></div>
+    <div class="tile"><div class="v">${fmtN(fullYears.reduce((x,y)=>x+sum(pages[y]),0)/(fullYears.length||1))}</div><div class="l">sidor per år</div></div>
+    <div class="tile${rated.length?" click":""}" ${rated.length?`data-drill="rated|" role="button" tabindex="0" title="Visa alla betygsatta böcker, rankade"`:""}><div class="v">${avg?avg.toLocaleString("sv-SE",{maximumFractionDigits:1}):"–"}</div><div class="l">snittbetyg (${rated.length} betygsatta)</div></div>
+  </div>
+`:`
   <div class="tiles">
     <div class="tile" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1px 1fr;gap:14px">
       <div><div class="v">${fmtN(yBooks-yNov)}</div><div class="l">romaner ${sel}</div>${delta(yBooks-yNov,pB-pNov)}</div><div style="background:var(--line)"></div>
@@ -3251,12 +3265,12 @@ function statsView(){
     ${vbars(MON_SV.map((l,i)=>({l,v:(books[sel]||[])[i]||0,n:(nov[sel]||[])[i]||0,title:MON_SV_LONG[i]+" "+sel,now:sel===Y&&i===now.getMonth()})),{label:"Böcker per månad "+sel})}${legend}</div>
     <div class="card"><div class="sec-h"><h3>Sidor per månad ${sel}</h3></div>${vbars(MON_SV.map((l,i)=>({l,v:(pages[sel]||[])[i]||0,title:MON_SV_LONG[i]+" "+sel,now:sel===Y&&i===now.getMonth()})),{label:"Sidor per månad "+sel})}</div>
   </div>
+`}
   <div class="grid2">
-    <div class="card"><div class="sec-h"><h3>Böcker per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(books[y]),n:sum(nov[y]),now:y===sel})),{label:"Böcker per år"})}${legend}</div>
-    <div class="card"><div class="sec-h"><h3>Sidor per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(pages[y]),now:y===sel})),{label:"Sidor per år"})}</div>
+    <div class="card"><div class="sec-h"><h3>Böcker per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(books[y]),n:sum(nov[y]),now:!ALL&&y===sel})),{label:"Böcker per år"})}${legend}</div>
+    <div class="card"><div class="sec-h"><h3>Sidor per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(pages[y]),now:!ALL&&y===sel})),{label:"Sidor per år"})}</div>
   </div>
-  <div class="row"><h3 class="grow" style="font-size:17px">Fördelning</h3>
-    <div class="chips"><button class="chip" data-scope="year" aria-pressed="${scope==="year"}">${sel}</button><button class="chip" data-scope="all" aria-pressed="${scope==="all"}">Alla lästa i appen</button></div></div>
+  <div class="row"><h3 class="grow" style="font-size:17px">Fördelning ${ALL?"alla år":sel}</h3></div>
   ${base.length?`<div class="grid2">
     ${statOrder([["lang",`<div class="card" draggable="true" data-scard="lang" title="Dra för att flytta"><div class="sec-h"><h3>Språk jag läste på</h3></div>${segbar(tally(base,b=>langName(b.lang),3),base.length,"lang")}</div>`],
       ["orig",`<div class="card" draggable="true" data-scard="orig" title="Dra för att flytta"><div class="sec-h"><h3>Originalspråk</h3></div>${hbars(tally(base,b=>langName(b.origLang)),base.length,"orig")}</div>`],
@@ -3576,7 +3590,7 @@ document.addEventListener("change", e=>{
   if(id==="restoreFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(restorePrepare); return; }
   if(e.target.dataset && e.target.dataset.restore!=null && S.restore){ S.restore.rows[+e.target.dataset.restore].checked=e.target.checked; render(); return; }
   if(id==="importFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(importData); return; }
-  if(id==="statYear"){ S.statYear=+e.target.value; render(); }
+  if(id==="statYear"){ if(e.target.value==="all") S.statScope="all"; else { S.statYear=+e.target.value; S.statScope="year"; } S.statDrill=null; render(); }
   if(id==="e_release" && S.edit && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value.trim())){ const a=$("#e_added"); if(a && !S.edit.read && !S.edit.started) a.value=e.target.value.trim(); }
   if(id==="e_holdWeeks" && S.edit){ S.edit.holdSet=todayISO(); }
   // The Serie list follows the author: redraw it when the author is changed
