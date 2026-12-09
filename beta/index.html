@@ -1793,7 +1793,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7 beta (b92)";
+const APP_VERSION = "v1.7 beta (b93)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3184,7 +3184,7 @@ function statsView(){
   const aBooks=years.reduce((x,y)=>x+sum(books[y]),0), aNov=years.reduce((x,y)=>x+sum(nov[y]),0), aPages=years.reduce((x,y)=>x+sum(pages[y]),0);
   const fullYears=years.filter(y=>y<Y);
   const dec=b=>{ const y=+b.year; if(!y) return ""; if(y<1920) return "före 1920"; return Math.floor(y/10)*10+"-talet"; };
-  const decEntries = tally(base,dec,20).sort((a,b)=>(a[0]==="före 1920"?0:parseInt(a[0]))-(b[0]==="före 1920"?0:parseInt(b[0])));
+  const decEntries = tally(base,dec,20).sort((a,b)=>b[1]-a[1]||(a[0]==="före 1920"?0:parseInt(a[0]))-(b[0]==="före 1920"?0:parseInt(b[0])));   // most read first, older first on a tie
   const gl=GENDER;
   const DIM={author:b=>noAuthor(b.author)?"":String(b.author||"").replace(/\s+/g," ").trim(), lang:b=>langName(b.lang), orig:b=>langName(b.origLang), gender:b=>gl[b.gender]||"", dec, genre:b=>genresOf(b), source:srcLabel, format:b=>b.format==="Bok"?"Fysisk bok":b.format?"EPUB":"", rating:b=>ratingOf(b)?String(Math.round(ratingOf(b))):""};
   const T={author:"Författare", rec:"Rekord", lang:"Språk jag läste på", orig:"Originalspråk", gender:"Författarens kön", dec:"Utgivningsdecennium", genre:"Genre", source:"Källa", format:"Format", rating:"Betyg", rated:"Betygsatta böcker "+(ALL?"alla år":sel)};
