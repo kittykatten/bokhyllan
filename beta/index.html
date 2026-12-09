@@ -1793,7 +1793,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7 beta (b91)";
+const APP_VERSION = "v1.7 beta (b92)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3266,10 +3266,10 @@ ${ALL?`
     <div class="card"><div class="sec-h"><h3>Sidor per månad ${sel}</h3></div>${vbars(MON_SV.map((l,i)=>({l,v:(pages[sel]||[])[i]||0,title:MON_SV_LONG[i]+" "+sel,now:sel===Y&&i===now.getMonth()})),{label:"Sidor per månad "+sel})}</div>
   </div>
 `}
-  <div class="grid2">
+  ${ALL?`  <div class="grid2">
     <div class="card"><div class="sec-h"><h3>Böcker per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(books[y]),n:sum(nov[y]),now:!ALL&&y===sel})),{label:"Böcker per år"})}${legend}</div>
     <div class="card"><div class="sec-h"><h3>Sidor per år</h3></div>${vbars(years.map(y=>({l:"’"+String(y).slice(2),title:String(y),v:sum(pages[y]),now:!ALL&&y===sel})),{label:"Sidor per år"})}</div>
-  </div>
+  </div>`:""}
   <div class="row"><h3 class="grow" style="font-size:17px">Fördelning ${ALL?"alla år":sel}</h3></div>
   ${base.length?`<div class="grid2">
     ${statOrder([["lang",`<div class="card" draggable="true" data-scard="lang" title="Dra för att flytta"><div class="sec-h"><h3>Språk jag läste på</h3></div>${segbar(tally(base,b=>langName(b.lang),3),base.length,"lang")}</div>`],
@@ -3281,7 +3281,7 @@ ${ALL?`
       ["format",`<div class="card" draggable="true" data-scard="format" title="Dra för att flytta"><div class="sec-h"><h3>Format</h3></div>${segbar(tally(base,DIM.format),base.length,"format")}</div>`],
       ["author",`<div class="card" draggable="true" data-scard="author" title="Dra för att flytta"><div class="sec-h"><h3>Mest lästa författare</h3></div>${hbars(tally(base,DIM.author,10,true),base.length,"author")}</div>`],
       ["rating",`<div class="card" draggable="true" data-scard="rating" title="Dra för att flytta"><div class="sec-h"><h3>Betyg</h3></div>${hbars([5,4,3,2,1].map(r=>[stars(r),base.filter(b=>ratingOf(b)&&Math.round(ratingOf(b))===r).length,String(r)]),base.length,"rating")}<p class="muted small">${base.filter(b=>!b.rating && String(b.read)>=RATING_FROM).length} lästa sedan november 2026 utan betyg</p></div>`]])}
-    ${listYearCard(sel)}
+    ${ALL?"":listYearCard(sel)}
   </div>${recCard}${drill}`:`<div class="empty">Inga lästa böcker med datum ${scope==="year"?sel:""} i appen.</div>`}
   <p class="muted small">Böcker och sidor per månad kommer från fliken Statistik i arket fram till importen, och från läsdatumen i appen efter det. Noveller räknas från böckerna i appen (typ Novell). Sidorna räknas alltid fullt. Fördelningarna bygger på böckerna i appen som har ett läsdatum.</p>`;
 }
