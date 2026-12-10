@@ -996,6 +996,7 @@ function importView(){
     <h2 style="font-size:22px">${has?"Säkerhetskopia och import":"Välkommen till nya Bokhyllan"}</h2>
     ${has?"":`<p style="margin:0;max-width:62ch">Läs in exportfilen från gamla Bokhyllan, så flyttas alla dina böcker, planer, serier och betyg hit. Gör så här: öppna gamla Bokhyllan på claude.ai, gå till <b>Mer</b> och tryck på <b>Spara exportfil</b>. Välj sedan filen här nedanför.</p>`}
     ${has?`<div><h3 style="font-size:17px">Säkerhetskopia</h3><p class="muted small" style="margin:4px 0 8px">Sparar allt som en fil på den här enheten. Spara den gärna då och då.</p><button class="btn primary" data-act="backup">Ladda ner säkerhetskopia</button></div>`:""}
+    ${has?sheetExportSection():""}
     ${has?restoreSection():""}
     <div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
       ${has?`<p class="notice err" style="margin:6px 0">Att läsa in en fil ersätter allt som finns i appen nu.</p>`:""}
@@ -1019,6 +1020,30 @@ async function importData(text){
     for(const old of Object.keys(S.docs)) if(!data.docs[old]) await S.db.doc("lib/"+old).delete();
     S.importing=null; S.enrichDone=false; toast("Klart! Allt är inläst."); location.hash="#hem"; render();
   }catch(e){ st.err="Kunde inte spara ("+((e&&e.code)||"okänt fel")+"). Försök igen."; render(); }
+}
+// Copy to the sheet's TBR tab: three blocks, so the columns the sheet works out itself (F, J–Q) are never overwritten.
+// Same books in the same order (by title) in every block. Dates as 2024-09-01, which Sheets reads as dates.
+const SHEET_LANG={engelska:"Eng",svenska:"Swe",japanska:"Jap",kinesiska:"Chn",koreanska:"Kor",franska:"Fre",tyska:"Ger",spanska:"Spa",norska:"Nor",danska:"Dan",finska:"Fin",italienska:"Ita",ryska:"Rus",polska:"Pol",portugisiska:"Por",nederländska:"Dut",arabiska:"Ara",hebreiska:"Heb",isländska:"Ice"};
+const SHEET_PARTS={ae:{l:"A–E",h:"Titel, Författare, Kön, Språk, Originalspråk"}, gi:{l:"G–I",h:"År, Sidor, Nummer"}, rv:{l:"R–V",h:"Tillagd, Började, Läst, Källa, Format"}};
+function sheetBooks(){ return S.books.filter(b=>b.kind==="bok" && phase(b)!=="dnf" && b.title).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
+function sheetRows(part){
+  const code=v=>{ const n=langName(v); return SHEET_LANG[n.toLowerCase()]||n; };
+  const c=v=>String(v??"").replace(/[\t\r\n]+/g," ").trim(); const d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";
+  return sheetBooks().map(b=>(part==="ae"?[b.title,b.author,b.gender,code(b.lang),code(b.origLang)]
+    :part==="gi"?[b.year,+b.pages>0?+b.pages:"",b.series?b.num:""]
+    :[d(b.added),d(b.started),d(b.read),b.source,b.format]).map(c).join("\t")).join("\n");
+}
+async function sheetCopy(part){
+  const t=sheetRows(part); const n=sheetBooks().length;
+  try{ await navigator.clipboard.writeText(t); toast(n+" rader kopierade. Klistra in i "+SHEET_PARTS[part].l.split("–")[0]+"2 i fliken TBR."); }
+  catch(_){ toast("Kunde inte kopiera. Försök igen."); }
+}
+function sheetExportSection(){
+  const n=sheetBooks().length;
+  return `<div><h3 style="font-size:17px">Till arket (TBR)</h3>
+    <p class="muted small" style="margin:4px 0 8px">Om du vill gå tillbaka till arket. ${n} böcker (inte noveller eller bortvalda), sorterade på titel. Kopiera en del i taget och klistra in i rad 2, i delens första kolumn. Det skriver över de gamla raderna. Kolumnerna däremellan (F och J–Q) räknar arket ut själv och lämnas orörda. Har arket fler rader än appen, töm de överblivna längst ner.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(SHEET_PARTS).map(([k,v])=>`<button class="btn" data-act="sheetcopy" data-part="${k}" title="${esc(v.h)}">Kopiera ${v.l}</button>`).join("")}</div>
+    <p class="muted small" style="margin:6px 0 0">${Object.values(SHEET_PARTS).map(v=>`<b>${v.l}</b>: ${esc(v.h)}`).join(" · ")}</p></div>`;
 }
 function downloadBackup(){
   const data=JSON.stringify({app:"bokhyllan", version:1, exportedAt:new Date().toISOString(), docs:S.docs});
@@ -1793,7 +1818,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 beta (b93)";
+const APP_VERSION = "v1.7.1 beta (b94)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3796,6 +3821,7 @@ document.addEventListener("click", async e=>{
       case "login": doLogin(); return;
       case "logout": signOut(AUTH); return;
       case "backup": downloadBackup(); return;
+      case "sheetcopy": sheetCopy(d.part); return;
       case "importtext": { const t=$("#importText"); if(t && t.value.trim()) importData(t.value.trim()); return; }
       case "isbn": isbnLookup(); return;
       case "find": runFind(); return;
