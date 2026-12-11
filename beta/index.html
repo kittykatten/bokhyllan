@@ -1070,7 +1070,7 @@ function grCsv(list){
 async function grExport(full){
   const from=full?null:(($("#grFrom")||{}).value||S.grFrom||grExportFrom()); const list=grExportRows(from);
   if(!list.length) return toast("Inga nya lästa böcker att exportera.");
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+grCsv(list)],{type:"text/csv"}));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([grCsv(list)],{type:"text/csv;charset=utf-8"}));   // no BOM: Goodreads then reads the first column as "\ufeffTitle" and drops every title
   a.download="goodreads-"+(full?"alla":"nya")+"-"+todayISO()+".csv"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
   toast(list.length+" lästa böcker sparade för Goodreads.");
   if(!full){ S.grFrom=""; const last=list[list.length-1].read; const cur=(S.docs.settings||{}).grExport||""; if(last>cur){
@@ -1859,7 +1859,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 beta (b99)";
+const APP_VERSION = "v1.7.1 beta (b100)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
