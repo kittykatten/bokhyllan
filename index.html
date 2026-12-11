@@ -930,7 +930,7 @@ function viewHtml(){
 function render(){
   const v=view(); if(v!=="bocker") S.pickId=null; const top=["statistik","serier","priser","bibliotek","import","bortvalda"].includes(v)?"mer":(v==="forfattare"?"bocker":v);
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
-  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
+  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
   const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; const progFocus=!!(ae&&ae.matches&&ae.matches('[data-prog="el"]')); let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
@@ -996,6 +996,8 @@ function importView(){
     <h2 style="font-size:22px">${has?"Säkerhetskopia och import":"Välkommen till nya Bokhyllan"}</h2>
     ${has?"":`<p style="margin:0;max-width:62ch">Läs in exportfilen från gamla Bokhyllan, så flyttas alla dina böcker, planer, serier och betyg hit. Gör så här: öppna gamla Bokhyllan på claude.ai, gå till <b>Mer</b> och tryck på <b>Spara exportfil</b>. Välj sedan filen här nedanför.</p>`}
     ${has?`<div><h3 style="font-size:17px">Säkerhetskopia</h3><p class="muted small" style="margin:4px 0 8px">Sparar allt som en fil på den här enheten. Spara den gärna då och då.</p><button class="btn primary" data-act="backup">Ladda ner säkerhetskopia</button></div>`:""}
+    ${has?sheetExportSection():""}
+    ${has?grExportSection():""}
     ${has?restoreSection():""}
     <div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
       ${has?`<p class="notice err" style="margin:6px 0">Att läsa in en fil ersätter allt som finns i appen nu.</p>`:""}
@@ -1019,6 +1021,70 @@ async function importData(text){
     for(const old of Object.keys(S.docs)) if(!data.docs[old]) await S.db.doc("lib/"+old).delete();
     S.importing=null; S.enrichDone=false; toast("Klart! Allt är inläst."); location.hash="#hem"; render();
   }catch(e){ st.err="Kunde inte spara ("+((e&&e.code)||"okänt fel")+"). Försök igen."; render(); }
+}
+// The sheet's TBR tab as one CSV file (A–X), for Arkiv → Importera → Ersätt aktuellt kalkylblad.
+// F, W and X are the sheet's own formulas, written per row. Bi and Pi come from Tillgång, for unread books only.
+const SHEET_LANG={engelska:"Eng",svenska:"Swe",japanska:"Jap",kinesiska:"Chn",koreanska:"Kor",franska:"Fre",tyska:"Ger",spanska:"Spa",norska:"Nor",danska:"Dan",finska:"Fin",italienska:"Ita",ryska:"Rus",polska:"Pol",portugisiska:"Por",nederländska:"Dut",arabiska:"Ara",hebreiska:"Heb",isländska:"Ice"};
+const SHEET_HEAD=["Titel","Författare","Kön","Språk","Originalspråk","T/F","År","Sidor","Nummer","Plan","Status","SF","A","B","Bi","Pi","Kommentar","Tillagd","Börjat","Läst","Källa","Format","MOL","DTR"];
+function sheetBooks(){ return S.books.filter(b=>b.kind==="bok" && phase(b)!=="dnf" && b.title).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
+function sheetBi(b){ const av=availOf(b), libs=av.filter(e=>LIB_TYPES.includes(e.type));
+  if(libs.some(e=>e.type!=="notify")) return "Yes"; if(libs.length) return "Notify";
+  if(Array.isArray(b.avail) || b.libby==="nej") return "No"; return ""; }
+function sheetCsv(){
+  const code=v=>{ const n=langName(v); return SHEET_LANG[n.toLowerCase()]||n; };
+  const d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";
+  const q=v=>{ const t=String(v??"").replace(/[\r\n]+/g," ").trim(); return /[",]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const rows=sheetBooks().map((b,i)=>{ const r=i+2, rd=phase(b)==="read", x=b.extra||{}; const pl=planOf(b);
+    return [b.title, b.author, b.gender, b.lang?(langName(b.lang)==="Svenska"?"Swe":"Eng"):"", code(b.origLang),
+      `=IF(AND(D${r}<>"", E${r}<>""), IF($D${r}=E${r}, TRUE, FALSE), "")`,
+      b.year, +b.pages>0?+b.pages:"", b.series?b.num:"", pl?(isPlanYear(pl)?pl.slice(0,2)+"xx":pl):"", b.status, x.SF, x.A, x.B,
+      rd?"":sheetBi(b), rd?"":(availOf(b).some(e=>e.type==="fil")?"Yes":"No"), b.comment,
+      d(b.added), d(b.started), d(b.read), rd?b.source:"", rd?b.format:"",
+      `=IF(R${r}<>"", IF(T${r}="", DATEDIF(R${r}, TODAY(), "M"), DATEDIF(R${r}, T${r}, "M")), "")`,
+      `=IF(AND(S${r}<>"", T${r}<>""), T${r}-S${r}+1, "")`].map(q).join(","); });
+  return [SHEET_HEAD.join(","), ...rows].join("\n");
+}
+function sheetDownload(){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+sheetCsv()],{type:"text/csv"}));
+  a.download="TBR-"+todayISO()+".csv"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  toast(sheetBooks().length+" böcker sparade för fliken TBR.");
+}
+function sheetExportSection(){
+  return `<div><h3 style="font-size:17px">Till arket (TBR)</h3>
+    <p class="muted small" style="margin:4px 0 8px">Om du vill gå tillbaka till arket. Hela fliken TBR som en fil, A–X med rubriker: ${sheetBooks().length} böcker (inte noveller eller bortvalda), sorterade på titel. Öppna fliken TBR i arket och välj Arkiv → Importera → Ladda upp, och sedan Ersätt aktuellt kalkylblad. Formlerna i T/F, MOL och DTR följer med. Bi och Pi räknas fram från Tillgång för olästa böcker, Källa och Format följer bara med för lästa.</p>
+    <button class="btn" data-act="sheetfile">Ladda ner TBR-fil</button></div>`;
+}
+// Read books for Goodreads (My Books → Import and export → Import books). Goodreads matches on ISBN, else title and author.
+// Ratings are rounded to whole stars (Goodreads has no halves); only books rated in the app (read from November 2026) get one.
+const GR_LOGGED_UNTIL="2026-12-01";   // everything read up to and including this day is already on Goodreads (logged by hand)
+function grExportFrom(){ const last=(S.docs.settings||{}).grExport||GR_LOGGED_UNTIL; const x=new Date(last+"T12:00:00"); x.setDate(x.getDate()+1); return x.toLocaleDateString("sv-SE"); }
+function grExportRows(from){ return S.books.filter(b=>phase(b)==="read" && b.title && /^\d{4}-\d{2}-\d{2}$/.test(b.read||"") && (!from || b.read>=from)).sort((a,b)=>a.read.localeCompare(b.read)); }
+function grCsv(list){
+  const q=v=>{ const t=String(v??"").replace(/[\r\n]+/g," ").trim(); return /[",]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const sl=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v.replace(/-/g,"/"):"";
+  const head=["Title","Author","ISBN","ISBN13","My Rating","Number of Pages","Original Publication Year","Date Read","Date Added","Bookshelves","Exclusive Shelf"];
+  return [head.join(","), ...list.map(b=>{ const isbn=String(b.isbn||"").replace(/[^0-9Xx]/g,"");
+    return [b.title, String(b.author||"").split(/,| & /)[0], isbn.length===10?isbn:"", isbn.length===13?isbn:"", ratingOf(b)?Math.max(1,Math.min(5,Math.round(ratingOf(b)))):"",
+      +b.pages>0?+b.pages:"", b.year, sl(b.read), sl(b.added), "read", "read"].map(q).join(","); })].join("\n");
+}
+async function grExport(full){
+  const from=full?null:(($("#grFrom")||{}).value||S.grFrom||grExportFrom()); const list=grExportRows(from);
+  if(!list.length) return toast("Inga nya lästa böcker att exportera.");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([grCsv(list)],{type:"text/csv;charset=utf-8"}));   // no BOM: Goodreads then reads the first column as "\ufeffTitle" and drops every title
+  a.download="goodreads-"+(full?"alla":"nya")+"-"+todayISO()+".csv"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  toast(list.length+" lästa böcker sparade för Goodreads.");
+  if(!full){ S.grFrom=""; const last=list[list.length-1].read; const cur=(S.docs.settings||{}).grExport||""; if(last>cur){
+    const had=!!S.docs.settings; S.docs.settings={...(S.docs.settings||{}), grExport:last}; render();
+    try{ await queued("settings",()=>had?S.db.doc("lib/settings").update({grExport:last}):S.db.doc("lib/settings").set({grExport:last})); }catch(err){ dbFail(err); } } }
+}
+function grExportSection(){
+  const from=S.grFrom||grExportFrom();
+  return `<div><h3 style="font-size:17px">Till Goodreads</h3>
+    <p class="muted small" style="margin:4px 0 8px">Lästa böcker som en fil för Goodreads: My Books → Import and export → Import books. Datum läst, betyg (avrundat till hela stjärnor, bara böcker du betygsatt i appen) och hyllan read. Goodreads hittar boken på ISBN om den finns, annars på titel och författare, så någon kan hamna på en annan utgåva.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><label class="small">Från <input type="date" id="grFrom" value="${from}"></label>
+      <button class="btn" data-act="grexport" data-full="" id="grNewBtn">Nya (${grExportRows(from).length})</button>
+      <button class="btn" data-act="grexport" data-full="1">Alla lästa (${grExportRows(null).length})</button></div>
+    <p class="muted small" style="margin:6px 0 0">Nya tar böckerna lästa från datumet och flyttar datumet till dagen efter den senast exporterade. Alla lästa ändrar inget.</p></div>`;
 }
 function downloadBackup(){
   const data=JSON.stringify({app:"bokhyllan", version:1, exportedAt:new Date().toISOString(), docs:S.docs});
@@ -1740,7 +1806,7 @@ function homeView(){
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
-  const nIssues=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const nIssues=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
   const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
   const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
@@ -1793,9 +1859,9 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 (b93)";
+const APP_VERSION = "v1.8 (b100)";
 function moreView(){
-  const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
   return `<h2 style="font-size:22px">Mer</h2><div class="menu">
     ${it("serier","Serier","Påbörjade, olästa och färdiga serier")}
@@ -2561,7 +2627,7 @@ function cleanView(){
   }).join("");
   return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><div id="jobstatus">${jobsStatusHtml()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
-      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu, resten fanns redan, var bortvalda eller sorterades bort)`; })():""):""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
+      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu, resten fanns redan, var bortvalda eller sorterades bort)`; })():""):""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
   ${avReviewSec(sec)}
@@ -2924,6 +2990,12 @@ function noMoreAsk(){
 // Prize novellas that were never published as a book of their own (magazines, anthologies, part of a novel): you confirm, nothing is saved before Genomför.
 function noOwnAsk(){ return prizeBooks().filter(p=>p.novella && !findBook(p.title)).map(p=>({p, i:prizeInfo(p.title,p.author)})).filter(({i})=>i && i.tried && i.noOwn==null && (!i.coverUrl || !+i.pages))
   .map(({p})=>p).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
+// Read books without a rating (ratings started November 2026). Click opens the book card with the rating form; the row goes once it is rated.
+function rateAsk(){ return S.books.filter(b=>phase(b)==="read" && String(b.read)>=RATING_FROM && !(+b.rating)).sort((a,b)=>String(b.read).localeCompare(String(a.read))); }
+function rateSection(){ const l=rateAsk(); if(!l.length) return "";
+  return `<div class="card"><div class="sec-h"><h3>Lästa utan betyg</h3><span class="muted small">${l.length}</span></div>
+    <p class="muted small" style="margin-top:0">Klicka på boken för att sätta betyg. Raden försvinner när betyget är sparat.</p>
+    <div class="list">${l.map(bookRow).join("")}</div></div>`; }
 function noOwnSection(){ const l=noOwnAsk(); if(!l.length) return "";
   return `<div class="card"><div class="sec-h"><h3>Prisnoveller utan egen utgåva?</h3><span class="muted small">${l.length}</span></div>
     <p class="muted small" style="margin-top:0">De här kortromanerna hittas inte som egna böcker, bara i tidskrifter, antologier eller som del av en roman. Markerade som Ingen egen utgåva behöver de inget omslag eller sidantal.</p>
@@ -3590,6 +3662,7 @@ document.addEventListener("change", e=>{
   if(id==="restoreFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(restorePrepare); return; }
   if(e.target.dataset && e.target.dataset.restore!=null && S.restore){ S.restore.rows[+e.target.dataset.restore].checked=e.target.checked; render(); return; }
   if(id==="importFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(importData); return; }
+  if(id==="grFrom"){ S.grFrom=e.target.value||""; const bt=$("#grNewBtn"); if(bt) bt.textContent="Nya ("+grExportRows(e.target.value||null).length+")"; return; }
   if(id==="statYear"){ if(e.target.value==="all") S.statScope="all"; else { S.statYear=+e.target.value; S.statScope="year"; } S.statDrill=null; render(); }
   if(id==="e_release" && S.edit && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value.trim())){ const a=$("#e_added"); if(a && !S.edit.read && !S.edit.started) a.value=e.target.value.trim(); }
   if(id==="e_holdWeeks" && S.edit){ S.edit.holdSet=todayISO(); }
@@ -3796,6 +3869,8 @@ document.addEventListener("click", async e=>{
       case "login": doLogin(); return;
       case "logout": signOut(AUTH); return;
       case "backup": downloadBackup(); return;
+      case "sheetfile": sheetDownload(); return;
+      case "grexport": grExport(!!d.full); return;
       case "importtext": { const t=$("#importText"); if(t && t.value.trim()) importData(t.value.trim()); return; }
       case "isbn": isbnLookup(); return;
       case "find": runFind(); return;

@@ -4,6 +4,15 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.8 – 11 december 2026
+
+**Export** (under Mer → Säkerhetskopia)
+- Till arket (TBR): hela fliken TBR som en CSV-fil, A–X med rubriker, för Arkiv → Importera → Ersätt aktuellt kalkylblad. Formlerna i T/F, MOL och DTR följer med. Bi och Pi räknas fram från Tillgång för olästa böcker; Källa och Format bara för lästa.
+- Till Goodreads: lästa böcker som importfil (datum läst, datum tillagd, betyg i hela stjärnor, hyllan read). Nya tar böcker från ett datum och flyttar datumet framåt; början är 2 december 2026, allt före är redan loggat.
+
+**Inkorgen**
+- Lästa utan betyg: böcker lästa från november 2026 som saknar betyg. Klick öppnar bokkortet; raden försvinner när betyget är sparat.
+
 ## v1.7.1 – 9 december 2026
 
 **Statistik**
