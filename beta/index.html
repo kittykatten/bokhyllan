@@ -1056,7 +1056,8 @@ function sheetExportSection(){
 }
 // Read books for Goodreads (My Books → Import and export → Import books). Goodreads matches on ISBN, else title and author.
 // Ratings are rounded to whole stars (Goodreads has no halves); only books rated in the app (read from November 2026) get one.
-function grExportFrom(){ const last=(S.docs.settings||{}).grExport; if(!last) return todayISO().slice(0,4)+"-01-01"; const x=new Date(last+"T12:00:00"); x.setDate(x.getDate()+1); return x.toLocaleDateString("sv-SE"); }
+const GR_LOGGED_UNTIL="2026-12-01";   // everything read up to and including this day is already on Goodreads (logged by hand)
+function grExportFrom(){ const last=(S.docs.settings||{}).grExport||GR_LOGGED_UNTIL; const x=new Date(last+"T12:00:00"); x.setDate(x.getDate()+1); return x.toLocaleDateString("sv-SE"); }
 function grExportRows(from){ return S.books.filter(b=>phase(b)==="read" && b.title && /^\d{4}-\d{2}-\d{2}$/.test(b.read||"") && (!from || b.read>=from)).sort((a,b)=>a.read.localeCompare(b.read)); }
 function grCsv(list){
   const q=v=>{ const t=String(v??"").replace(/[\r\n]+/g," ").trim(); return /[",]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
@@ -1858,7 +1859,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 beta (b97)";
+const APP_VERSION = "v1.7.1 beta (b98)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
