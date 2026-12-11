@@ -930,7 +930,7 @@ function viewHtml(){
 function render(){
   const v=view(); if(v!=="bocker") S.pickId=null; const top=["statistik","serier","priser","bibliotek","import","bortvalda"].includes(v)?"mer":(v==="forfattare"?"bocker":v);
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
-  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
+  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
   const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; const progFocus=!!(ae&&ae.matches&&ae.matches('[data-prog="el"]')); let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
@@ -1806,7 +1806,7 @@ function homeView(){
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
-  const nIssues=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const nIssues=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
   const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
   const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
@@ -1859,9 +1859,9 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 beta (b98)";
+const APP_VERSION = "v1.7.1 beta (b99)";
 function moreView(){
-  const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
   return `<h2 style="font-size:22px">Mer</h2><div class="menu">
     ${it("serier","Serier","Påbörjade, olästa och färdiga serier")}
@@ -2627,7 +2627,7 @@ function cleanView(){
   }).join("");
   return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><div id="jobstatus">${jobsStatusHtml()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
-      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu, resten fanns redan, var bortvalda eller sorterades bort)`; })():""):""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
+      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu, resten fanns redan, var bortvalda eller sorterades bort)`; })():""):""}.</span>`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
   ${avReviewSec(sec)}
@@ -2990,6 +2990,12 @@ function noMoreAsk(){
 // Prize novellas that were never published as a book of their own (magazines, anthologies, part of a novel): you confirm, nothing is saved before Genomför.
 function noOwnAsk(){ return prizeBooks().filter(p=>p.novella && !findBook(p.title)).map(p=>({p, i:prizeInfo(p.title,p.author)})).filter(({i})=>i && i.tried && i.noOwn==null && (!i.coverUrl || !+i.pages))
   .map(({p})=>p).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
+// Read books without a rating (ratings started November 2026). Click opens the book card with the rating form; the row goes once it is rated.
+function rateAsk(){ return S.books.filter(b=>phase(b)==="read" && String(b.read)>=RATING_FROM && !(+b.rating)).sort((a,b)=>String(b.read).localeCompare(String(a.read))); }
+function rateSection(){ const l=rateAsk(); if(!l.length) return "";
+  return `<div class="card"><div class="sec-h"><h3>Lästa utan betyg</h3><span class="muted small">${l.length}</span></div>
+    <p class="muted small" style="margin-top:0">Klicka på boken för att sätta betyg. Raden försvinner när betyget är sparat.</p>
+    <div class="list">${l.map(bookRow).join("")}</div></div>`; }
 function noOwnSection(){ const l=noOwnAsk(); if(!l.length) return "";
   return `<div class="card"><div class="sec-h"><h3>Prisnoveller utan egen utgåva?</h3><span class="muted small">${l.length}</span></div>
     <p class="muted small" style="margin-top:0">De här kortromanerna hittas inte som egna böcker, bara i tidskrifter, antologier eller som del av en roman. Markerade som Ingen egen utgåva behöver de inget omslag eller sidantal.</p>
