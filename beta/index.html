@@ -1029,9 +1029,10 @@ function sheetBooks(){ return S.books.filter(b=>b.kind==="bok" && phase(b)!=="dn
 function sheetRows(part){
   const code=v=>{ const n=langName(v); return SHEET_LANG[n.toLowerCase()]||n; };
   const c=v=>String(v??"").replace(/[\t\r\n]+/g," ").trim(); const d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";
-  return sheetBooks().map(b=>(part==="ae"?[b.title,b.author,b.gender,code(b.lang),code(b.origLang)]
+  const rd=b=>phase(b)==="read";   // Språk is always Swe or Eng in the sheet; Källa and Format only for books you have read
+  return sheetBooks().map(b=>(part==="ae"?[b.title,b.author,b.gender,b.lang?(langName(b.lang)==="Svenska"?"Swe":"Eng"):"",code(b.origLang)]
     :part==="gi"?[b.year,+b.pages>0?+b.pages:"",b.series?b.num:""]
-    :[d(b.added),d(b.started),d(b.read),b.source,b.format]).map(c).join("\t")).join("\n");
+    :[d(b.added),d(b.started),d(b.read),rd(b)?b.source:"",rd(b)?b.format:""]).map(c).join("\t")).join("\n");
 }
 async function sheetCopy(part){
   const t=sheetRows(part); const n=sheetBooks().length;
@@ -1043,7 +1044,7 @@ function sheetExportSection(){
   return `<div><h3 style="font-size:17px">Till arket (TBR)</h3>
     <p class="muted small" style="margin:4px 0 8px">Om du vill gå tillbaka till arket. ${n} böcker (inte noveller eller bortvalda), sorterade på titel. Kopiera en del i taget och klistra in i rad 2, i delens första kolumn. Det skriver över de gamla raderna. Kolumnerna däremellan (F och J–Q) räknar arket ut själv och lämnas orörda. Har arket fler rader än appen, töm de överblivna längst ner.</p>
     <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(SHEET_PARTS).map(([k,v])=>`<button class="btn" data-act="sheetcopy" data-part="${k}" title="${esc(v.h)}">Kopiera ${v.l}</button>`).join("")}</div>
-    <p class="muted small" style="margin:6px 0 0">${Object.values(SHEET_PARTS).map(v=>`<b>${v.l}</b>: ${esc(v.h)}`).join(" · ")}</p></div>`;
+    <p class="muted small" style="margin:6px 0 0">${Object.values(SHEET_PARTS).map(v=>`<b>${v.l}</b>: ${esc(v.h)}`).join(" · ")}. Källa och Format bara för lästa böcker.</p></div>`;
 }
 function downloadBackup(){
   const data=JSON.stringify({app:"bokhyllan", version:1, exportedAt:new Date().toISOString(), docs:S.docs});
@@ -1818,7 +1819,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 beta (b94)";
+const APP_VERSION = "v1.7.1 beta (b95)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
