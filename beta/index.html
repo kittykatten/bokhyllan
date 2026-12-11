@@ -1021,30 +1021,37 @@ async function importData(text){
     S.importing=null; S.enrichDone=false; toast("Klart! Allt är inläst."); location.hash="#hem"; render();
   }catch(e){ st.err="Kunde inte spara ("+((e&&e.code)||"okänt fel")+"). Försök igen."; render(); }
 }
-// Copy to the sheet's TBR tab: three blocks, so the columns the sheet works out itself (F, J–Q) are never overwritten.
-// Same books in the same order (by title) in every block. Dates as 2024-09-01, which Sheets reads as dates.
+// The sheet's TBR tab as one CSV file (A–X), for Arkiv → Importera → Ersätt aktuellt kalkylblad.
+// F, W and X are the sheet's own formulas, written per row. Bi and Pi come from Tillgång, for unread books only.
 const SHEET_LANG={engelska:"Eng",svenska:"Swe",japanska:"Jap",kinesiska:"Chn",koreanska:"Kor",franska:"Fre",tyska:"Ger",spanska:"Spa",norska:"Nor",danska:"Dan",finska:"Fin",italienska:"Ita",ryska:"Rus",polska:"Pol",portugisiska:"Por",nederländska:"Dut",arabiska:"Ara",hebreiska:"Heb",isländska:"Ice"};
-const SHEET_PARTS={ae:{l:"A–E",h:"Titel, Författare, Kön, Språk, Originalspråk"}, gi:{l:"G–I",h:"År, Sidor, Nummer"}, rv:{l:"R–V",h:"Tillagd, Började, Läst, Källa, Format"}};
+const SHEET_HEAD=["Titel","Författare","Kön","Språk","Originalspråk","T/F","År","Sidor","Nummer","Plan","Status","SF","A","B","Bi","Pi","Kommentar","Tillagd","Börjat","Läst","Källa","Format","MOL","DTR"];
 function sheetBooks(){ return S.books.filter(b=>b.kind==="bok" && phase(b)!=="dnf" && b.title).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
-function sheetRows(part){
+function sheetBi(b){ const av=availOf(b), libs=av.filter(e=>LIB_TYPES.includes(e.type));
+  if(libs.some(e=>e.type!=="notify")) return "Yes"; if(libs.length) return "Notify";
+  if(Array.isArray(b.avail) || b.libby==="nej") return "No"; return ""; }
+function sheetCsv(){
   const code=v=>{ const n=langName(v); return SHEET_LANG[n.toLowerCase()]||n; };
-  const c=v=>String(v??"").replace(/[\t\r\n]+/g," ").trim(); const d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";
-  const rd=b=>phase(b)==="read";   // Språk is always Swe or Eng in the sheet; Källa and Format only for books you have read
-  return sheetBooks().map(b=>(part==="ae"?[b.title,b.author,b.gender,b.lang?(langName(b.lang)==="Svenska"?"Swe":"Eng"):"",code(b.origLang)]
-    :part==="gi"?[b.year,+b.pages>0?+b.pages:"",b.series?b.num:""]
-    :[d(b.added),d(b.started),d(b.read),rd(b)?b.source:"",rd(b)?b.format:""]).map(c).join("\t")).join("\n");
+  const d=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:"";
+  const q=v=>{ const t=String(v??"").replace(/[\r\n]+/g," ").trim(); return /[",]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
+  const rows=sheetBooks().map((b,i)=>{ const r=i+2, rd=phase(b)==="read", x=b.extra||{}; const pl=planOf(b);
+    return [b.title, b.author, b.gender, b.lang?(langName(b.lang)==="Svenska"?"Swe":"Eng"):"", code(b.origLang),
+      `=IF(AND(D${r}<>"", E${r}<>""), IF($D${r}=E${r}, TRUE, FALSE), "")`,
+      b.year, +b.pages>0?+b.pages:"", b.series?b.num:"", pl?(isPlanYear(pl)?pl.slice(0,2)+"xx":pl):"", b.status, x.SF, x.A, x.B,
+      rd?"":sheetBi(b), rd?"":(availOf(b).some(e=>e.type==="fil")?"Yes":"No"), b.comment,
+      d(b.added), d(b.started), d(b.read), rd?b.source:"", rd?b.format:"",
+      `=IF(R${r}<>"", IF(T${r}="", DATEDIF(R${r}, TODAY(), "M"), DATEDIF(R${r}, T${r}, "M")), "")`,
+      `=IF(AND(S${r}<>"", T${r}<>""), T${r}-S${r}+1, "")`].map(q).join(","); });
+  return [SHEET_HEAD.join(","), ...rows].join("\n");
 }
-async function sheetCopy(part){
-  const t=sheetRows(part); const n=sheetBooks().length;
-  try{ await navigator.clipboard.writeText(t); toast(n+" rader kopierade. Klistra in i "+SHEET_PARTS[part].l.split("–")[0]+"2 i fliken TBR."); }
-  catch(_){ toast("Kunde inte kopiera. Försök igen."); }
+function sheetDownload(){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+sheetCsv()],{type:"text/csv"}));
+  a.download="TBR-"+todayISO()+".csv"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  toast(sheetBooks().length+" böcker sparade för fliken TBR.");
 }
 function sheetExportSection(){
-  const n=sheetBooks().length;
   return `<div><h3 style="font-size:17px">Till arket (TBR)</h3>
-    <p class="muted small" style="margin:4px 0 8px">Om du vill gå tillbaka till arket. ${n} böcker (inte noveller eller bortvalda), sorterade på titel. Kopiera en del i taget och klistra in i rad 2, i delens första kolumn. Det skriver över de gamla raderna. Kolumnerna däremellan (F och J–Q) räknar arket ut själv och lämnas orörda. Har arket fler rader än appen, töm de överblivna längst ner.</p>
-    <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(SHEET_PARTS).map(([k,v])=>`<button class="btn" data-act="sheetcopy" data-part="${k}" title="${esc(v.h)}">Kopiera ${v.l}</button>`).join("")}</div>
-    <p class="muted small" style="margin:6px 0 0">${Object.values(SHEET_PARTS).map(v=>`<b>${v.l}</b>: ${esc(v.h)}`).join(" · ")}. Källa och Format bara för lästa böcker.</p></div>`;
+    <p class="muted small" style="margin:4px 0 8px">Om du vill gå tillbaka till arket. Hela fliken TBR som en fil, A–X med rubriker: ${sheetBooks().length} böcker (inte noveller eller bortvalda), sorterade på titel. Öppna fliken TBR i arket och välj Arkiv → Importera → Ladda upp, och sedan Ersätt aktuellt kalkylblad. Formlerna i T/F, MOL och DTR följer med. Bi och Pi räknas fram från Tillgång för olästa böcker, Källa och Format följer bara med för lästa.</p>
+    <button class="btn" data-act="sheetfile">Ladda ner TBR-fil</button></div>`;
 }
 function downloadBackup(){
   const data=JSON.stringify({app:"bokhyllan", version:1, exportedAt:new Date().toISOString(), docs:S.docs});
@@ -1819,7 +1826,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.7.1 beta (b95)";
+const APP_VERSION = "v1.7.1 beta (b96)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3822,7 +3829,7 @@ document.addEventListener("click", async e=>{
       case "login": doLogin(); return;
       case "logout": signOut(AUTH); return;
       case "backup": downloadBackup(); return;
-      case "sheetcopy": sheetCopy(d.part); return;
+      case "sheetfile": sheetDownload(); return;
       case "importtext": { const t=$("#importText"); if(t && t.value.trim()) importData(t.value.trim()); return; }
       case "isbn": isbnLookup(); return;
       case "find": runFind(); return;
