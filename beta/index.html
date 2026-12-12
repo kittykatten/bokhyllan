@@ -1861,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.8 beta (b103)";
+const APP_VERSION = "v1.8 beta (b104)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3017,8 +3017,10 @@ function lwRead(text){ let j; try{ j=JSON.parse(text); }catch(_){ j=lwCsv(text);
   if(!rows.length){ toast("Hittade inga böcker i filen. Är det en tagg exporterad från Libby?"); return; }
   S.lw={name:(j.tag&&j.tag.name)||"wishlist", rows}; S.lwOpen=true; toast(rows.length+" böcker från Libby inlästa. Jämförelsen ligger i Inkorgen."); location.hash="#stada"; render(); }
 function lwMain(t){ return norm(String(t).split(/:| - | – /)[0]); }
-function lwFind(r){ const mt=lwMain(r.title), al=norm(r.author).split(" ").pop();
-  return S.books.find(b=>b.title && (lwMain(b.title)===mt || norm(b.title)===norm(r.title)) && (!al || norm(b.author).split(/,| & /)[0].split(" ").pop()===al || norm(b.author).includes(al))); }
+// Last names of every author ("Jordan Peele, John Joseph Adams (eds.)" -> peele, adams); a match on any of them is enough.
+function lwLast(a){ return String(a||"").replace(/\([^)]*\)/g," ").split(/,|&|;|\band\b|\boch\b/).map(x=>norm(x).split(" ").filter(w=>w && !/^(eds?|red|ed|translator|övers)$/.test(w)).pop()).filter(Boolean); }
+function lwFind(r){ const mt=lwMain(r.title), al=lwLast(r.author);
+  return S.books.find(b=>b.title && (lwMain(b.title)===mt || norm(b.title)===norm(r.title)) && (!al.length || lwLast(b.author).some(x=>al.includes(x)))); }
 function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], seen=new Set();
   for(const r of W.rows){ const b=lwFind(r);
     if(b){ if(!["tbr","reading"].includes(phase(b)) || b.libby==="ja" || b.libby==="notify") continue;
