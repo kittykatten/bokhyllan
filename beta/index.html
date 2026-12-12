@@ -998,7 +998,8 @@ function importView(){
     ${has?`<div><h3 style="font-size:17px">Säkerhetskopia</h3><p class="muted small" style="margin:4px 0 8px">Sparar allt som en fil på den här enheten. Spara den gärna då och då.</p><button class="btn primary" data-act="backup">Ladda ner säkerhetskopia</button></div>`:""}
     ${has?sheetExportSection():""}
     ${has?grExportSection():""}
-    ${has?`<div><h3 style="font-size:17px">Libby wish list</h3><p class="muted small" style="margin:4px 0 8px">I Libby: Tags → wishlist → Actions → Export, välj JSON. Läs in filen här, så jämförs den med din lista och förslagen hamnar i Inkorgen. Filen sparas inte.</p><input type="file" id="lwFile" accept=".json,application/json"></div>`:""}
+    ${has?`<div><h3 style="font-size:17px">Libby wish list</h3><p class="muted small" style="margin:4px 0 8px">I Libby: Tags → wishlist → Actions → Export. Välj <b>Spreadsheet (CSV)</b>, som sparas som en fil, och läs in den här. Eller välj Data (JSON), markera allt som visas, kopiera och klistra in nedanför. Listan jämförs med din och förslagen hamnar i Inkorgen. Inget av det sparas.</p><input type="file" id="lwFile" accept=".csv,.json,text/csv,application/json">
+      <textarea id="lwText" rows="3" style="width:100%;margin-top:8px" placeholder="… eller klistra in listan här">${esc(S.lwText||"")}</textarea><button class="btn" data-act="lwpaste" style="margin-top:6px">Jämför inklistrad lista</button></div>`:""}
     ${has?restoreSection():""}
     <div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
       ${has?`<p class="notice err" style="margin:6px 0">Att läsa in en fil ersätter allt som finns i appen nu.</p>`:""}
@@ -1860,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.8 beta (b101)";
+const APP_VERSION = "v1.8 beta (b102)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3000,7 +3001,16 @@ function rateSection(){ const l=rateAsk(); if(!l.length) return "";
     <div class="list">${l.map(bookRow).join("")}</div></div>`; }
 // Libby wish list (a tag exported as JSON from Libby). Read in the browser, kept only until the page reloads.
 // 1) on the wish list and unread on your list: suggest Finns at that library. 2) not on your list at all: suggest adding it.
-function lwRead(text){ let j; try{ j=JSON.parse(text); }catch(_){ toast("Filen kunde inte läsas. Välj JSON-filen från Libby."); return; }
+// Libby's CSV (Spreadsheet): a header row; title, author, isbn, library columns found by name.
+function lwCsv(text){ const rows=[]; let row=[], f="", q=false; text=String(text).replace(/^\ufeff/,"");
+  for(let i=0;i<text.length;i++){ const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
+    else if(ch==='"') q=true; else if(ch===","){ row.push(f); f=""; } else if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&text[i+1]==="\n") i++; row.push(f); f=""; if(row.some(x=>x.trim())) rows.push(row); row=[]; } else f+=ch; }
+  row.push(f); if(row.some(x=>x.trim())) rows.push(row);
+  const h=(rows[0]||[]).map(x=>x.trim().toLowerCase()); const ix=re=>h.findIndex(x=>re.test(x));
+  const ti=ix(/^title/), au=ix(/^author/), is=ix(/isbn/), li=ix(/^library/), co=ix(/^cover/); if(ti<0) return null;
+  return {tag:{name:"wishlist"}, titles:rows.slice(1).map(r=>({title:{text:r[ti]||"", titleId:""}, author:au<0?"":r[au], isbn:is<0?"":r[is], cover:{url:co<0?"":r[co]}, library:{text:li<0?"":r[li], key:""}}))}; }
+function lwRead(text){ let j; try{ j=JSON.parse(text); }catch(_){ j=lwCsv(text); } if(!j){ toast("Filen kunde inte läsas. Välj filen från Libby (Spreadsheet eller Data)."); return; }
   const rows=(j&&Array.isArray(j.titles)?j.titles:[]).map(t=>({id:String((t.title&&t.title.titleId)||""), title:String((t.title&&t.title.text)||t.title||"").trim(), author:String(t.author||"").trim(),
     isbn:String(t.isbn||"").replace(/[^0-9Xx]/g,""), cover:(t.cover&&t.cover.url)||"", lib:String((t.library&&t.library.text)||"").trim(), libKey:String((t.library&&t.library.key)||"")})).filter(r=>r.title);
   if(!rows.length){ toast("Hittade inga böcker i filen. Är det en tagg exporterad från Libby?"); return; }
@@ -3659,7 +3669,7 @@ function planMonthView(){
 function nextKey(k){ let y=+k.slice(0,2), m=+k.slice(2)+1; if(m>12){m=1;y++;} return String(y).padStart(2,"0")+String(m).padStart(2,"0"); }
 
 /* ---------- events ---------- */
-document.addEventListener("input", e=>{
+document.addEventListener("input", e=>{ if(e.target && e.target.id==="lwText") S.lwText=e.target.value;
   const id=e.target.id;
   if(id==="q"){ S.f.q=e.target.value; S.f.limit=150; }
   else if(id==="serQ"||id==="awQ"||id==="planQ"){ S[id]=e.target.value; }
@@ -3912,6 +3922,7 @@ document.addEventListener("click", async e=>{
       case "backup": downloadBackup(); return;
       case "sheetfile": sheetDownload(); return;
       case "grexport": grExport(!!d.full); return;
+      case "lwpaste": { const v=($("#lwText")||{}).value||S.lwText||""; if(v.trim()){ S.lwText=""; lwRead(v); } return; }
       case "lwclose": S.lw=null; S.ibx=Object.fromEntries(Object.entries(S.ibx||{}).filter(([k])=>!k.startsWith("lw"))); render(); return;
       case "importtext": { const t=$("#importText"); if(t && t.value.trim()) importData(t.value.trim()); return; }
       case "isbn": isbnLookup(); return;
