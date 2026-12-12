@@ -1861,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9 beta (b107)";
+const APP_VERSION = "v1.9 beta (b108)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2549,7 +2549,7 @@ setInterval(()=>{ if(view()!=="stada") return; const el=document.getElementById(
 function ibxKeys(d){ if(d.bl) return [["bl:"+d.id, d.bl]]; if(d.nomore) return d.ids.split(",").filter(Boolean).map(id=>["nm:"+id,"drop"]);
   if(d.lw) return d.lw.split("\n").filter(Boolean).map(k=>[k,true]); if(d.apref) return [["ap:"+d.k, d.apref]]; if(d.noown!=null && d.ks) return d.ks.split("\n").filter(Boolean).map(k=>["no:"+k, d.noown==="1"]); if(d.addnew) return [["nb:"+d.addnew,"add"]]; if(d.ignore) return [["ig:"+d.ignore, true]]; return []; }
 function ibxToggle(d){ const X={...(S.ibx||{})}; const ks=ibxKeys(d); const on=ks.length && ks.every(([k,v])=>X[k]===v);
-  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; if(k.startsWith("ig:gs:")) delete X["gs:"+k.slice(6)]; if(k.startsWith("ig:lw:")) delete X["lwa:"+k.slice(6)]; if(k.startsWith("lwa:")) delete X["ig:lw:"+k.slice(4)]; } });
+  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; if(k.startsWith("ig:gs:")) delete X["gs:"+k.slice(6)]; if(k.startsWith("ig:lw:")) delete X["lwa:"+k.slice(6)]; if(k.startsWith("lwn:")) delete X["lwu:"+k.slice(4)]; if(k.startsWith("lwu:")) delete X["lwn:"+k.slice(4)]; if(k.startsWith("lwa:")) delete X["ig:lw:"+k.slice(4)]; } });
   S.ibx=X; render(); }
 function ibxCount(){ return Object.entries(S.ibx||{}).filter(([k,v])=>!(Array.isArray(v)&&!v.length)).length + avDraftCount(); }
 function ibxButton(){ const n=ibxCount(); return `<button class="btn primary" data-act="ibxapply" style="margin:6px 0" ${n?"":"disabled"}>Genomför ${n} ${n===1?"ändring":"ändringar"}</button>`; }
@@ -3009,11 +3009,11 @@ function lwCsv(text){ const rows=[]; let row=[], f="", q=false; text=String(text
     else if(ch==='"') q=true; else if(ch===","){ row.push(f); f=""; } else if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&text[i+1]==="\n") i++; row.push(f); f=""; if(row.some(x=>x.trim())) rows.push(row); row=[]; } else f+=ch; }
   row.push(f); if(row.some(x=>x.trim())) rows.push(row);
   const h=(rows[0]||[]).map(x=>x.trim().toLowerCase()); const ix=re=>h.findIndex(x=>re.test(x));
-  const ti=ix(/^title/), au=ix(/^author/), is=ix(/isbn/), li=ix(/^library/), co=ix(/^cover/); if(ti<0) return null;
-  return {tag:{name:"wishlist"}, titles:rows.slice(1).map(r=>({title:{text:r[ti]||"", titleId:""}, author:au<0?"":r[au], isbn:is<0?"":r[is], cover:{url:co<0?"":r[co]}, library:{text:li<0?"":r[li], key:""}}))}; }
+  const ti=ix(/^title/), au=ix(/^author/), is=ix(/isbn/), li=ix(/^library/), co=ix(/^cover/), fo=ix(/format|media/); if(ti<0) return null;
+  return {tag:{name:"wishlist"}, titles:rows.slice(1).map(r=>({title:{text:r[ti]||"", titleId:""}, author:au<0?"":r[au], isbn:is<0?"":r[is], cover:{url:co<0?"":r[co], format:fo<0?"":r[fo]}, library:{text:li<0?"":r[li], key:""}}))}; }
 function lwRead(text){ let j; try{ j=JSON.parse(text); }catch(_){ j=lwCsv(text); } if(!j){ toast("Filen kunde inte läsas. Välj filen från Libby (Spreadsheet eller Data)."); return; }
   const rows=(j&&Array.isArray(j.titles)?j.titles:[]).map(t=>({id:String((t.title&&t.title.titleId)||""), title:String((t.title&&t.title.text)||t.title||"").trim(), author:String(t.author||"").trim(),
-    isbn:String(t.isbn||"").replace(/[^0-9Xx]/g,""), cover:(t.cover&&t.cover.url)||"", lib:String((t.library&&t.library.text)||"").trim(), libKey:String((t.library&&t.library.key)||"")})).filter(r=>r.title);
+    isbn:String(t.isbn||"").replace(/[^0-9Xx]/g,""), cover:(t.cover&&t.cover.url)||"", fmt:String((t.cover&&t.cover.format)||t.format||"").toLowerCase(), lib:String((t.library&&t.library.text)||"").trim(), libKey:String((t.library&&t.library.key)||"")})).filter(r=>r.title);
   if(!rows.length){ toast("Hittade inga böcker i filen. Är det en tagg exporterad från Libby?"); return; }
   S.lw={name:(j.tag&&j.tag.name)||"wishlist", rows}; S.lwOpen=true; toast(rows.length+" böcker från Libby inlästa. Jämförelsen ligger i Inkorgen."); location.hash="#stada"; render(); }
 function lwMain(t){ return norm(String(t).split(/:| - | – /)[0]); }
@@ -3021,32 +3021,39 @@ function lwMain(t){ return norm(String(t).split(/:| - | – /)[0]); }
 function lwLast(a){ return String(a||"").replace(/\([^)]*\)/g," ").split(/,|&|;|\band\b|\boch\b/).map(x=>norm(x).split(" ").filter(w=>w && !/^(eds?|red|ed|translator|övers)$/.test(w)).pop()).filter(Boolean); }
 function lwFind(r){ const mt=lwMain(r.title), al=lwLast(r.author);
   return S.books.find(b=>b.title && (lwMain(b.title)===mt || norm(b.title)===norm(r.title)) && (!al.length || lwLast(b.author).some(x=>al.includes(x)))); }
-function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], seen=new Set();
-  for(const r of W.rows){ const b=lwFind(r);
+const lwAudio=r=>/audio|ljud/.test(r.fmt||"");
+function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], audio=[], seen=new Set();
+  // A book you have marked Finns i Libby whose only wish-list entry is an audiobook: Libby has the audiobook, not the e-book.
+  const byBook=new Map(); for(const r of W.rows){ const b=lwFind(r); if(b) byBook.set(b.id,[...(byBook.get(b.id)||[]), r]); }
+  for(const [id,rs] of byBook){ const b=S.books.find(x=>x.id===id); if(b && b.libby==="ja" && ["tbr","reading"].includes(phase(b)) && rs.every(lwAudio) && !availOf(b).some(e=>LIB_TYPES.includes(e.type))) audio.push({k:"lwu:"+id, b}); }
+  for(const r of W.rows){ if(lwAudio(r)) continue; const b=lwFind(r);
     if(b){ if(!["tbr","reading"].includes(phase(b)) || b.libby==="ja" || b.libby==="notify" || availOf(b).some(e=>LIB_TYPES.includes(e.type))) continue;   // a library in Tillgång already says it
       const k="lw:"+b.id; if(seen.has(k)) continue; seen.add(k); have.push({k,b}); }
     else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key) || (S.cleanIgnore||{})["lw:"+key]) continue; add.push({k:"lwa:"+key, key, r, near:lwNear(r)}); } }
-  return {have, add}; }
+  return {have, add, audio}; }
 // A book in the app that may be the same as a wish-list title the exact check missed: same author and one title contains the other,
 // or the same main title by someone else. Shown as a note, so a book you removed is recognised before you add it again.
 function lwNear(r){ const mt=lwMain(r.title), al=lwLast(r.author); if(!mt) return null;
   return S.books.find(b=>b.title && lwLast(b.author).some(x=>al.includes(x)) && (norm(b.title).includes(mt) || mt.includes(lwMain(b.title))) && lwMain(b.title).length>3)
     || S.books.find(b=>b.title && lwMain(b.title)===mt); }
 function lwPh(b){ const p=phase(b); return p==="dnf"?(b.kind==="removed"||(b.dropped&&b.dropped.date)?"bortvald":"gav upp"):p==="read"?"läst":p==="reading"?"läser":"på listan"; }
-function lwAsk(){ const g=lwGroups(); return g?g.have.length+g.add.length:0; }
+function lwAsk(){ const g=lwGroups(); return g?g.have.length+g.add.length+g.audio.length:0; }
 function lwSection(){ const g=lwGroups(); if(!g) return "";
   const head=`<div class="sec-h"><h3>Libby wish list</h3><span class="row" style="gap:8px"><span class="muted small">${S.lw.rows.length} i filen</span><button class="btn small" data-act="lwclose">Stäng</button></span></div>`;
-  if(!g.have.length && !g.add.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på wish list finns redan på din lista med bibliotek eller Finns i Libby, eller är läst.</p></div>`;
+  if(!g.have.length && !g.add.length && !g.audio.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på wish list finns redan på din lista med bibliotek eller Finns i Libby, eller är läst.</p></div>`;
   const chip=(k,l)=>`<button class="chip" data-lw="${esc(k)}">${esc(l)}</button>`;
   return `<div class="card">${head}
     ${g.have.length?`<h4 style="margin:4px 0">På din lista (${g.have.length})</h4><p class="muted small" style="margin:0 0 6px">På din wish list i Libby men utan bibliotek i Tillgång och inte markerade Finns i Libby. Finns i Libby sätter bara den markeringen (samma som Libby: Ja, finns på bokkortet): boken får Libby-märket i listan och räknas lite högre i förslagen. Tillgång ändras inte.</p>
       <button class="btn small" data-lw="${esc(g.have.map(x=>x.k).join("\n"))}">Alla ${g.have.length}: finns i Libby</button>
       ${g.have.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(x.b.id)}">${esc(x.b.title)} <span class="muted small">${esc(x.b.author)}</span></button>${chip(x.k,"Finns i Libby")}</div>`).join("")}`:""}
-    ${g.add.length?`<h4 style="margin:14px 0 4px">Inte på din lista (${g.add.length})</h4><p class="muted small" style="margin:0 0 6px">Läggs till bland Att läsa, markerade Finns i Libby.</p>
+    ${g.audio.length?`<h4 style="margin:14px 0 4px">Bara ljudbok i Libby (${g.audio.length})</h4><p class="muted small" style="margin:0 0 6px">Markerade Finns i Libby, men på din wish list finns bara ljudboken. Välj Notify om du väntar på e-boken, annars Vet inte.</p>
+      ${g.audio.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(x.b.id)}">${esc(x.b.title)} <span class="muted small">${esc(x.b.author)}</span></button>${chip("lwn:"+x.b.id,"Notify")}${chip(x.k,"Vet inte")}</div>`).join("")}`:""}
+    ${g.add.length?`<h4 style="margin:14px 0 4px">Inte på din lista (${g.add.length})</h4><p class="muted small" style="margin:0 0 6px">Läggs till bland Att läsa, markerade Finns i Libby. Ljudböcker räknas inte.</p>
       ${g.add.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(x.r.title)} <span class="muted small">${esc(x.r.author)}</span>${x.near?`<br><span class="small" style="color:var(--warn)">Kanske samma som <button type="button" class="alink" data-book="${esc(x.near.id)}">${esc(x.near.title)}</button>, ${esc(x.near.author||"")} (${esc(lwPh(x.near))})</span>`:""}</span>${x.near?`<button class="chip" data-ignore="${esc("lw:"+x.key)}" title="Visas inte igen">Samma bok</button>`:""}${chip(x.k,"Lägg till")}</div>`).join("")}`:""}
   </div>`; }
 async function lwApply(X){ const g=lwGroups(); if(!g) return {n:0,fail:false}; let n=0, fail=false; const pat={};
   for(const x of g.have){ if(!X[x.k]) continue; pat[x.b.id]={libby:"ja"}; n++; }
+  for(const x of g.audio){ const nf=X["lwn:"+x.b.id]; if(!X[x.k] && !nf) continue; pat[x.b.id]={libby:nf?"notify":""}; n++; }
   if(Object.keys(pat).length){ if(await batchUpdate(pat)) Object.entries(pat).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); else fail=true; }
   for(const x of g.add){ if(!X[x.k]) continue; const r=x.r; const like=S.books.find(b=>authorKey(b.author)===authorKey(r.author));
     const item={kind:"bok", title:r.title, author:r.author, gender:(like&&like.gender)||"", lang:"", origLang:(like&&like.origLang)||"", year:"", pages:"", status:"", source:"", format:"", started:"", read:"", due:"", comment:"", series:"", num:"", rating:0, extra:{}, genres:(like&&like.genres)||[], ratingForm:{}, moreAuthor:0, added:todayISO(), libby:"ja", loaned:"", release:"",
