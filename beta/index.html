@@ -1861,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.8 beta (b107)";
+const APP_VERSION = "v1.9 beta (b107)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;

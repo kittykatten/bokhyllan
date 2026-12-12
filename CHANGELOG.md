@@ -4,6 +4,18 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.9 – 12 december 2026
+
+**Libby wish list** (under Mer → Import och export)
+- Läs in wish list från Libby (Spreadsheet/CSV som fil, eller Data/JSON inklistrad). Jämförelsen hamnar i Inkorgen; inget sparas förrän Genomför.
+- På din lista: olästa böcker från wish list utan bibliotek i Tillgång kan markeras Finns i Libby.
+- Inte på din lista: kan läggas till bland Att läsa (med omslag och ISBN från Libby). Liknande böcker som redan finns, även bortvalda, visas som "Kanske samma som …", och Samma bok gör att titeln inte visas igen.
+- Inget bibliotek tas från filen: Libby anger biblioteket där boken taggades, inte där den finns.
+
+**Övrigt**
+- Menyvalet Säkerhetskopia heter nu Import och export.
+- Goodreads-filen saknar BOM, så att Goodreads hittar titlarna.
+
 ## v1.8 – 11 december 2026
 
 **Export** (under Mer → Säkerhetskopia)
