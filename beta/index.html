@@ -1861,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.8 beta (b106)";
+const APP_VERSION = "v1.8 beta (b107)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2549,7 +2549,7 @@ setInterval(()=>{ if(view()!=="stada") return; const el=document.getElementById(
 function ibxKeys(d){ if(d.bl) return [["bl:"+d.id, d.bl]]; if(d.nomore) return d.ids.split(",").filter(Boolean).map(id=>["nm:"+id,"drop"]);
   if(d.lw) return d.lw.split("\n").filter(Boolean).map(k=>[k,true]); if(d.apref) return [["ap:"+d.k, d.apref]]; if(d.noown!=null && d.ks) return d.ks.split("\n").filter(Boolean).map(k=>["no:"+k, d.noown==="1"]); if(d.addnew) return [["nb:"+d.addnew,"add"]]; if(d.ignore) return [["ig:"+d.ignore, true]]; return []; }
 function ibxToggle(d){ const X={...(S.ibx||{})}; const ks=ibxKeys(d); const on=ks.length && ks.every(([k,v])=>X[k]===v);
-  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; if(k.startsWith("ig:gs:")) delete X["gs:"+k.slice(6)]; } });
+  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; if(k.startsWith("ig:gs:")) delete X["gs:"+k.slice(6)]; if(k.startsWith("ig:lw:")) delete X["lwa:"+k.slice(6)]; if(k.startsWith("lwa:")) delete X["ig:lw:"+k.slice(4)]; } });
   S.ibx=X; render(); }
 function ibxCount(){ return Object.entries(S.ibx||{}).filter(([k,v])=>!(Array.isArray(v)&&!v.length)).length + avDraftCount(); }
 function ibxButton(){ const n=ibxCount(); return `<button class="btn primary" data-act="ibxapply" style="margin:6px 0" ${n?"":"disabled"}>Genomför ${n} ${n===1?"ändring":"ändringar"}</button>`; }
@@ -3025,7 +3025,7 @@ function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], se
   for(const r of W.rows){ const b=lwFind(r);
     if(b){ if(!["tbr","reading"].includes(phase(b)) || b.libby==="ja" || b.libby==="notify" || availOf(b).some(e=>LIB_TYPES.includes(e.type))) continue;   // a library in Tillgång already says it
       const k="lw:"+b.id; if(seen.has(k)) continue; seen.add(k); have.push({k,b}); }
-    else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key)) continue; add.push({k:"lwa:"+key, key, r, near:lwNear(r)}); } }
+    else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key) || (S.cleanIgnore||{})["lw:"+key]) continue; add.push({k:"lwa:"+key, key, r, near:lwNear(r)}); } }
   return {have, add}; }
 // A book in the app that may be the same as a wish-list title the exact check missed: same author and one title contains the other,
 // or the same main title by someone else. Shown as a note, so a book you removed is recognised before you add it again.
@@ -3043,7 +3043,7 @@ function lwSection(){ const g=lwGroups(); if(!g) return "";
       <button class="btn small" data-lw="${esc(g.have.map(x=>x.k).join("\n"))}">Alla ${g.have.length}: finns i Libby</button>
       ${g.have.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(x.b.id)}">${esc(x.b.title)} <span class="muted small">${esc(x.b.author)}</span></button>${chip(x.k,"Finns i Libby")}</div>`).join("")}`:""}
     ${g.add.length?`<h4 style="margin:14px 0 4px">Inte på din lista (${g.add.length})</h4><p class="muted small" style="margin:0 0 6px">Läggs till bland Att läsa, markerade Finns i Libby.</p>
-      ${g.add.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(x.r.title)} <span class="muted small">${esc(x.r.author)}</span>${x.near?`<br><span class="small" style="color:var(--warn)">Kanske samma som <button type="button" class="alink" data-book="${esc(x.near.id)}">${esc(x.near.title)}</button>, ${esc(x.near.author||"")} (${esc(lwPh(x.near))})</span>`:""}</span>${chip(x.k,"Lägg till")}</div>`).join("")}`:""}
+      ${g.add.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(x.r.title)} <span class="muted small">${esc(x.r.author)}</span>${x.near?`<br><span class="small" style="color:var(--warn)">Kanske samma som <button type="button" class="alink" data-book="${esc(x.near.id)}">${esc(x.near.title)}</button>, ${esc(x.near.author||"")} (${esc(lwPh(x.near))})</span>`:""}</span>${x.near?`<button class="chip" data-ignore="${esc("lw:"+x.key)}" title="Visas inte igen">Samma bok</button>`:""}${chip(x.k,"Lägg till")}</div>`).join("")}`:""}
   </div>`; }
 async function lwApply(X){ const g=lwGroups(); if(!g) return {n:0,fail:false}; let n=0, fail=false; const pat={};
   for(const x of g.have){ if(!X[x.k]) continue; pat[x.b.id]={libby:"ja"}; n++; }
