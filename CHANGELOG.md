@@ -4,6 +4,12 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.9.1 – 12 december 2026
+
+- Libby-märket (📚/🔔) räknas fram från Tillgång: ett bibliotek med Finns, I kö eller Lånad ger 📚, bara Notify ger 🔔. Tas biblioteket bort försvinner märket. Libby-filtret och förslagen räknar likadant.
+- Böcker med den gamla markeringen Finns i Libby (från arkets Bi-kolumn) men utan bibliotek hamnar i Tillgång att se över.
+- Libby wish list: ljudböcker räknas aldrig. Böcker på listan utan bibliotek får en knapp per bibliotek; Lägg till lägger boken utan bibliotek. Den gamla markeringen sätts aldrig.
+
 ## v1.9 – 12 december 2026
 
 **Libby wish list** (under Mer → Import och export)
