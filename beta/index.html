@@ -1861,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.8 beta (b105)";
+const APP_VERSION = "v1.8 beta (b106)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3023,7 +3023,7 @@ function lwFind(r){ const mt=lwMain(r.title), al=lwLast(r.author);
   return S.books.find(b=>b.title && (lwMain(b.title)===mt || norm(b.title)===norm(r.title)) && (!al.length || lwLast(b.author).some(x=>al.includes(x)))); }
 function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], seen=new Set();
   for(const r of W.rows){ const b=lwFind(r);
-    if(b){ if(!["tbr","reading"].includes(phase(b)) || b.libby==="ja" || b.libby==="notify") continue;
+    if(b){ if(!["tbr","reading"].includes(phase(b)) || b.libby==="ja" || b.libby==="notify" || availOf(b).some(e=>LIB_TYPES.includes(e.type))) continue;   // a library in Tillgång already says it
       const k="lw:"+b.id; if(seen.has(k)) continue; seen.add(k); have.push({k,b}); }
     else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key)) continue; add.push({k:"lwa:"+key, key, r, near:lwNear(r)}); } }
   return {have, add}; }
@@ -3036,10 +3036,10 @@ function lwPh(b){ const p=phase(b); return p==="dnf"?(b.kind==="removed"||(b.dro
 function lwAsk(){ const g=lwGroups(); return g?g.have.length+g.add.length:0; }
 function lwSection(){ const g=lwGroups(); if(!g) return "";
   const head=`<div class="sec-h"><h3>Libby wish list</h3><span class="row" style="gap:8px"><span class="muted small">${S.lw.rows.length} i filen</span><button class="btn small" data-act="lwclose">Stäng</button></span></div>`;
-  if(!g.have.length && !g.add.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på wish list finns redan på din lista som Finns i Libby, eller är läst.</p></div>`;
+  if(!g.have.length && !g.add.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på wish list finns redan på din lista med bibliotek eller Finns i Libby, eller är läst.</p></div>`;
   const chip=(k,l)=>`<button class="chip" data-lw="${esc(k)}">${esc(l)}</button>`;
   return `<div class="card">${head}
-    ${g.have.length?`<h4 style="margin:4px 0">På din lista (${g.have.length})</h4><p class="muted small" style="margin:0 0 6px">På din wish list i Libby men inte markerade Finns i Libby hos dig. Finns i Libby sätter bara den markeringen (samma som Libby: Ja, finns på bokkortet): boken får Libby-märket i listan och räknas lite högre i förslagen. Tillgång ändras inte.</p>
+    ${g.have.length?`<h4 style="margin:4px 0">På din lista (${g.have.length})</h4><p class="muted small" style="margin:0 0 6px">På din wish list i Libby men utan bibliotek i Tillgång och inte markerade Finns i Libby. Finns i Libby sätter bara den markeringen (samma som Libby: Ja, finns på bokkortet): boken får Libby-märket i listan och räknas lite högre i förslagen. Tillgång ändras inte.</p>
       <button class="btn small" data-lw="${esc(g.have.map(x=>x.k).join("\n"))}">Alla ${g.have.length}: finns i Libby</button>
       ${g.have.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(x.b.id)}">${esc(x.b.title)} <span class="muted small">${esc(x.b.author)}</span></button>${chip(x.k,"Finns i Libby")}</div>`).join("")}`:""}
     ${g.add.length?`<h4 style="margin:14px 0 4px">Inte på din lista (${g.add.length})</h4><p class="muted small" style="margin:0 0 6px">Läggs till bland Att läsa, markerade Finns i Libby.</p>
