@@ -1861,7 +1861,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.8 beta (b102)";
+const APP_VERSION = "v1.8 beta (b103)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3000,7 +3000,8 @@ function rateSection(){ const l=rateAsk(); if(!l.length) return "";
     <p class="muted small" style="margin-top:0">Klicka på boken för att sätta betyg. Raden försvinner när betyget är sparat.</p>
     <div class="list">${l.map(bookRow).join("")}</div></div>`; }
 // Libby wish list (a tag exported as JSON from Libby). Read in the browser, kept only until the page reloads.
-// 1) on the wish list and unread on your list: suggest Finns at that library. 2) not on your list at all: suggest adding it.
+// The library in Libby's file is the one you were browsing when you tagged the book, not where it can be borrowed, so no library is taken from it.
+// 1) on the wish list and unread on your list, not marked Finns i Libby: suggest that mark. 2) not on your list at all: suggest adding it.
 // Libby's CSV (Spreadsheet): a header row; title, author, isbn, library columns found by name.
 function lwCsv(text){ const rows=[]; let row=[], f="", q=false; text=String(text).replace(/^\ufeff/,"");
   for(let i=0;i<text.length;i++){ const ch=text[i];
@@ -3015,35 +3016,33 @@ function lwRead(text){ let j; try{ j=JSON.parse(text); }catch(_){ j=lwCsv(text);
     isbn:String(t.isbn||"").replace(/[^0-9Xx]/g,""), cover:(t.cover&&t.cover.url)||"", lib:String((t.library&&t.library.text)||"").trim(), libKey:String((t.library&&t.library.key)||"")})).filter(r=>r.title);
   if(!rows.length){ toast("Hittade inga böcker i filen. Är det en tagg exporterad från Libby?"); return; }
   S.lw={name:(j.tag&&j.tag.name)||"wishlist", rows}; S.lwOpen=true; toast(rows.length+" böcker från Libby inlästa. Jämförelsen ligger i Inkorgen."); location.hash="#stada"; render(); }
-function lwLib(r){ const t=norm(r.lib), k=norm(r.libKey); const l=S.libs.find(x=>{ const n=norm(x.name); return n && (t.includes(n) || n.includes(k) || (k && n.split(" ")[0]===k)); }); return l?l.name:r.lib.replace(/\s+(County\s+)?(Public\s+)?Library$/i,""); }
 function lwMain(t){ return norm(String(t).split(/:| - | – /)[0]); }
 function lwFind(r){ const mt=lwMain(r.title), al=norm(r.author).split(" ").pop();
   return S.books.find(b=>b.title && (lwMain(b.title)===mt || norm(b.title)===norm(r.title)) && (!al || norm(b.author).split(/,| & /)[0].split(" ").pop()===al || norm(b.author).includes(al))); }
 function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], seen=new Set();
-  for(const r of W.rows){ const lib=lwLib(r); const b=lwFind(r);
-    if(b){ if(!["tbr","reading"].includes(phase(b))) continue; if(availOf(b).some(e=>LIB_TYPES.includes(e.type)&&norm(e.lib)===norm(lib))) continue;
-      const k="lw:"+b.id+"|"+lib; if(seen.has(k)) continue; seen.add(k); have.push({k,b,lib}); }
-    else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; const ex=add.find(x=>x.key===key); if(ex){ if(!ex.libs.includes(lib)) ex.libs.push(lib); continue; } add.push({k:"lwa:"+key, key, r, libs:[lib]}); } }
+  for(const r of W.rows){ const b=lwFind(r);
+    if(b){ if(!["tbr","reading"].includes(phase(b)) || b.libby==="ja" || b.libby==="notify") continue;
+      const k="lw:"+b.id; if(seen.has(k)) continue; seen.add(k); have.push({k,b}); }
+    else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key)) continue; add.push({k:"lwa:"+key, key, r}); } }
   return {have, add}; }
 function lwAsk(){ const g=lwGroups(); return g?g.have.length+g.add.length:0; }
 function lwSection(){ const g=lwGroups(); if(!g) return "";
   const head=`<div class="sec-h"><h3>Libby wish list</h3><span class="row" style="gap:8px"><span class="muted small">${S.lw.rows.length} i filen</span><button class="btn small" data-act="lwclose">Stäng</button></span></div>`;
-  if(!g.have.length && !g.add.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på wish list finns redan på din lista med rätt bibliotek, eller är läst.</p></div>`;
+  if(!g.have.length && !g.add.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på wish list finns redan på din lista som Finns i Libby, eller är läst.</p></div>`;
   const chip=(k,l)=>`<button class="chip" data-lw="${esc(k)}">${esc(l)}</button>`;
   return `<div class="card">${head}
-    ${g.have.length?`<h4 style="margin:4px 0">På din lista (${g.have.length})</h4><p class="muted small" style="margin:0 0 6px">Finns på biblioteket enligt Libby men är inte markerade så hos dig.</p>
-      <button class="btn small" data-lw="${esc(g.have.map(x=>x.k).join("\n"))}">Alla ${g.have.length}: finns på biblioteket</button>
-      ${g.have.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(x.b.id)}">${esc(x.b.title)} <span class="muted small">${esc(x.b.author)}</span></button>${chip(x.k,"Finns på "+x.lib)}</div>`).join("")}`:""}
-    ${g.add.length?`<h4 style="margin:14px 0 4px">Inte på din lista (${g.add.length})</h4><p class="muted small" style="margin:0 0 6px">Läggs till bland Att läsa, markerade som Finns på biblioteket.</p>
-      ${g.add.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(x.r.title)} <span class="muted small">${esc(x.r.author)} · ${esc(x.libs.join(", "))}</span></span>${chip(x.k,"Lägg till")}</div>`).join("")}`:""}
+    ${g.have.length?`<h4 style="margin:4px 0">På din lista (${g.have.length})</h4><p class="muted small" style="margin:0 0 6px">På din wish list i Libby men inte markerade Finns i Libby hos dig. Vilket bibliotek som har boken står inte i filen.</p>
+      <button class="btn small" data-lw="${esc(g.have.map(x=>x.k).join("\n"))}">Alla ${g.have.length}: finns i Libby</button>
+      ${g.have.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(x.b.id)}">${esc(x.b.title)} <span class="muted small">${esc(x.b.author)}</span></button>${chip(x.k,"Finns i Libby")}</div>`).join("")}`:""}
+    ${g.add.length?`<h4 style="margin:14px 0 4px">Inte på din lista (${g.add.length})</h4><p class="muted small" style="margin:0 0 6px">Läggs till bland Att läsa, markerade Finns i Libby.</p>
+      ${g.add.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(x.r.title)} <span class="muted small">${esc(x.r.author)}</span></span>${chip(x.k,"Lägg till")}</div>`).join("")}`:""}
   </div>`; }
 async function lwApply(X){ const g=lwGroups(); if(!g) return {n:0,fail:false}; let n=0, fail=false; const pat={};
-  for(const x of g.have){ if(!X[x.k]) continue; const list=[...availOf(x.b), {id:uid("a"), type:"finns", lib:x.lib}]; pat[x.b.id]={avail:list, ...legacyFromAvail(x.b,list), ...(x.b.libby?{}:{libby:"ja"})}; n++; }
+  for(const x of g.have){ if(!X[x.k]) continue; pat[x.b.id]={libby:"ja"}; n++; }
   if(Object.keys(pat).length){ if(await batchUpdate(pat)) Object.entries(pat).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); else fail=true; }
   for(const x of g.add){ if(!X[x.k]) continue; const r=x.r; const like=S.books.find(b=>authorKey(b.author)===authorKey(r.author));
     const item={kind:"bok", title:r.title, author:r.author, gender:(like&&like.gender)||"", lang:"", origLang:(like&&like.origLang)||"", year:"", pages:"", status:"", source:"", format:"", started:"", read:"", due:"", comment:"", series:"", num:"", rating:0, extra:{}, genres:(like&&like.genres)||[], ratingForm:{}, moreAuthor:0, added:todayISO(), libby:"ja", loaned:"", release:"",
-      avail:x.libs.map(l=>({id:uid("a"), type:"finns", lib:l})), ...(r.isbn?{isbn:r.isbn}:{}), ...(r.cover?{coverUrl:r.cover}:{})};
-    Object.assign(item, legacyFromAvail(item, item.avail));
+      ...(r.isbn?{isbn:r.isbn}:{}), ...(r.cover?{coverUrl:r.cover}:{})};
     try{ await putItem("books", uid("b"), item); (S.lwDone ||= new Set()).add(x.key); n++; }catch(_){ fail=true; } }
   return {n,fail}; }
 function noOwnSection(){ const l=noOwnAsk(); if(!l.length) return "";
