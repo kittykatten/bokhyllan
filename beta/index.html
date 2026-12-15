@@ -1889,7 +1889,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.1 beta (b128)";
+const APP_VERSION = "v1.10.2 beta (b129)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2542,7 +2542,7 @@ function coverNewSec(sec){ const L=coverNewList(); if(!L.length) return ""; cons
       <div class="small" style="margin:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.title)}</div>
       <button class="chip" data-ignore="cn:${esc(b.id)}" style="padding:2px 10px">OK</button></div>`).join("")}</div>`+ibxButton()); }
 // Overview of missing information in all books (not removed ones)
-const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length],["avail","Tillgång",b=>["tbr","reading"].includes(phase(b)) && !Array.isArray(b.avail) && !availOf(b).length]];
+const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length]];
 function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
   const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
   const PZF=[["coverUrl","omslag"],["pages","sidantal"],["year","år"],["gender","kön"],["origLang","originalspråk"],["genres","genre"]];
@@ -2551,7 +2551,6 @@ function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!
       return miss.length?{id:"", title:p.title, author:p.author, prize:true, miss}:null; }).filter(Boolean).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv"));
 
   const gr=grListInner();
-  { const avIds=new Set(avReview().map(x=>x.b.id)); const r=rows.find(x=>x[0]==="avail"); if(r){ r[3]=r[2].filter(b=>avIds.has(b.id)).length; r[2]=r[2].filter(b=>!avIds.has(b.id)); } }   // those are asked about under Tillgång att se över
   if(!rows.some(r=>r[2].length) && !gr) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
@@ -2559,7 +2558,6 @@ function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!
     <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
     ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">Prisböcker som har sökts men där något saknas. Klicka på en bok för att fylla i, eller be Claude hämta från Goodreads.${S.prizeNotYet?` ${S.prizeNotYet} prisböcker har inte sökts än; appen tar dem efter hand medan den är öppen${S.prizePausedUntil&&S.prizePausedUntil>Date.now()?" (just nu en kort paus, "+esc(S.prizeStopped)+" svarar inte)":""}.`:""}
       ${S.prizeLast?` Senaste aktivitet kl ${esc(S.prizeLast.at)}${S.prizeLast.ok?": "+S.prizeLast.ok+" prisböcker klara sedan appen öppnades":""}${S.prizeLast.err?". "+esc(S.prizeLast.err):""}.`:S.prizeNotYet?(prizeRun?" Sökningen pågår.":" Sökningen har inte startat sedan appen öppnades."):""}</p>`:""}
-    ${sel&&sel[0]==="avail"?`<p class="muted small" style="margin:8px 0 0">Olästa böcker där du inte har angett om de finns på något bibliotek. Öppna boken och fyll i Tillgång.${sel[3]?` ${sel[3]} till står under Tillgång att se över, där appen har en ledtråd från arket.`:""}</p>`:""}
     ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>${b.miss?`<span class="muted small" style="margin-right:8px">saknar ${esc(b.miss.join(", "))}</span>`:""}`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}${gr}</div>`; }
 
 // Change cover: candidates from Open Library and Google Books, or a link of your own
