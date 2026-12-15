@@ -1907,7 +1907,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.2 beta (b131)";
+const APP_VERSION = "v1.10.2 beta (b132)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2312,7 +2312,7 @@ async function checkReleases(){
   const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO();
   if(cs.relFail===today && !jobsManual) return;   // Google Books said no earlier today: try again tomorrow instead of every time the app opens
   relRun=true; const ISO=/^\d{4}-\d{2}-\d{2}$/;
-  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ((ISO.test(b.release||"") && b.release>today) || b.release==="kommande") && !b.relManual && !isPlaceholderTitle(b.title) && (jobsManual || !chk[b.id] || chk[b.id]<today)).slice(0,40);
+  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ((ISO.test(b.release||"") && b.release>today) || (!ISO.test(b.release||"") && notOutYet(b))) && !b.relManual && !isPlaceholderTitle(b.title) && (jobsManual || !chk[b.id] || chk[b.id]<today)).slice(0,40);
   const checked={}, changed={}, patches={}; S.relProgress={done:0, total:todo.length};
   for(const b of todo){ S.relProgress.done++; const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
     let date="";
@@ -2321,7 +2321,7 @@ async function checkReleases(){
         .map(v=>String(v.publishedDate||"")).filter(x=>ISO.test(x) && x>=addDaysISO(today,-60)).sort();
       date=ds[0]||""; }catch(_){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relFail:today})); (S.docs.cleanState ||= {}).relFail=today; }catch(_){} break; }
     checked[b.id]=today;
-    if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release || !b.added) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release, to:date, date:today}; }
+    if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release || !b.added) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release||"", to:date, date:today}; }
     await wait(800); }
   if(Object.keys(patches).length && await batchUpdate(patches)) Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); });
   if(Object.keys(checked).length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relChecked:checked, ...(Object.keys(changed).length?{relChanged:changed}:{})})); }catch(_){}
@@ -2332,7 +2332,7 @@ function relChangedList(){ const C=(S.docs.cleanState||{}).relChanged||{}; const
   return Object.entries(C).map(([id,c])=>({id, ...c, b:S.books.find(x=>x.id===id)})).filter(r=>r.b && !ign["rc:"+r.id+":"+r.to] && r.b.release===r.to).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
 function relChangedSec(sec){ const L=relChangedList(); if(!L.length) return ""; const X=S.ibx||{};
   return sec("relchg","Ändrade utgivningsdatum",L.length,`<p class="muted small" style="margin-top:0">Den dagliga sökningen hittade ett nytt utgivningsdatum (Google Books) och har ändrat det. Behåll eller ångra, och tryck Genomför.</p>`+L.map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap">
-    <div class="grow"><b><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b> <span class="muted small">${esc(r.b.author||"")}</span><div class="small">${r.from==="kommande"?"Datum okänt":esc(shortDate(r.from))} → <b>${esc(shortDate(r.to))}</b></div></div>
+    <div class="grow"><b><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b> <span class="muted small">${esc(r.b.author||"")}</span><div class="small">${!r.from||r.from==="kommande"?"Datum okänt":esc(shortDate(r.from))} → <b>${esc(shortDate(r.to))}</b></div></div>
     <button class="chip" data-ignore="rc:${esc(r.id)}:${esc(r.to)}">Behåll</button><button class="chip" data-act="rupick" data-id="${esc(r.id)}" aria-pressed="${!!X["ru:"+r.id]}">Ångra</button></div>`).join("")+ibxButton()); }
 
 // Missing information: looked up only when the field is empty. Year and cover are filled in; genre, gender and original language are suggestions.
@@ -2639,7 +2639,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
     else if(t==="no"){ const i=((S.docs.prizeInfo||{}).info||{})[id]||{}; const po=typeof PRIZE_PARTOF!=="undefined"&&PRIZE_PARTOF[id]; noOwn[id]={noOwn:!!v, ...(v&&po&&!i.partOf?{partOf:po}:{})}; n++; }
     else if(t==="if"){ const [bid,f]=id.split(":"); const F=((S.docs.cleanState||{}).infoFound||{})[bid]; const b=S.books.find(x=>x.id===bid); if(F && F[f] && b && !b[f]){ gpat[bid]={...(gpat[bid]||{}), [f]:F[f]}; n++; } }
     else if(t==="ph"){ const F=((S.docs.cleanState||{}).phFound||{})[id]; const b=S.books.find(x=>x.id===id); if(F && b && isPlaceholderTitle(b.title)){ gpat[id]={...(gpat[id]||{}), title:F.title, ...(F.release&&!relDate(b)?{release:F.release}:{}), ...(F.year&&!b.year?{year:+F.year}:{}), coverTried:"", pagesTried:"", yearTried:""}; n++; } }
-    else if(t==="ru"){ const C=((S.docs.cleanState||{}).relChanged||{})[id]; const b=S.books.find(x=>x.id===id); if(C && b){ gpat[id]={...(gpat[id]||{}), release:C.from, relManual:true, ...(b.added===b.release?{added:C.from}:{})}; ign.push("rc:"+id+":"+C.to); n++; } }
+    else if(t==="ru"){ const C=((S.docs.cleanState||{}).relChanged||{})[id]; const b=S.books.find(x=>x.id===id); if(C && b){ gpat[id]={...(gpat[id]||{}), release:C.from||"", relManual:true, ...(b.added===b.release?{added:/^\d{4}-\d{2}-\d{2}$/.test(C.from||"")?C.from:""}:{})}; ign.push("rc:"+id+":"+C.to); n++; } }
     else if(t==="sp"){ const [bid,f]=id.split(":"); const fx=SPELL_FIX.find(x=>x[0]===bid&&x[1]===f); const b=S.books.find(x=>x.id===bid); if(fx && b && String(b[f]||"").trim()===fx[2]){ gpat[bid]={...(gpat[bid]||{}), [f]:fx[3]}; n++; } }
     else if(t==="gs" && Array.isArray(v) && v.length){ const b=S.books.find(x=>x.id===id); if(b) gpat[id]={...(gpat[id]||{}), genres:[...new Set(v)], fakta:v.includes("Facklitteratur")}; n++; } }
   if(Object.keys(gpat).length){ if(await batchUpdate(gpat)) Object.entries(gpat).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); else fail=true; }
