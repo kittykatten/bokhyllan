@@ -414,6 +414,8 @@ function oldNumLabel(n){ n=String(n||"").trim(); if(!n) return ""; const m=n.mat
 const MORE_LABELS=["","Aldrig mer","Knappast","Kanske","Troligen","Absolut"];
 // "(red)" and similar mean an anthology without one author: never counted or asked about as an author.
 function noAuthor(a){ return /^\(?\s*(red|red\.|redaktör|redaktörer|ed|eds|editor|various|div|div\.|diverse|okänd|anonym|anonymous)\s*\)?$/i.test(String(a||"").trim()) || !String(a||"").trim(); }
+// Initials written together or apart are the same author: "TJ Klune" = "T. J. Klune" = "T.J. Klune".
+function initKey(a){ return authorKey(a).replace(/\b([a-zåäö]) (?=[a-zåäö]\b)/g,"$1"); }
 function authorKey(a){ return norm0(String(a||"").replace(/\s+/g," ")); }   // unchanged key: saved author answers use it
 function relDate(b){ const r=String(b.release||""); if(/^\d{4}-\d{2}-\d{2}$/.test(r)) return r; const a=String(b.added||""); return /^\d{4}-\d{2}-\d{2}$/.test(a)&&a>todayISO()?a:""; }
 function isUnreleased(b){ const r=relDate(b); if(r) return r>todayISO(); return +b.year>new Date().getFullYear(); }
@@ -1407,7 +1409,7 @@ async function watchAuthors(manual){
     let d; try{ d=await fetchJson("https://openlibrary.org/search.json?author="+encodeURIComponent(name)+"&sort=new&limit=25&fields=key,title,first_publish_year,language,author_name,number_of_pages_median,publish_date,cover_i,subject,edition_count,subtitle,isbn"); }catch(_){ fails++; if(fails>=5) break; await new Promise(r=>setTimeout(r,2000)); continue; }
     checked[k]=today;
     for(const w of d.docs||[]){
-      if(!(w.author_name||[]).some(a=>authorKey(a)===k)) continue;
+      if(!(w.author_name||[]).some(a=>initKey(a)===initKey(k))) continue;
       if(new Set((w.author_name||[]).map(authorKey)).size>=3) continue;     // anthologies: Open Library lists the editors as authors
       if(w.subtitle && SKIP.test(w.subtitle)) continue;
       if((w.isbn||[]).length && (w.isbn||[]).every(x=>/^9798/.test(x)) && !w.number_of_pages_median) continue;   // self-published, no page count
@@ -1865,7 +1867,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b112)";
+const APP_VERSION = "v1.9.1 beta (b113)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2238,7 +2240,7 @@ async function watchMore(name, k, want, c){
   // Google Books: newest first; often has coming books with a full date
   if(!watchGoogleOff){ try{ const g=await fetchJson("https://www.googleapis.com/books/v1/volumes?orderBy=newest&maxResults=20&printType=books&q="+encodeURIComponent('inauthor:"'+name+'"'));
     for(const it of g.items||[]){ const v=it.volumeInfo||{};
-      if(!(v.authors||[]).some(a=>authorKey(a)===k) || (v.authors||[]).length>=3) continue;
+      if(!(v.authors||[]).some(a=>initKey(a)===initKey(k)) || (v.authors||[]).length>=3) continue;
       const pd=String(v.publishedDate||""), date=/^\d{4}-\d{2}-\d{2}$/.test(pd)?pd:"", yy=+pd.slice(0,4)||0;
       if(date ? date<c.yearAgo : yy<c.Y) continue;
       const t=stripNovel(String(v.title||"").trim()); if(!t || c.SKIP.test(t) || (v.subtitle && c.SKIP.test(v.subtitle)) || seen(t) || !titleLangOk(t,want)) continue;
@@ -2251,7 +2253,7 @@ async function watchMore(name, k, want, c){
   // Libris: Swedish books (year only)
   if(want.includes("swe")){ try{ const d=await fetchJson("https://libris.kb.se/xsearch?format=json&n=20&order=-publication_date&query="+encodeURIComponent(name));
     for(const v of (d.xsearch&&d.xsearch.list)||[]){ if(/ljud|audio|film|video|musik/i.test(String(v.type||""))) continue; const r=librisResult(v);
-      if(authorKey(r.author)!==k || (+r.year||0)<c.Y || v.language!=="swe") continue;
+      if(initKey(r.author)!==initKey(k) || (+r.year||0)<c.Y || v.language!=="swe") continue;
       const t=stripNovel(r.title); if(!t || c.SKIP.test(t) || seen(t)) continue;
       if(WATCH_GAME.test(JSON.stringify(v))) continue;
       if(await isReissue(t, name, c.Y) || await librisOlder(t, name, c.Y)) continue;
