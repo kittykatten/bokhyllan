@@ -741,6 +741,7 @@ function pickChunk(prefix){
   let i=ids.length; let id; do{ id=prefix+"_"+String(i++).padStart(2,"0"); }while(S.docs[id]); return id;
 }
 async function putItem(prefix, id, item, docId){
+  if(prefix==="books") item=addedRule(item);
   const clean = {...item}; delete clean.id; delete clean._doc;
   for(const k of Object.keys(clean)) if(clean[k]===undefined) delete clean[k];
   docId = docId || pickChunk(prefix);
@@ -750,6 +751,19 @@ async function putItem(prefix, id, item, docId){
   }catch(e){ dbFail(e); throw e; }
   return docId;
 }
+// A book that is not out yet has no Tillagd: it joins the list on its release day, which then becomes Tillagd.
+// Not out yet: a release date after today, release "kommande", or only a year after this one. Read or started books are left alone.
+function notOutYet(b){ const r=String(b.release||""); if(/^\d{4}-\d{2}-\d{2}$/.test(r)) return r>todayISO(); return r==="kommande" || +b.year>new Date().getFullYear(); }
+function addedRule(b){ if(!b || b.read || b.started || (b.dropped&&b.dropped.date)) return b; const r=String(b.release||""), iso=/^\d{4}-\d{2}-\d{2}$/.test(r);
+  if(notOutYet(b)) return (b.added||"")===(iso?r:"")?b:{...b, added:iso?r:""};
+  if(!b.added) return {...b, added:iso&&r<=todayISO()?r:todayISO()};
+  return b; }
+// Once per app open: unread books get the rule above (coming books lose Tillagd; released ones without Tillagd get their release day).
+async function syncAdded(){ if(!S.db || !S.loaded || S.isOwner===false) return; const patches={};
+  S.books.forEach(b=>{ if(phase(b)!=="tbr") return;
+    if(!b.release && /^\d{4}-\d{2}-\d{2}$/.test(String(b.added||"")) && b.added>todayISO()){ patches[b.id]={release:b.added}; return; }   // an old way of writing the release day
+    const n=addedRule(b); if(n!==b && (n.added||"")!==(b.added||"")) patches[b.id]={added:n.added}; });
+  if(Object.keys(patches).length && await batchUpdate(patches)) Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); }
 async function removeItem(id, docId){
   try{ await queued(docId, ()=>S.db.doc("lib/"+docId).update({items:{[id]:null}})); }
   catch(e){ dbFail(e); throw e; }
@@ -1893,7 +1907,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.2 beta (b130)";
+const APP_VERSION = "v1.10.2 beta (b131)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2307,7 +2321,7 @@ async function checkReleases(){
         .map(v=>String(v.publishedDate||"")).filter(x=>ISO.test(x) && x>=addDaysISO(today,-60)).sort();
       date=ds[0]||""; }catch(_){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relFail:today})); (S.docs.cleanState ||= {}).relFail=today; }catch(_){} break; }
     checked[b.id]=today;
-    if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release, to:date, date:today}; }
+    if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release || !b.added) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release, to:date, date:today}; }
     await wait(800); }
   if(Object.keys(patches).length && await batchUpdate(patches)) Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); });
   if(Object.keys(checked).length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relChecked:checked, ...(Object.keys(changed).length?{relChanged:changed}:{})})); }catch(_){}
@@ -4117,7 +4131,7 @@ function startData(){
     if(!snap.metadata.fromCache){ S.loaded=true; clearTimeout(timer); }
     else if(Object.keys(docs).length) S.loaded=true;
     // Local one-off fixes run once per app open. The searches run once a day (cleanState.jobsDay), or when you press Sök allt nu.
-    if(S.loaded){ maybeEnrich(); if(!jobsStarted){ jobsStarted=true; setTimeout(applyGrCovers, 5000); setTimeout(applyPrizeGr, 3000); setTimeout(planPotOnce, 2500); setTimeout(fakeCoverOnce, 3500); setTimeout(fixGenreNames, 4000);
+    if(S.loaded){ maybeEnrich(); if(!jobsStarted){ jobsStarted=true; setTimeout(applyGrCovers, 5000); setTimeout(syncAdded, 2000); setTimeout(applyPrizeGr, 3000); setTimeout(planPotOnce, 2500); setTimeout(fakeCoverOnce, 3500); setTimeout(fixGenreNames, 4000);
       const cs0=S.docs.cleanState||{}; if(cs0.jobsDay!==todayISO() && S.isOwner!==false) startJobs(false); if(!(cs0.weekDone>=thisMonday()) && S.isOwner!==false) setTimeout(()=>runWeekly(false), 45000); } }
     if(S.edit && S.edit.id){ const fresh=S.books.find(b=>b.id===S.edit.id); if(fresh) S.edit._doc=fresh._doc; }
     render();
