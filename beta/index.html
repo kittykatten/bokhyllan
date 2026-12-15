@@ -426,7 +426,7 @@ function releaseText(b){ const r=relDate(b); if(!/^\d{4}-\d{2}-\d{2}$/.test(r)) 
   const d=daysUntil(r); return d>1?`Släpps om ${d} dagar (${fmtDate(r)})`:d===1?"Släpps imorgon!":d===0?"Släpps idag!":"Släpptes "+fmtDate(r); }
 // Time to read the whole list: unread pages (missing page counts get the average) / pages read per day over the last 12 full months.
 function listEstimate(){
-  const AM=authorMore(); const left=S.books.filter(b=>["tbr","reading"].includes(phase(b)));
+  const AM=authorMore(); const left=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && !isUnreleased(b));   // coming books count once they are out
   if(!left.length) return null;
   const known=left.filter(b=>+b.pages>0); const avg=known.length?known.reduce((s,b)=>s+ +b.pages,0)/known.length:350;
   const pages=Math.round(left.reduce((s,b)=>s+(+b.pages>0?+b.pages:avg),0));
@@ -438,6 +438,10 @@ function listEstimate(){
   return {n:left.length, pages, end:MON_SV_LONG[end.getMonth()]+" "+end.getFullYear(), text:"≈ "+[y?y+" år":"", m?m+" mån":""].filter(Boolean).join(" "), how:`${fmtN(pages)} sidor kvar (${left.length-known.length} böcker utan sidantal räknas som ${Math.round(avg)} sidor) delat med ${fmtN(Math.round(p12/12))} sidor per månad, som är ditt snitt de senaste 12 hela månaderna.`};
 }
 // The list as it was on a given day, and the estimate made from it (same method as listEstimate, pace = the 12 months before).
+// Not out yet on that day: a release date after it, "kommande", or only a year after it. Such books join the list when they come out.
+function unrelAt(b,dISO){ const r=relDate(b); if(r) return r>dISO; if(b.release==="kommande") return true; return +b.year>+String(dISO).slice(0,4); }
+// When a book joined the list: added, or its release if that came later.
+function listEntry(b){ const a=String(b.added||""), r=relDate(b); return r&&r>a?r:a; }
 function listAt(dISO){
   return S.books.filter(b=>{
     const dr=b.dropped&&b.dropped.date;
@@ -445,7 +449,7 @@ function listAt(dISO){
     if(dr && dr<=dISO) return false;
     const a=String(b.added||""); if(/^\d{4}-\d{2}-\d{2}$/.test(a) && a>dISO) return false;
     const reads=allReads(b); if(reads.some(x=>x<=dISO) && !(b.reread && !b.read && dISO>=todayISO())) return false;   // "läsa om" counts as on the list now
-    const rel=relDate(b); if(rel && rel>dISO) return false;
+    if(unrelAt(b,dISO)) return false;
     return true; });
 }
 function estimateAt(dISO){
@@ -461,7 +465,7 @@ function estimateAt(dISO){
 function listYearCard(sel){
   const today=todayISO(); const Y=+today.slice(0,4); if(sel>Y) return "";
   const from=sel+"-01-01", to=sel===Y?today:sel+"-12-31"; const inY=d=>d && d>=from && d<=to;
-  const added=S.books.filter(b=>inY(String(b.added||"")) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date)));
+  const added=S.books.filter(b=>!unrelAt(b,to) && inY(listEntry(b)) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date)));
   const read=S.books.filter(b=>allReads(b).some(inY));
   const removed=S.books.filter(b=>b.dropped && inY(b.dropped.date));
   const a=estimateAt(sel+"-01-01"), z=estimateAt(to);
@@ -477,7 +481,7 @@ function listYearCard(sel){
     ${row("Tillagda",(added.length?"+":"")+fmtN(added.length))}${row("Lästa",(read.length?"−":"")+fmtN(read.length))}${row("Borttagna",(removed.length?"−":"")+fmtN(removed.length))}
     ${a&&z?`<div class="row" style="padding:10px 0 4px"><span class="grow">På listan</span><b style="font-variant-numeric:tabular-nums">${fmtN(a.n)} → ${fmtN(z.n)}</b><span class="small muted" style="margin-left:8px">${net>0?"+":net<0?"−":"±"}${fmtN(Math.abs(net))}</span></div>`:""}
     ${a&&z&&a.end&&z.end?`<div class="row" style="padding:4px 0"><span class="grow" style="white-space:nowrap">Beräknat klart</span><b style="white-space:nowrap">${esc(endShort(a))} → ${esc(endShort(z))}</b></div><div class="small" style="color:var(--accent);margin-top:2px">${shift==="oförändrat"?"Oförändrat sedan nyår":esc(shift.charAt(0).toUpperCase()+shift.slice(1))+(sel===Y?" än vid nyår":" än vid årets början")}</div>`:""}
-    <p class="muted small" style="margin:8px 0 0">Räknas från Tillagd, Läst klart och när böcker flyttades till Bortvalda.</p></div>`;
+    <p class="muted small" style="margin:8px 0 0">Räknas från Tillagd, Läst klart och när böcker flyttades till Bortvalda. Kommande böcker räknas först när de kommit ut.</p></div>`;
 }
 // Author preference: your direct answer (Inkorg) first, then the latest rating-form answer from Nov 2026 on overrides it. 10+ read = yes.
 const PREF_VAL={ja:5,kanske:3,nej:1};
@@ -1889,7 +1893,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.2 beta (b129)";
+const APP_VERSION = "v1.10.2 beta (b130)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
