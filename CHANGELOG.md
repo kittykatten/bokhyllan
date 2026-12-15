@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.10.1 – 15 december 2026
+
+- Goodreads Want to Read och Libby wish list föreslår inte längre böcker som bara ligger under Serier.
+
 ## v1.10 – 15 december 2026
 
 **Sökningarna**
