@@ -1889,7 +1889,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.1 beta (b127)";
+const APP_VERSION = "v1.10.1 beta (b128)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2542,7 +2542,7 @@ function coverNewSec(sec){ const L=coverNewList(); if(!L.length) return ""; cons
       <div class="small" style="margin:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.title)}</div>
       <button class="chip" data-ignore="cn:${esc(b.id)}" style="padding:2px 10px">OK</button></div>`).join("")}</div>`+ibxButton()); }
 // Overview of missing information in all books (not removed ones)
-const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length],["avail","Tillgång",b=>["tbr","reading"].includes(phase(b)) && !Array.isArray(b.avail)]];
+const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length],["avail","Tillgång",b=>["tbr","reading"].includes(phase(b)) && !Array.isArray(b.avail) && !availOf(b).length]];
 function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
   const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
   const PZF=[["coverUrl","omslag"],["pages","sidantal"],["year","år"],["gender","kön"],["origLang","originalspråk"],["genres","genre"]];
