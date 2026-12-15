@@ -1871,7 +1871,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b118)";
+const APP_VERSION = "v1.9.1 beta (b119)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2730,6 +2730,7 @@ function renderModal(){
       ${!b.read?`<button class="btn" data-act="finish">Markera som läst idag</button>`:""}
       
       ${!b.read&&phase(b)!=="dnf"?`<button class="btn" data-act="dropask" aria-expanded="${!!S.dropAsk}">Flytta från listan …</button>`:""}
+      ${phase(b)==="tbr"&&!b.started&&seriesOf(b)&&S.books.some(x=>x.id===b.id)?`<button class="btn" data-act="seronly" title="Tas bort från listan och ligger kvar under Serier som ej läst. Lägg på listan där när det blir dags.">Bara under Serier</button>`:""}
       ${phase(b)==="dnf"?`<button class="btn" data-act="undrop">Tillbaka till Att läsa</button>`:""}
     </div>
     ${S.dropAsk&&phase(b)!=="dnf"?`<div class="card" style="padding:12px"><div class="small muted" style="margin-bottom:8px">Varför? Boken flyttas till Bortvalda och tas bort ur planen. Du kan alltid ångra.</div><div class="chips">${DROP_REASONS.map(r=>`<button class="chip" data-act="drop" data-reason="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`:""}
@@ -4024,6 +4025,9 @@ document.addEventListener("click", async e=>{
       case "dropask": { readForm(); S.dropAsk=!S.dropAsk; renderModal(); return; }
       case "drop": { readForm(); const e=S.edit; e.dropped={date:todayISO(), reason:t.dataset.reason||""}; if(e.status==="Gav upp") e.status=""; e.plan=""; S.dropAsk=false;
         saveBook(true).then(()=>toast("Flyttad till Bortvalda: "+(e.dropped.reason||"")+".")); return; }
+      case "seronly": { const b=S.books.find(x=>x.id===S.edit.id); const sr=b&&seriesOf(b); if(!b||!sr) return;
+        const rel=relDate(b); const entry={title:b.title, author:b.author||"", series:sr.name, num:sr.num||"", year:b.year||"", pages:b.pages||"", lang:b.lang||"", inList:false, read:false, comment:rel&&rel>todayISO()?"Släpps "+rel:"", src:"Listan"};
+        (async()=>{ try{ await putItem("series", uid("s"), entry); await removeItem(b.id, b._doc); try{ await movePlan(b.title,""); }catch(_){} S.edit=null; S.confirmDel=false; renderModal(); toast(b.title+" ligger nu bara under Serier ("+sr.name+"). Lägg på listan där när det blir dags."); }catch(_){} })(); return; }
       case "undrop": { readForm(); const e=S.edit; e.dropped=null; if(e.status==="Gav upp") e.status=""; if(e.kind==="removed") e.kind="bok"; saveBook(false).then(()=>{ renderModal(); toast("Tillbaka bland Att läsa."); }); return; }
       case "reread": { readForm(); const e=S.edit; e.reads=[...(e.reads||[]), {started:e.started||"", read:e.read}]; e.started=""; e.read=""; e.reread=true; saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
       case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
