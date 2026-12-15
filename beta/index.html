@@ -1871,7 +1871,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b121)";
+const APP_VERSION = "v1.9.1 beta (b122)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2272,8 +2272,10 @@ async function watchMore(name, k, want, c){
 // Release dates of coming books: checked every week until the book is out. Changes are made, and shown in the Inkorg.
 let relRun=false;
 async function checkReleases(){
-  if(relRun || !S.db || !S.loaded || S.isOwner===false) return; relRun=true;
-  const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO(); const ISO=/^\d{4}-\d{2}-\d{2}$/;
+  if(relRun || !S.db || !S.loaded || S.isOwner===false) return;
+  const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO();
+  if(cs.relFail===today) return;   // Google Books said no earlier today: try again tomorrow instead of every time the app opens
+  relRun=true; const ISO=/^\d{4}-\d{2}-\d{2}$/;
   const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ((ISO.test(b.release||"") && b.release>today) || b.release==="kommande") && !b.relManual && !isPlaceholderTitle(b.title) && (!chk[b.id] || (Date.parse(today)-Date.parse(chk[b.id]))/864e5>=7)).slice(0,40);
   const checked={}, changed={}, patches={}; S.relProgress={done:0, total:todo.length};
   for(const b of todo){ S.relProgress.done++; const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
@@ -2281,7 +2283,7 @@ async function checkReleases(){
     try{ const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=10&q="+encodeURIComponent('intitle:"'+b.title.split(":")[0]+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
       const ds=(d.items||[]).map(it=>it.volumeInfo||{}).filter(v=>nbKey(v.title||"")===nbKey(b.title) && (v.authors||[]).some(a=>norm(a).includes(sur)))
         .map(v=>String(v.publishedDate||"")).filter(x=>ISO.test(x) && x>=addDaysISO(today,-60)).sort();
-      date=ds[0]||""; }catch(_){ break; }
+      date=ds[0]||""; }catch(_){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relFail:today})); (S.docs.cleanState ||= {}).relFail=today; }catch(_){} break; }
     checked[b.id]=today;
     if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release, to:date, date:today}; }
     await wait(800); }
