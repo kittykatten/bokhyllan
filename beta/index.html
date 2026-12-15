@@ -1889,7 +1889,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10 beta (b126)";
+const APP_VERSION = "v1.10 beta (b127)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3074,12 +3074,14 @@ function lwMain(t){ return norm(String(t).split(/:| - | – /)[0]); }
 function lwLast(a){ return String(a||"").replace(/\([^)]*\)/g," ").split(/,|&|;|\band\b|\boch\b/).map(x=>norm(x).split(" ").filter(w=>w && !/^(eds?|red|ed|translator|övers)$/.test(w)).pop()).filter(Boolean); }
 function lwFind(r){ const mt=lwMain(r.title), al=lwLast(r.author);
   return S.books.find(b=>b.title && (lwMain(b.title)===mt || norm(b.title)===norm(r.title)) && (!al.length || lwLast(b.author).some(x=>al.includes(x)))); }
+// A title that is only under Serier (not on the list) counts as known too.
+function lwSerFind(r){ const mt=lwMain(r.title), al=lwLast(r.author); return (S.series||[]).find(x=>x.title && (lwMain(x.title)===mt || norm(x.title)===norm(r.title)) && (!al.length || !x.author || lwLast(x.author).some(y=>al.includes(y)))); }
 const lwAudio=r=>/audio|ljud/.test(r.fmt||"");
 function lwGroups(){ const W=S.lw; if(!W) return null; const have=[], add=[], seen=new Set();
   for(const r of W.rows){ if(lwAudio(r)) continue; const b=lwFind(r);
     if(b){ if(!["tbr","reading"].includes(phase(b)) || availOf(b).some(e=>LIB_TYPES.includes(e.type))) continue;   // a library in Tillgång already says it
       const k="lw:"+b.id; if(seen.has(k)) continue; seen.add(k); have.push({k,b}); }
-    else { const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key) || (S.cleanIgnore||{})["lw:"+key]) continue; add.push({k:"lwa:"+key, key, r, near:lwNear(r)}); } }
+    else { if(lwSerFind(r)) continue; const key=lwMain(r.title)+"|"+norm(r.author); if((S.lwDone||new Set()).has(key)) continue; if(add.some(x=>x.key===key) || (S.cleanIgnore||{})["lw:"+key]) continue; add.push({k:"lwa:"+key, key, r, near:lwNear(r)}); } }
   return {have, add}; }
 // A book in the app that may be the same as a wish-list title the exact check missed: same author and one title contains the other,
 // or the same main title by someone else. Shown as a note, so a book you removed is recognised before you add it again.
@@ -3121,6 +3123,7 @@ function gwTitle(t){ return String(t).replace(/\s*\([^)]*#\s*[\d.]+\)\s*$/,"").t
 function gwGroups(){ const G=S.gw; if(!G) return null; const add=[], done=[], seen=new Set();
   for(const r0 of G.rows){ if(GW_AUDIO.test(r0.fmt||"")) continue; const r={...r0, title:gwTitle(r0.title)}; const b=lwFind(r);
     if(b){ if(["read","dnf"].includes(phase(b)) && !seen.has(b.id)){ seen.add(b.id); done.push(b); } continue; }
+    if(lwSerFind(r)) continue;
     const key=lwMain(r.title)+"|"+norm(r.author); if((S.gwDone||new Set()).has(key) || add.some(x=>x.key===key) || (S.cleanIgnore||{})["gw:"+key]) continue;
     add.push({k:"gwa:"+key, key, r, near:lwNear(r)}); }
   return {add, done}; }
