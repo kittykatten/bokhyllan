@@ -1871,7 +1871,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b119)";
+const APP_VERSION = "v1.9.1 beta (b120)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2726,14 +2726,10 @@ function renderModal(){
     <div class="row" style="align-items:flex-start">${b.id?`<button type="button" class="coverbtn" data-act="coverpick" title="Byt omslag" aria-label="Byt omslag">${coverHtml(b,true)}<span>Byt omslag</span></button>`:""}<div class="grow"><h2 id="dlgT" style="font-size:20px">${b.id?esc(b.title):"Ny bok"}</h2>${b.author?`<div class="muted">${authorLink(b.author)}</div>`:""}${b.filled&&Object.values(b.filled).some(Boolean)?`<div class="muted small" style="margin-top:6px">${Object.keys(b.filled).filter(k=>b.filled[k]).map(k=>(({pages:"Sidantal",year:"Utgivningsår",series:"Serie"})[k]||k)+" ifyllt från "+b.filled[k]).join(". ")}.</div>`:""}${b.id&&!S.editMeta&&isUnreleased(b)?`<div class="small" style="margin-top:6px"><b>${esc(releaseText(b))}</b></div>`:""}${b.id&&!S.editMeta&&phase(b)==="tbr"&&!isUnreleased(b)&&listAge(b)!=null?`<div class="small ${listAge(b)>=24?"due-soon":"muted"}" style="margin-top:6px">${esc(ageText(listAge(b)))} på listan (tillagd ${esc(fmtDate(b.added))})</div>`:""}${b.id&&!S.editMeta?`<div class="muted small" style="margin-top:6px">${esc(bookFacts(b))}${b.title?` · <a href="${esc(goodreadsUrl(b))}" target="_blank" rel="noopener">Goodreads ↗</a>`:""}</div>`:""}</div><div class="row" style="gap:6px;flex-wrap:nowrap">${b.id?`<button class="btn" data-act="editmeta" aria-expanded="${!!S.editMeta}" title="Visa eller dölj titel, författare, språk, sidor och andra fasta uppgifter">${S.editMeta?"Dölj uppgifter":"✎ Redigera"}</button>`:""}<button class="btn" data-act="close">Stäng</button></div></div>
     ${b.id?`<div class="row">
       ${b.read?`<button class="btn" data-act="reread">Jag vill läsa den igen</button>`:""}
-      ${!b.read?`<button class="btn" data-act="start">Börja läsa idag</button>`:""}
-      ${!b.read?`<button class="btn" data-act="finish">Markera som läst idag</button>`:""}
-      
       ${!b.read&&phase(b)!=="dnf"?`<button class="btn" data-act="dropask" aria-expanded="${!!S.dropAsk}">Flytta från listan …</button>`:""}
-      ${phase(b)==="tbr"&&!b.started&&seriesOf(b)&&S.books.some(x=>x.id===b.id)?`<button class="btn" data-act="seronly" title="Tas bort från listan och ligger kvar under Serier som ej läst. Lägg på listan där när det blir dags.">Bara under Serier</button>`:""}
       ${phase(b)==="dnf"?`<button class="btn" data-act="undrop">Tillbaka till Att läsa</button>`:""}
     </div>
-    ${S.dropAsk&&phase(b)!=="dnf"?`<div class="card" style="padding:12px"><div class="small muted" style="margin-bottom:8px">Varför? Boken flyttas till Bortvalda och tas bort ur planen. Du kan alltid ångra.</div><div class="chips">${DROP_REASONS.map(r=>`<button class="chip" data-act="drop" data-reason="${esc(r)}">${esc(r)}</button>`).join("")}</div></div>`:""}
+    ${S.dropAsk&&phase(b)!=="dnf"?`<div class="card" style="padding:12px"><div class="small muted" style="margin-bottom:8px">Varför? Boken flyttas till Bortvalda och tas bort ur planen. Du kan alltid ångra.</div><div class="chips">${DROP_REASONS.map(r=>`<button class="chip" data-act="drop" data-reason="${esc(r)}">${esc(r)}</button>`).join("")}</div>${phase(b)==="tbr"&&!b.started&&seriesOf(b)&&S.books.some(x=>x.id===b.id)?`<div class="small muted" style="margin:12px 0 8px">Eller vill du läsa den senare, när du kommit till den i serien? Den tas bort från listan och ligger kvar under Serier som ej läst. Lägg på listan där när det blir dags.</div><button class="chip" data-act="seronly">Bara under Serier</button>`:""}</div>`:""}
     ${phase(b)==="dnf"?`<div class="small muted">Bortvald${b.dropped&&b.dropped.date?" "+esc(fmtDate(b.dropped.date)):""}${b.dropped&&b.dropped.reason?" · "+esc(b.dropped.reason):""}</div>`:""}`:""}
     ${b.id?coverPickHtml(b):""}
     ${b.id&&seriesOf(b)?`<div class="small">Serie: ${seriesLink(seriesOf(b).name, seriesOf(b).name+(seriesOf(b).num?" "+numLabel(seriesOf(b).num):""))}</div>`:""}
