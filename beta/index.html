@@ -418,7 +418,8 @@ function noAuthor(a){ return /^\(?\s*(red|red\.|redaktör|redaktörer|ed|eds|edi
 function initKey(a){ return authorKey(a).replace(/\b([a-zåäö]) (?=[a-zåäö]\b)/g,"$1"); }
 function authorKey(a){ return norm0(String(a||"").replace(/\s+/g," ")); }   // unchanged key: saved author answers use it
 function relDate(b){ const r=String(b.release||""); if(/^\d{4}-\d{2}-\d{2}$/.test(r)) return r; const a=String(b.added||""); return /^\d{4}-\d{2}-\d{2}$/.test(a)&&a>todayISO()?a:""; }
-function isUnreleased(b){ const r=relDate(b); if(r) return r>todayISO(); return +b.year>new Date().getFullYear(); }
+// release "kommande": not out yet, date unknown. The weekly date search looks for one.
+function isUnreleased(b){ const r=relDate(b); if(r) return r>todayISO(); if(b.release==="kommande") return true; return +b.year>new Date().getFullYear(); }
 const BACKLOG_DAYS=730;
 function isBacklog(b){ const a=String(b.added||""); if(phase(b)!=="tbr" || isUnreleased(b) || !/^\d{4}-\d{2}-\d{2}$/.test(a)) return false; const d=daysUntil(a); return d!=null && -d>BACKLOG_DAYS; }
 function releaseText(b){ const r=relDate(b); if(!/^\d{4}-\d{2}-\d{2}$/.test(r)) return b.year?"Släpps "+b.year:"Ej utgiven";
@@ -1870,7 +1871,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b117)";
+const APP_VERSION = "v1.9.1 beta (b118)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2116,9 +2117,9 @@ function avReview(){ const ign=S.cleanIgnore||{};
     if(b.libby==="notify" && !lib) return {b, why:"Notify i Libby, men inget bibliotek angivet. Var?", pick:"notify"};
     if(b.libby==="ja" && !lib) return {b, why:"Markerad Finns i Libby (gammal uppgift från arket), men inget bibliotek angivet. Var finns den?", pick:"finns"};
     if(st==="Ska lånas" && !lib) return {b, why:"Ska lånas. Var finns den?", pick:"finns"};
-    if(!availOf(b).length) return {b, why:"Ingen tillgång ifylld. Var finns den?", pick:"finns"};
+    if(!availOf(b).length) return isUnreleased(b)?null:{b, why:"Ingen tillgång ifylld. Var finns den?", pick:"finns", noInfo:true};
     return null; }).filter(Boolean).sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv")); }
-function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d.none||Object.keys(d.libs||{}).length||Object.values(d.own||{}).some(Boolean)).length; }
+function avDraftCount(){ return Object.values(S.avDraft||{}).filter(d=>d.hide||d.unrel||d.none||Object.keys(d.libs||{}).length||Object.values(d.own||{}).some(Boolean)).length; }
 function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
   const libs=libNames(); const D=S.avDraft||{}; const n=avDraftCount();
   const btn=ibxButton();
@@ -2129,7 +2130,7 @@ function avReviewSec(sec){ const L=avReview(); if(!L.length) return "";
     <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-act="avhide" data-id="${esc(r.b.id)}" aria-pressed="${!!d.hide}" title="Visa inte här igen">${d.hide?"Visas inte igen":"Visa inte igen"}</button></div>
     <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${esc(r.why)}</div>
     ${stateRow}<div class="row" style="gap:8px;flex-wrap:wrap">${r.opts?`<span class="small muted" style="width:90px">Även</span>`:`<span class="small muted" style="width:90px">${esc(availLabel({type:r.pick}))} på</span>`}<div class="chips">${others.map(n=>`<button class="chip" data-act="avpick" data-id="${esc(r.b.id)}" data-lib="${esc(n)}" data-v="${r.pick}" aria-pressed="${on[n]===r.pick}">${esc(n)}</button>`).join("")}<button class="chip" data-act="avnone" data-id="${esc(r.b.id)}" aria-pressed="${!!d.none}" title="Finns inte på något av dina bibliotek">Inget bibliotek</button></div></div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small muted" style="width:90px">Annat</span><div class="chips">${[["fil","Lokal fil"],["fysisk","Fysisk bok (köpt)"]].map(([t,l])=>`<button class="chip" data-act="avownpick" data-id="${esc(r.b.id)}" data-t="${t}" aria-pressed="${!!(d.own||{})[t]}">${l}</button>`).join("")}</div></div></div>`; }).join("")+btn);
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><span class="small muted" style="width:90px">Annat</span><div class="chips">${r.noInfo?`<button class="chip" data-act="avunrel" data-id="${esc(r.b.id)}" aria-pressed="${!!d.unrel}" title="Datumet okänt. Den hamnar under Kommande och veckokörningen letar efter ett datum.">Inte utgiven än</button>`:""}${[["fil","Lokal fil"],["fysisk","Fysisk bok (köpt)"]].map(([t,l])=>`<button class="chip" data-act="avownpick" data-id="${esc(r.b.id)}" data-t="${t}" aria-pressed="${!!(d.own||{})[t]}">${l}</button>`).join("")}</div></div></div>`; }).join("")+btn);
 }
 // ---- Genreförslag: books without a genre are looked up in Open Library (subjects) and Google Books (categories) ----
 // Subjects are turned into your genres. Anything new (e.g. Biografi) is suggested as a new genre. All of it goes to the Inkorg.
@@ -2273,7 +2274,7 @@ let relRun=false;
 async function checkReleases(){
   if(relRun || !S.db || !S.loaded || S.isOwner===false) return; relRun=true;
   const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO(); const ISO=/^\d{4}-\d{2}-\d{2}$/;
-  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ISO.test(b.release||"") && b.release>today && !b.relManual && !isPlaceholderTitle(b.title) && (!chk[b.id] || (Date.parse(today)-Date.parse(chk[b.id]))/864e5>=7)).slice(0,40);
+  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ((ISO.test(b.release||"") && b.release>today) || b.release==="kommande") && !b.relManual && !isPlaceholderTitle(b.title) && (!chk[b.id] || (Date.parse(today)-Date.parse(chk[b.id]))/864e5>=7)).slice(0,40);
   const checked={}, changed={}, patches={}; S.relProgress={done:0, total:todo.length};
   for(const b of todo){ S.relProgress.done++; const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
     let date="";
@@ -2293,7 +2294,7 @@ function relChangedList(){ const C=(S.docs.cleanState||{}).relChanged||{}; const
   return Object.entries(C).map(([id,c])=>({id, ...c, b:S.books.find(x=>x.id===id)})).filter(r=>r.b && !ign["rc:"+r.id+":"+r.to] && r.b.release===r.to).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
 function relChangedSec(sec){ const L=relChangedList(); if(!L.length) return ""; const X=S.ibx||{};
   return sec("relchg","Ändrade utgivningsdatum",L.length,`<p class="muted small" style="margin-top:0">Veckokörningen hittade ett nytt utgivningsdatum (Google Books) och har ändrat det. Behåll eller ångra, och tryck Genomför.</p>`+L.map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap">
-    <div class="grow"><b><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b> <span class="muted small">${esc(r.b.author||"")}</span><div class="small">${esc(shortDate(r.from))} → <b>${esc(shortDate(r.to))}</b></div></div>
+    <div class="grow"><b><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b> <span class="muted small">${esc(r.b.author||"")}</span><div class="small">${r.from==="kommande"?"Datum okänt":esc(shortDate(r.from))} → <b>${esc(shortDate(r.to))}</b></div></div>
     <button class="chip" data-ignore="rc:${esc(r.id)}:${esc(r.to)}">Behåll</button><button class="chip" data-act="rupick" data-id="${esc(r.id)}" aria-pressed="${!!X["ru:"+r.id]}">Ångra</button></div>`).join("")+ibxButton()); }
 
 // Missing information: looked up only when the field is empty. Year and cover are filled in; genre, gender and original language are suggestions.
@@ -2576,6 +2577,7 @@ function ibxDecorate(){ if(view()!=="stada") return; const X=S.ibx||{};
 async function inboxAvApply(){ const D=S.avDraft||{}; const patches={}, hide=[]; let n=0;
         for(const [id,dr] of Object.entries(D)){ const b=S.books.find(x=>x.id===id); if(!b) continue;
           if(dr.hide){ hide.push("av:"+id); n++; continue; }
+          if(dr.unrel){ patches[id]={release:"kommande"}; n++; continue; }
           const own=Object.entries(dr.owns=dr.own||{}).filter(([,v])=>v).map(([t])=>t);
           const ownAdd=list=>{ own.forEach(t=>{ if(!list.some(x=>x.type===t)) list.push(t==="fil"?{id:uid("a"), type:"fil", how:""}:{id:uid("a"), type:"fysisk", how:"köpt"}); }); return list; };
           if(dr.none){ const list=ownAdd(availOf(b).filter(x=>!LIB_TYPES.includes(x.type))); patches[id]=own.length?{avail:list, ...legacyFromAvail(b,list)}:{avail:list}; n++; continue; }
@@ -2755,7 +2757,7 @@ function renderModal(){
       ${pick("lang","Språk",langName(b.lang),langs)}
       ${pick("origLang","Originalspråk",langName(b.origLang),langs)}
       ${inp("year","Utgivningsår","number")}
-      ${inp("release","Utgivningsdatum","text",'placeholder="ÅÅÅÅ-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}" title="Fyll i för böcker som inte kommit ut än, så räknar appen ner"')}
+      ${inp("release","Utgivningsdatum","text",'placeholder="ÅÅÅÅ-MM-DD eller kommande" pattern="\\d{4}-\\d{2}-\\d{2}|[Kk]ommande" title="Fyll i för böcker som inte kommit ut än, så räknar appen ner. Skriv kommande om datumet inte är känt."')}
       ${inp("pages","Sidor","number")}
       ${pick("series","Serie",b.series,openSeriesNames(b))}
       ${inp("num","Nummer i serien")}
@@ -3285,7 +3287,8 @@ async function saveBook(close=true){
   item.rating=+item.rating||0; item.extra=item.extra||{}; item.genres=item.genres||[]; item.ratingForm=item.ratingForm||{}; item.moreAuthor=+item.moreAuthor||0; item.num=firstNum(item.num);
   { const a=String(item.added||""); if(/^\d{4}-\d{2}-\d{2}$/.test(a) && a>todayISO() && !item.release) item.release=a; }
   if(/^\d{4}-\d{2}-\d{2}$/.test(String(item.release||""))){ if(!item.year) item.year=+item.release.slice(0,4); if(!item.read && !item.started) item.added=item.release; }
-  for(const k of ["added","started","read","due","loaned","release"]){ if(item[k]){ const v=parseDate(String(item[k]).replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/,(m,y,mo,d)=>y+"-"+mo.padStart(2,"0")+"-"+d.padStart(2,"0"))); if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ toast("Skriv datum som ÅÅÅÅ-MM-DD, till exempel 2026-11-23."); return; } item[k]=v; } }
+  if(/^\s*kommande\s*$/i.test(String(item.release||""))) item.release="kommande";
+  for(const k of ["added","started","read","due","loaned","release"]){ if(k==="release" && item[k]==="kommande") continue; if(item[k]){ const v=parseDate(String(item[k]).replace(/^(\d{4})-(\d{1,2})-(\d{1,2})$/,(m,y,mo,d)=>y+"-"+mo.padStart(2,"0")+"-"+d.padStart(2,"0"))); if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ toast("Skriv datum som ÅÅÅÅ-MM-DD, till exempel 2026-11-23."); return; } item[k]=v; } }
   { const ld=loanDays(item); if(item.loaned && ld) item.due=addDaysISO(item.loaned, ld); }
   const orig=S.books.find(x=>x.id===b.id);
   if(orig && orig.filled){ const f={}; for(const k of Object.keys(orig.filled)) f[k]=(String(orig[k])===String(item[k]))?orig.filled[k]:null; item.filled=f; }
@@ -3957,6 +3960,7 @@ document.addEventListener("click", async e=>{
         if(libs[d.lib]===d.v) delete libs[d.lib]; else libs[d.lib]=d.v; cur.libs=libs; cur.hide=false; cur.none=false; D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avownpick": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.own={...(cur.own||{}), [d.t]:!(cur.own||{})[d.t]}; cur.hide=false; D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avnone": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.none=!cur.none; if(cur.none){ cur.libs={}; cur.hide=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
+      case "avunrel": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.unrel=!cur.unrel; if(cur.unrel){ cur.libs={}; cur.none=false; cur.hide=false; cur.own={}; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avhide": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.hide=!cur.hide; if(cur.hide){ cur.libs={}; cur.none=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avapply": case "ibxapply": await inboxApply(); return;
       case "avlib": { const b=editBook(); if(!b) return; readForm();
