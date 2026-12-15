@@ -933,7 +933,7 @@ function viewHtml(){
 function render(){
   const v=view(); if(v!=="bocker") S.pickId=null; const top=["statistik","serier","priser","bibliotek","import","bortvalda"].includes(v)?"mer":(v==="forfattare"?"bocker":v);
   document.querySelectorAll("#tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+top?"page":"false"));
-  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
+  { const t=$("#tabInbox"); if(t){ let n=0; try{ if(S.loaded) n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0); }catch(_){} t.innerHTML="Inkorg"+(n?`<span class="badge">${n}</span>`:""); } }
   const main=$("#main"); const scroll=main.scrollTop;
   const ae=document.activeElement; const fid=ae&&ae.id&&main.contains(ae)?ae.id:null; const progFocus=!!(ae&&ae.matches&&ae.matches('[data-prog="el"]')); let sel=null; try{ sel=fid?[ae.selectionStart,ae.selectionEnd]:null; }catch(_){}
   const html=viewHtml();
@@ -1003,6 +1003,7 @@ function importView(){
     ${has?grExportSection():""}
     ${has?`<div><h3 style="font-size:17px">Libby wish list</h3><p class="muted small" style="margin:4px 0 8px">I Libby: Tags → wishlist → Actions → Export. Välj <b>Spreadsheet (CSV)</b>, som sparas som en fil, och läs in den här. Eller välj Data (JSON), markera allt som visas, kopiera och klistra in nedanför. Listan jämförs med din och förslagen hamnar i Inkorgen. Inget av det sparas.</p><input type="file" id="lwFile" accept=".csv,.json,text/csv,application/json">
       <textarea id="lwText" rows="3" style="width:100%;margin-top:8px" placeholder="… eller klistra in listan här">${esc(S.lwText||"")}</textarea><button class="btn" data-act="lwpaste" style="margin-top:6px">Jämför inklistrad lista</button></div>`:""}
+    ${has?`<div><h3 style="font-size:17px">Goodreads Want to Read</h3><p class="muted small" style="margin:4px 0 8px">På goodreads.com: My Books → Import and export → Export Library. Läs in filen här. Böckerna på Want to Read jämförs med din lista och de som saknas hamnar i Inkorgen. Ljudböcker hoppas över. Inget sparas förrän du trycker Genomför.</p><input type="file" id="gwFile" accept=".csv,text/csv"></div>`:""}
     ${has?restoreSection():""}
     <div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
       ${has?`<p class="notice err" style="margin:6px 0">Att läsa in en fil ersätter allt som finns i appen nu.</p>`:""}
@@ -1811,7 +1812,7 @@ function homeView(){
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
-  const nIssues=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const nIssues=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const dueTxt=b=>{ const d=daysUntil(b.due); if(d==null) return isEpubOrUnknown(b)?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="muted">Fysisk bok${b.source?" · "+esc(b.source):""}</span>`; const t=d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`; return `<span class="${d<=3?"due-soon":""}">${t}</span>${b.source?" · "+esc(b.source):""}`; };
   const holdsByLib={}; holds.forEach(r=>{ (holdsByLib[r.e.lib||"Okänt bibliotek"] ||= []).push(r); });
   const loanTxt=r=>{ const d=daysUntil(dueOf(r)); const t=d==null?`<span class="muted">Saknar återlämningsdatum</span>`:`<span class="${d<=3?"due-soon":""}">${d<0?`Försenad ${-d} d`:d===0?"Ska lämnas idag":d===1?"Ska lämnas imorgon":`Ska lämnas om ${d} dagar`}</span>`; return t+(r.e.lib?" · "+esc(r.e.lib):"")+(r.extra?" · "+r.extra:""); };
@@ -1864,9 +1865,9 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b111)";
+const APP_VERSION = "v1.9.1 beta (b112)";
 function moreView(){
-  const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk().length+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
+  const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
   return `<h2 style="font-size:22px">Mer</h2><div class="menu">
     ${it("serier","Serier","Påbörjade, olästa och färdiga serier")}
@@ -1874,7 +1875,7 @@ function moreView(){
     ${it("priser","Priser","Hugo, Nebula och Goodreads Choice")}
     ${it("bibliotek","Bibliotek","Köer och lån per bibliotek")}
     ${it("bortvalda","Bortvalda",`Böcker du har flyttat från listan (${S.books.filter(b=>phase(b)==="dnf").length})`)}
-    ${it("import","Import och export","Säkerhetskopia, till arket, till Goodreads, Libby wish list")}
+    ${it("import","Import och export","Säkerhetskopia, till arket, till Goodreads, Libby wish list, Goodreads Want to Read")}
   </div>
   <div class="card row" style="margin-top:8px"><span class="grow small">Inloggad som <b>${esc(S.authUser&&S.authUser.email||"")}</b></span><button class="btn" data-act="logout">Logga ut</button></div>
   <p class="muted small">Bokhyllan ${APP_VERSION} · <a href="https://github.com/kittykatten/bokhyllan/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Versionshistorik</a></p>`;
@@ -2553,7 +2554,7 @@ setInterval(()=>{ if(view()!=="stada") return; const el=document.getElementById(
 function ibxKeys(d){ if(d.bl) return [["bl:"+d.id, d.bl]]; if(d.nomore) return d.ids.split(",").filter(Boolean).map(id=>["nm:"+id,"drop"]);
   if(d.lw) return d.lw.split("\n").filter(Boolean).map(k=>[k,true]); if(d.apref) return [["ap:"+d.k, d.apref]]; if(d.noown!=null && d.ks) return d.ks.split("\n").filter(Boolean).map(k=>["no:"+k, d.noown==="1"]); if(d.addnew) return [["nb:"+d.addnew,"add"]]; if(d.ignore) return [["ig:"+d.ignore, true]]; return []; }
 function ibxToggle(d){ const X={...(S.ibx||{})}; const ks=ibxKeys(d); const on=ks.length && ks.every(([k,v])=>X[k]===v);
-  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; if(k.startsWith("ig:gs:")) delete X["gs:"+k.slice(6)]; if(k.startsWith("ig:lw:")) delete X["lwa:"+k.slice(6)]; if(k.startsWith("lwa:")) delete X["ig:lw:"+k.slice(4)]; } });
+  ks.forEach(([k,v])=>{ if(on) delete X[k]; else { X[k]=v; if(k.startsWith("nm:")) delete X["ig:p:nomore:"+k.slice(3)]; if(k.startsWith("ig:p:nomore:")) delete X["nm:"+k.slice(12)]; if(k.startsWith("ig:gs:")) delete X["gs:"+k.slice(6)]; if(k.startsWith("ig:lw:")) delete X["lwa:"+k.slice(6)]; if(k.startsWith("lwa:")) delete X["ig:lw:"+k.slice(4)]; if(k.startsWith("ig:gw:")) delete X["gwa:"+k.slice(6)]; if(k.startsWith("gwa:")) delete X["ig:gw:"+k.slice(4)]; } });
   S.ibx=X; render(); }
 function ibxCount(){ return Object.entries(S.ibx||{}).filter(([k,v])=>!(Array.isArray(v)&&!v.length)).length + avDraftCount(); }
 function ibxButton(){ const n=ibxCount(); return `<button class="btn primary" data-act="ibxapply" style="margin:6px 0" ${n?"":"disabled"}>Genomför ${n} ${n===1?"ändring":"ändringar"}</button>`; }
@@ -2580,6 +2581,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
   const av=await inboxAvApply(); if(av.fail) return; n+=av.n; const ign=[...av.hide];
   const drops={}, prefs={}, gpat={}, noOwn={};
   { const lw=await lwApply(X); n+=lw.n; if(lw.fail) fail=true; }
+  { const gw=await gwApply(X); n+=gw.n; if(gw.fail) fail=true; }
   for(const [k,v] of Object.entries(X)){ const i=k.indexOf(":"), t=k.slice(0,i), id=k.slice(i+1);
     if(t==="ig"){ ign.push(...id.split("\n")); n++; }
     else if(t==="nm"){ drops[id]={dropped:{date:todayISO(), reason:"Lockar inte längre"}}; n++; }
@@ -2634,7 +2636,7 @@ function cleanView(){
   }).join("");
   return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><div id="jobstatus">${jobsStatusHtml()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><button class="btn small" data-act="watchnow">🔎 Sök nya böcker nu</button> ${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
-      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu${v<w.keys.length?", resten fanns redan, var bortvalda eller sorterades bort":""})`; })():""):""}.${Array.isArray(w.keys)&&w.keys.length?` <button type="button" class="alink" data-act="watchhits">${S.watchHits?"Dölj träffarna":"Visa träffarna"}</button>`:""}</span>${S.watchHits&&Array.isArray(w.keys)?`<span style="display:block;margin-top:6px">${w.keys.map(k=>{ const r=watchHitWhy(k); return `<span class="small" style="display:block;padding:3px 0;border-bottom:1px solid var(--line)">${r.id?`<button type="button" class="alink" data-book="${esc(r.id)}" style="text-align:left">${esc(r.title)}</button>`:`<b>${esc(r.title)}</b>`} <span class="muted">${esc(r.author)} · ${esc(r.why)}</span></span>`; }).join("")}</span>`:""}`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${lwSection()}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
+      return w?`<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${w.found!=null?`, ${w.found} ${w.found===1?"träff":"träffar"}`+(Array.isArray(w.keys)?(()=>{ const ks=new Set(w.keys); const v=newBookList().filter(n=>ks.has(n.key)).length; return ` (${v} av dem i Inkorgen nu${v<w.keys.length?", resten fanns redan, var bortvalda eller sorterades bort":""})`; })():""):""}.${Array.isArray(w.keys)&&w.keys.length?` <button type="button" class="alink" data-act="watchhits">${S.watchHits?"Dölj träffarna":"Visa träffarna"}</button>`:""}</span>${S.watchHits&&Array.isArray(w.keys)?`<span style="display:block;margin-top:6px">${w.keys.map(k=>{ const r=watchHitWhy(k); return `<span class="small" style="display:block;padding:3px 0;border-bottom:1px solid var(--line)">${r.id?`<button type="button" class="alink" data-book="${esc(r.id)}" style="text-align:left">${esc(r.title)}</button>`:`<b>${esc(r.title)}</b>`} <span class="muted">${esc(r.author)} · ${esc(r.why)}</span></span>`; }).join("")}</span>`:""}`:""; })()}</p>`}${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${lwSection()}${gwSection()}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
   ${avReviewSec(sec)}
@@ -3023,11 +3025,12 @@ function rateSection(){ const l=rateAsk(); if(!l.length) return "";
 // The library in Libby's file is the one you were browsing when you tagged the book, not where it can be borrowed, so no library is taken from it.
 // 1) on the wish list and unread on your list, not marked Finns i Libby: suggest that mark. 2) not on your list at all: suggest adding it.
 // Libby's CSV (Spreadsheet): a header row; title, author, isbn, library columns found by name.
-function lwCsv(text){ const rows=[]; let row=[], f="", q=false; text=String(text).replace(/^\ufeff/,"");
+function csvRows(text){ const rows=[]; let row=[], f="", q=false; text=String(text).replace(/^\ufeff/,"");
   for(let i=0;i<text.length;i++){ const ch=text[i];
     if(q){ if(ch==='"'){ if(text[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=ch; }
     else if(ch==='"') q=true; else if(ch===","){ row.push(f); f=""; } else if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&text[i+1]==="\n") i++; row.push(f); f=""; if(row.some(x=>x.trim())) rows.push(row); row=[]; } else f+=ch; }
-  row.push(f); if(row.some(x=>x.trim())) rows.push(row);
+  row.push(f); if(row.some(x=>x.trim())) rows.push(row); return rows; }
+function lwCsv(text){ const rows=csvRows(text);
   const h=(rows[0]||[]).map(x=>x.trim().toLowerCase()); const ix=re=>h.findIndex(x=>re.test(x));
   const ti=ix(/^title/), au=ix(/^author/), is=ix(/isbn/), li=ix(/^library/), co=ix(/^cover/), fo=ix(/format|media/); if(ti<0) return null;
   return {tag:{name:"wishlist"}, titles:rows.slice(1).map(r=>({title:{text:r[ti]||"", titleId:""}, author:au<0?"":r[au], isbn:is<0?"":r[is], cover:{url:co<0?"":r[co], format:fo<0?"":r[fo]}, library:{text:li<0?"":r[li], key:""}}))}; }
@@ -3072,6 +3075,37 @@ async function lwApply(X){ const g=lwGroups(); if(!g) return {n:0,fail:false}; l
     const item={kind:"bok", title:r.title, author:r.author, gender:(like&&like.gender)||"", lang:"", origLang:(like&&like.origLang)||"", year:"", pages:"", status:"", source:"", format:"", started:"", read:"", due:"", comment:"", series:"", num:"", rating:0, extra:{}, genres:(like&&like.genres)||[], ratingForm:{}, moreAuthor:0, added:todayISO(), libby:"", loaned:"", release:"",
       ...(r.isbn?{isbn:r.isbn}:{}), ...(r.cover?{coverUrl:r.cover}:{})};
     try{ await putItem("books", uid("b"), item); (S.lwDone ||= new Set()).add(x.key); n++; }catch(_){ fail=true; } }
+  return {n,fail}; }
+// Goodreads Want to Read: the library export (My Books → Import and export → Export Library). Only the to-read shelf is compared.
+// Kept in memory until the page reloads. Matching and "Samma bok" work as for the Libby wish list.
+const GW_AUDIO=/audio|audible|mp3|ljud/i;
+function gwRead(text){ const rows=csvRows(text); const h=(rows[0]||[]).map(x=>x.trim().toLowerCase()); const ix=n=>h.indexOf(n);
+  const ti=ix("title"), au=ix("author"), sh=ix("exclusive shelf"); if(ti<0||au<0||sh<0){ toast("Filen kunde inte läsas. Välj exportfilen från Goodreads (Export Library)."); return; }
+  const get=(r,n)=>{ const i=ix(n); return i<0?"":String(r[i]||"").trim(); };
+  const all=rows.slice(1).map(r=>({title:get(r,"title"), author:get(r,"author"), extra:get(r,"additional authors"), shelf:get(r,"exclusive shelf").toLowerCase(),
+    isbn:(get(r,"isbn13")||get(r,"isbn")).replace(/[^0-9Xx]/g,""), pages:+get(r,"number of pages")||"", year:+get(r,"original publication year")||+get(r,"year published")||"", fmt:get(r,"binding"), gid:get(r,"book id")})).filter(r=>r.title);
+  const rowsTR=all.filter(r=>r.shelf==="to-read");
+  if(!rowsTR.length){ toast(all.length?"Hittade inga böcker på Want to Read i filen.":"Hittade inga böcker i filen."); return; }
+  S.gw={rows:rowsTR}; toast(rowsTR.length+" böcker från Want to Read inlästa. Jämförelsen ligger i Inkorgen."); location.hash="#stada"; render(); }
+function gwTitle(t){ return String(t).replace(/\s*\([^)]*#\s*[\d.]+\)\s*$/,"").trim(); }   // "Title (Series, #2)" -> "Title"
+function gwGroups(){ const G=S.gw; if(!G) return null; const add=[], done=[], seen=new Set();
+  for(const r0 of G.rows){ if(GW_AUDIO.test(r0.fmt||"")) continue; const r={...r0, title:gwTitle(r0.title)}; const b=lwFind(r);
+    if(b){ if(["read","dnf"].includes(phase(b)) && !seen.has(b.id)){ seen.add(b.id); done.push(b); } continue; }
+    const key=lwMain(r.title)+"|"+norm(r.author); if((S.gwDone||new Set()).has(key) || add.some(x=>x.key===key) || (S.cleanIgnore||{})["gw:"+key]) continue;
+    add.push({k:"gwa:"+key, key, r, near:lwNear(r)}); }
+  return {add, done}; }
+function gwAsk(){ const g=gwGroups(); return g?g.add.length:0; }
+function gwSection(){ const g=gwGroups(); if(!g) return "";
+  const head=`<div class="sec-h"><h3>Goodreads Want to Read</h3><span class="row" style="gap:8px"><span class="muted small">${S.gw.rows.length} i filen</span><button class="btn small" data-act="gwclose">Stäng</button></span></div>`;
+  const doneTxt=g.done.length?`<details style="margin-top:10px"><summary class="small">Läst eller bortvald här, men kvar på Want to Read i Goodreads (${g.done.length})</summary><p class="muted small" style="margin:4px 0">Flytta dem i Goodreads om du vill. Appen ändrar inget här.</p>${g.done.map(b=>`<div class="small" style="padding:3px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink" data-book="${esc(b.id)}" style="text-align:left">${esc(b.title)}</button> <span class="muted">${esc(b.author||"")} · ${esc(lwPh(b))}</span></div>`).join("")}</details>`:"";
+  if(!g.add.length) return `<div class="card">${head}<p class="muted small" style="margin:0">Allt på Want to Read finns redan i appen.</p>${doneTxt}</div>`;
+  return `<div class="card">${head}<p class="muted small" style="margin:0 0 6px">Inte på din lista (${g.add.length}). Läggs till bland Att läsa med sidantal, år och ISBN från Goodreads. Omslag letas upp som vanligt.</p>
+    ${g.add.map(x=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(x.r.title)} <span class="muted small">${esc(x.r.author)}${x.r.year?" · "+esc(x.r.year):""}</span>${x.near?`<br><span class="small" style="color:var(--warn)">Kanske samma som <button type="button" class="alink" data-book="${esc(x.near.id)}">${esc(x.near.title)}</button>, ${esc(x.near.author||"")} (${esc(lwPh(x.near))})</span>`:""}</span>${x.near?`<button class="chip" data-ignore="${esc("gw:"+x.key)}" title="Visas inte igen">Samma bok</button>`:""}<button class="chip" data-lw="${esc(x.k)}">Lägg till</button></div>`).join("")}${doneTxt}</div>`; }
+async function gwApply(X){ const g=gwGroups(); if(!g) return {n:0,fail:false}; let n=0, fail=false;
+  for(const x of g.add){ if(!X[x.k]) continue; const r=x.r; const like=S.books.find(b=>authorKey(b.author)===authorKey(r.author));
+    const item={kind:"bok", title:r.title, author:r.author, gender:(like&&like.gender)||"", lang:"", origLang:(like&&like.origLang)||"", year:r.year||"", pages:r.pages||"", status:"", source:"", format:"", started:"", read:"", due:"", comment:"", series:"", num:"", rating:0, extra:{}, genres:(like&&like.genres)||[], ratingForm:{}, moreAuthor:0, added:todayISO(), libby:"", loaned:"", release:"",
+      ...(r.isbn?{isbn:r.isbn}:{})};
+    try{ await putItem("books", uid("b"), item); (S.gwDone ||= new Set()).add(x.key); n++; }catch(_){ fail=true; } }
   return {n,fail}; }
 function noOwnSection(){ const l=noOwnAsk(); if(!l.length) return "";
   return `<div class="card"><div class="sec-h"><h3>Prisnoveller utan egen utgåva?</h3><span class="muted small">${l.length}</span></div>
@@ -3739,6 +3773,7 @@ document.addEventListener("change", e=>{
   if(id==="restoreFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(restorePrepare); return; }
   if(e.target.dataset && e.target.dataset.restore!=null && S.restore){ S.restore.rows[+e.target.dataset.restore].checked=e.target.checked; render(); return; }
   if(id==="lwFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(lwRead); e.target.value=""; return; }
+  if(id==="gwFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(gwRead); e.target.value=""; return; }
   if(id==="importFile" && e.target.files && e.target.files[0]){ e.target.files[0].text().then(importData); return; }
   if(id==="grFrom"){ S.grFrom=e.target.value||""; const bt=$("#grNewBtn"); if(bt) bt.textContent="Nya ("+grExportRows(e.target.value||null).length+")"; return; }
   if(id==="statYear"){ if(e.target.value==="all") S.statScope="all"; else { S.statYear=+e.target.value; S.statScope="year"; } S.statDrill=null; render(); }
@@ -3951,6 +3986,7 @@ document.addEventListener("click", async e=>{
       case "sheetfile": sheetDownload(); return;
       case "grexport": grExport(!!d.full); return;
       case "lwpaste": { const v=($("#lwText")||{}).value||S.lwText||""; if(v.trim()){ S.lwText=""; lwRead(v); } return; }
+      case "gwclose": S.gw=null; S.ibx=Object.fromEntries(Object.entries(S.ibx||{}).filter(([k])=>!k.startsWith("gwa:")&&!k.startsWith("ig:gw:"))); render(); return;
       case "lwclose": S.lw=null; S.ibx=Object.fromEntries(Object.entries(S.ibx||{}).filter(([k])=>!k.startsWith("lw"))); render(); return;
       case "importtext": { const t=$("#importText"); if(t && t.value.trim()) importData(t.value.trim()); return; }
       case "isbn": isbnLookup(); return;
