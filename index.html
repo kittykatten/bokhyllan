@@ -426,7 +426,7 @@ function releaseText(b){ const r=relDate(b); if(!/^\d{4}-\d{2}-\d{2}$/.test(r)) 
   const d=daysUntil(r); return d>1?`Släpps om ${d} dagar (${fmtDate(r)})`:d===1?"Släpps imorgon!":d===0?"Släpps idag!":"Släpptes "+fmtDate(r); }
 // Time to read the whole list: unread pages (missing page counts get the average) / pages read per day over the last 12 full months.
 function listEstimate(){
-  const AM=authorMore(); const left=S.books.filter(b=>["tbr","reading"].includes(phase(b)));
+  const AM=authorMore(); const left=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && !isUnreleased(b));   // coming books count once they are out
   if(!left.length) return null;
   const known=left.filter(b=>+b.pages>0); const avg=known.length?known.reduce((s,b)=>s+ +b.pages,0)/known.length:350;
   const pages=Math.round(left.reduce((s,b)=>s+(+b.pages>0?+b.pages:avg),0));
@@ -438,6 +438,10 @@ function listEstimate(){
   return {n:left.length, pages, end:MON_SV_LONG[end.getMonth()]+" "+end.getFullYear(), text:"≈ "+[y?y+" år":"", m?m+" mån":""].filter(Boolean).join(" "), how:`${fmtN(pages)} sidor kvar (${left.length-known.length} böcker utan sidantal räknas som ${Math.round(avg)} sidor) delat med ${fmtN(Math.round(p12/12))} sidor per månad, som är ditt snitt de senaste 12 hela månaderna.`};
 }
 // The list as it was on a given day, and the estimate made from it (same method as listEstimate, pace = the 12 months before).
+// Not out yet on that day: a release date after it, "kommande", or only a year after it. Such books join the list when they come out.
+function unrelAt(b,dISO){ const r=relDate(b); if(r) return r>dISO; if(b.release==="kommande") return true; return +b.year>+String(dISO).slice(0,4); }
+// When a book joined the list: added, or its release if that came later.
+function listEntry(b){ const a=String(b.added||""), r=relDate(b); return r&&r>a?r:a; }
 function listAt(dISO){
   return S.books.filter(b=>{
     const dr=b.dropped&&b.dropped.date;
@@ -445,7 +449,7 @@ function listAt(dISO){
     if(dr && dr<=dISO) return false;
     const a=String(b.added||""); if(/^\d{4}-\d{2}-\d{2}$/.test(a) && a>dISO) return false;
     const reads=allReads(b); if(reads.some(x=>x<=dISO) && !(b.reread && !b.read && dISO>=todayISO())) return false;   // "läsa om" counts as on the list now
-    const rel=relDate(b); if(rel && rel>dISO) return false;
+    if(unrelAt(b,dISO)) return false;
     return true; });
 }
 function estimateAt(dISO){
@@ -461,7 +465,7 @@ function estimateAt(dISO){
 function listYearCard(sel){
   const today=todayISO(); const Y=+today.slice(0,4); if(sel>Y) return "";
   const from=sel+"-01-01", to=sel===Y?today:sel+"-12-31"; const inY=d=>d && d>=from && d<=to;
-  const added=S.books.filter(b=>inY(String(b.added||"")) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date)));
+  const added=S.books.filter(b=>!unrelAt(b,to) && inY(listEntry(b)) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date)));
   const read=S.books.filter(b=>allReads(b).some(inY));
   const removed=S.books.filter(b=>b.dropped && inY(b.dropped.date));
   const a=estimateAt(sel+"-01-01"), z=estimateAt(to);
@@ -477,7 +481,7 @@ function listYearCard(sel){
     ${row("Tillagda",(added.length?"+":"")+fmtN(added.length))}${row("Lästa",(read.length?"−":"")+fmtN(read.length))}${row("Borttagna",(removed.length?"−":"")+fmtN(removed.length))}
     ${a&&z?`<div class="row" style="padding:10px 0 4px"><span class="grow">På listan</span><b style="font-variant-numeric:tabular-nums">${fmtN(a.n)} → ${fmtN(z.n)}</b><span class="small muted" style="margin-left:8px">${net>0?"+":net<0?"−":"±"}${fmtN(Math.abs(net))}</span></div>`:""}
     ${a&&z&&a.end&&z.end?`<div class="row" style="padding:4px 0"><span class="grow" style="white-space:nowrap">Beräknat klart</span><b style="white-space:nowrap">${esc(endShort(a))} → ${esc(endShort(z))}</b></div><div class="small" style="color:var(--accent);margin-top:2px">${shift==="oförändrat"?"Oförändrat sedan nyår":esc(shift.charAt(0).toUpperCase()+shift.slice(1))+(sel===Y?" än vid nyår":" än vid årets början")}</div>`:""}
-    <p class="muted small" style="margin:8px 0 0">Räknas från Tillagd, Läst klart och när böcker flyttades till Bortvalda.</p></div>`;
+    <p class="muted small" style="margin:8px 0 0">Räknas från Tillagd, Läst klart och när böcker flyttades till Bortvalda. Kommande böcker räknas först när de kommit ut.</p></div>`;
 }
 // Author preference: your direct answer (Inkorg) first, then the latest rating-form answer from Nov 2026 on overrides it. 10+ read = yes.
 const PREF_VAL={ja:5,kanske:3,nej:1};
@@ -737,6 +741,7 @@ function pickChunk(prefix){
   let i=ids.length; let id; do{ id=prefix+"_"+String(i++).padStart(2,"0"); }while(S.docs[id]); return id;
 }
 async function putItem(prefix, id, item, docId){
+  if(prefix==="books") item=addedRule(item);
   const clean = {...item}; delete clean.id; delete clean._doc;
   for(const k of Object.keys(clean)) if(clean[k]===undefined) delete clean[k];
   docId = docId || pickChunk(prefix);
@@ -746,6 +751,19 @@ async function putItem(prefix, id, item, docId){
   }catch(e){ dbFail(e); throw e; }
   return docId;
 }
+// A book that is not out yet has no Tillagd: it joins the list on its release day, which then becomes Tillagd.
+// Not out yet: a release date after today, release "kommande", or only a year after this one. Read or started books are left alone.
+function notOutYet(b){ const r=String(b.release||""); if(/^\d{4}-\d{2}-\d{2}$/.test(r)) return r>todayISO(); return r==="kommande" || +b.year>new Date().getFullYear(); }
+function addedRule(b){ if(!b || b.read || b.started || (b.dropped&&b.dropped.date)) return b; const r=String(b.release||""), iso=/^\d{4}-\d{2}-\d{2}$/.test(r);
+  if(notOutYet(b)) return (b.added||"")===(iso?r:"")?b:{...b, added:iso?r:""};
+  if(!b.added) return {...b, added:iso&&r<=todayISO()?r:todayISO()};
+  return b; }
+// Once per app open: unread books get the rule above (coming books lose Tillagd; released ones without Tillagd get their release day).
+async function syncAdded(){ if(!S.db || !S.loaded || S.isOwner===false) return; const patches={};
+  S.books.forEach(b=>{ if(phase(b)!=="tbr") return;
+    if(!b.release && /^\d{4}-\d{2}-\d{2}$/.test(String(b.added||"")) && b.added>todayISO()){ patches[b.id]={release:b.added}; return; }   // an old way of writing the release day
+    const n=addedRule(b); if(n!==b && (n.added||"")!==(b.added||"")) patches[b.id]={added:n.added}; });
+  if(Object.keys(patches).length && await batchUpdate(patches)) Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); }
 async function removeItem(id, docId){
   try{ await queued(docId, ()=>S.db.doc("lib/"+docId).update({items:{[id]:null}})); }
   catch(e){ dbFail(e); throw e; }
@@ -1889,7 +1907,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.2 (b129)";
+const APP_VERSION = "v1.10.3 (b132)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2294,7 +2312,7 @@ async function checkReleases(){
   const cs=S.docs.cleanState||{}; const chk=cs.relChecked||{}; const today=todayISO();
   if(cs.relFail===today && !jobsManual) return;   // Google Books said no earlier today: try again tomorrow instead of every time the app opens
   relRun=true; const ISO=/^\d{4}-\d{2}-\d{2}$/;
-  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ((ISO.test(b.release||"") && b.release>today) || b.release==="kommande") && !b.relManual && !isPlaceholderTitle(b.title) && (jobsManual || !chk[b.id] || chk[b.id]<today)).slice(0,40);
+  const todo=S.books.filter(b=>["tbr","reading"].includes(phase(b)) && ((ISO.test(b.release||"") && b.release>today) || (!ISO.test(b.release||"") && notOutYet(b))) && !b.relManual && !isPlaceholderTitle(b.title) && (jobsManual || !chk[b.id] || chk[b.id]<today)).slice(0,40);
   const checked={}, changed={}, patches={}; S.relProgress={done:0, total:todo.length};
   for(const b of todo){ S.relProgress.done++; const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop());
     let date="";
@@ -2303,7 +2321,7 @@ async function checkReleases(){
         .map(v=>String(v.publishedDate||"")).filter(x=>ISO.test(x) && x>=addDaysISO(today,-60)).sort();
       date=ds[0]||""; }catch(_){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relFail:today})); (S.docs.cleanState ||= {}).relFail=today; }catch(_){} break; }
     checked[b.id]=today;
-    if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release, to:date, date:today}; }
+    if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release || !b.added) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release||"", to:date, date:today}; }
     await wait(800); }
   if(Object.keys(patches).length && await batchUpdate(patches)) Object.entries(patches).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); });
   if(Object.keys(checked).length){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relChecked:checked, ...(Object.keys(changed).length?{relChanged:changed}:{})})); }catch(_){}
@@ -2314,7 +2332,7 @@ function relChangedList(){ const C=(S.docs.cleanState||{}).relChanged||{}; const
   return Object.entries(C).map(([id,c])=>({id, ...c, b:S.books.find(x=>x.id===id)})).filter(r=>r.b && !ign["rc:"+r.id+":"+r.to] && r.b.release===r.to).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv")); }
 function relChangedSec(sec){ const L=relChangedList(); if(!L.length) return ""; const X=S.ibx||{};
   return sec("relchg","Ändrade utgivningsdatum",L.length,`<p class="muted small" style="margin-top:0">Den dagliga sökningen hittade ett nytt utgivningsdatum (Google Books) och har ändrat det. Behåll eller ångra, och tryck Genomför.</p>`+L.map(r=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap">
-    <div class="grow"><b><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b> <span class="muted small">${esc(r.b.author||"")}</span><div class="small">${r.from==="kommande"?"Datum okänt":esc(shortDate(r.from))} → <b>${esc(shortDate(r.to))}</b></div></div>
+    <div class="grow"><b><button type="button" class="alink" data-book="${esc(r.id)}">${esc(r.b.title)}</button></b> <span class="muted small">${esc(r.b.author||"")}</span><div class="small">${!r.from||r.from==="kommande"?"Datum okänt":esc(shortDate(r.from))} → <b>${esc(shortDate(r.to))}</b></div></div>
     <button class="chip" data-ignore="rc:${esc(r.id)}:${esc(r.to)}">Behåll</button><button class="chip" data-act="rupick" data-id="${esc(r.id)}" aria-pressed="${!!X["ru:"+r.id]}">Ångra</button></div>`).join("")+ibxButton()); }
 
 // Missing information: looked up only when the field is empty. Year and cover are filled in; genre, gender and original language are suggestions.
@@ -2621,7 +2639,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
     else if(t==="no"){ const i=((S.docs.prizeInfo||{}).info||{})[id]||{}; const po=typeof PRIZE_PARTOF!=="undefined"&&PRIZE_PARTOF[id]; noOwn[id]={noOwn:!!v, ...(v&&po&&!i.partOf?{partOf:po}:{})}; n++; }
     else if(t==="if"){ const [bid,f]=id.split(":"); const F=((S.docs.cleanState||{}).infoFound||{})[bid]; const b=S.books.find(x=>x.id===bid); if(F && F[f] && b && !b[f]){ gpat[bid]={...(gpat[bid]||{}), [f]:F[f]}; n++; } }
     else if(t==="ph"){ const F=((S.docs.cleanState||{}).phFound||{})[id]; const b=S.books.find(x=>x.id===id); if(F && b && isPlaceholderTitle(b.title)){ gpat[id]={...(gpat[id]||{}), title:F.title, ...(F.release&&!relDate(b)?{release:F.release}:{}), ...(F.year&&!b.year?{year:+F.year}:{}), coverTried:"", pagesTried:"", yearTried:""}; n++; } }
-    else if(t==="ru"){ const C=((S.docs.cleanState||{}).relChanged||{})[id]; const b=S.books.find(x=>x.id===id); if(C && b){ gpat[id]={...(gpat[id]||{}), release:C.from, relManual:true, ...(b.added===b.release?{added:C.from}:{})}; ign.push("rc:"+id+":"+C.to); n++; } }
+    else if(t==="ru"){ const C=((S.docs.cleanState||{}).relChanged||{})[id]; const b=S.books.find(x=>x.id===id); if(C && b){ gpat[id]={...(gpat[id]||{}), release:C.from||"", relManual:true, ...(b.added===b.release?{added:/^\d{4}-\d{2}-\d{2}$/.test(C.from||"")?C.from:""}:{})}; ign.push("rc:"+id+":"+C.to); n++; } }
     else if(t==="sp"){ const [bid,f]=id.split(":"); const fx=SPELL_FIX.find(x=>x[0]===bid&&x[1]===f); const b=S.books.find(x=>x.id===bid); if(fx && b && String(b[f]||"").trim()===fx[2]){ gpat[bid]={...(gpat[bid]||{}), [f]:fx[3]}; n++; } }
     else if(t==="gs" && Array.isArray(v) && v.length){ const b=S.books.find(x=>x.id===id); if(b) gpat[id]={...(gpat[id]||{}), genres:[...new Set(v)], fakta:v.includes("Facklitteratur")}; n++; } }
   if(Object.keys(gpat).length){ if(await batchUpdate(gpat)) Object.entries(gpat).forEach(([id,pt])=>{ const b=S.books.find(x=>x.id===id); if(b) Object.assign(b,pt); }); else fail=true; }
@@ -4113,7 +4131,7 @@ function startData(){
     if(!snap.metadata.fromCache){ S.loaded=true; clearTimeout(timer); }
     else if(Object.keys(docs).length) S.loaded=true;
     // Local one-off fixes run once per app open. The searches run once a day (cleanState.jobsDay), or when you press Sök allt nu.
-    if(S.loaded){ maybeEnrich(); if(!jobsStarted){ jobsStarted=true; setTimeout(applyGrCovers, 5000); setTimeout(applyPrizeGr, 3000); setTimeout(planPotOnce, 2500); setTimeout(fakeCoverOnce, 3500); setTimeout(fixGenreNames, 4000);
+    if(S.loaded){ maybeEnrich(); if(!jobsStarted){ jobsStarted=true; setTimeout(applyGrCovers, 5000); setTimeout(syncAdded, 2000); setTimeout(applyPrizeGr, 3000); setTimeout(planPotOnce, 2500); setTimeout(fakeCoverOnce, 3500); setTimeout(fixGenreNames, 4000);
       const cs0=S.docs.cleanState||{}; if(cs0.jobsDay!==todayISO() && S.isOwner!==false) startJobs(false); if(!(cs0.weekDone>=thisMonday()) && S.isOwner!==false) setTimeout(()=>runWeekly(false), 45000); } }
     if(S.edit && S.edit.id){ const fresh=S.books.find(b=>b.id===S.edit.id); if(fresh) S.edit._doc=fresh._doc; }
     render();

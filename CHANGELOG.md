@@ -4,6 +4,12 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.10.3 – 15 december 2026
+
+- Kommande böcker har ingen Tillagd: de kommer in på listan på utgivningsdagen, som då blir Tillagd. Gäller även befintliga böcker (rättas när appen öppnas). Lästa och påbörjade böcker rörs inte.
+- Listan 2026 och uppskattningen på startsidan räknar kommande böcker först när de kommit ut, även de med bara år eller kommande.
+- Den dagliga datumsökningen letar datum även för kommande böcker med bara år (t.ex. från Goodreads Want to Read).
+
 ## v1.10.2 – 15 december 2026
 
 - Knappen Tillgång under Saknade uppgifter är borttagen. Den räknade böcker som har bibliotek från arkets Källa och Status, och böcker helt utan tillgång står redan under Tillgång att se över.
