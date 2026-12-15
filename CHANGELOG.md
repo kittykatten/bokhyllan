@@ -4,6 +4,28 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.10 – 15 december 2026
+
+**Sökningarna**
+- Sökningarna startade om vid varje sparning och kunde gå hela tiden. Nu finns två körningar: **Varje dag** (nya böcker, utgivningsdatum och det som saknas) och **Varje vecka** (luckor i serier, Hugo och Nebula), var sin med Kör nu i Inkorgen. En manuell körning flyttar inte schemat.
+- Svarar inte Google Books eller Wikidata väntar sökningen till nästa dag i stället för att börja om varje gång appen öppnas.
+- Författare känns igen oavsett hur initialerna skrivs (TJ Klune = T. J. Klune = T.J. Klune).
+- Visa träffarna: vad den senaste sökningen efter nya böcker hittade och varför de inte hamnade i Inkorgen.
+
+**Inkorgen**
+- Siffran på Inkorg-fliken och notisen på startsidan syns igen (räknades fel sedan v1.9).
+- Saknade uppgifter har en knapp för Tillgång (olästa utan bibliotek, utom de som står under Tillgång att se över). Lista till Goodreads heter Lista för Claude och ligger där. Saknar sidantal under Att titta på själv är borttagen (dubblett).
+- Inte utgiven än: böcker utan känt datum frågas inte om tillgång, syns under Kommande och får ett datum letat. Skriv kommande i Utgivningsdatum, eller klicka Inte utgiven än i Tillgång att se över.
+
+**Böcker**
+- Bara under Serier (under Flytta från listan): en oläst seriebok flyttas från listan till Serier som ej läst.
+- Börja läsa idag och Markera som läst idag är borttagna från bokkortet (görs från startsidan).
+
+**Import och export**
+- Uppdelad i fällbara grupper, stängda från början: Säkerhetskopia, Google Sheets, Goodreads och Libby.
+- Goodreads Want to Read: läs in exporten från Goodreads, så jämförs Want to Read med listan. Det som saknas hamnar i Inkorgen med Lägg till och Samma bok. Ljudböcker hoppas över.
+- Omslag från Lista för Claude läggs in en omgång i taget, bara där omslag saknas.
+
 ## v1.9.1 – 12 december 2026
 
 - Libby-märket (📚/🔔) räknas fram från Tillgång: ett bibliotek med Finns, I kö eller Lånad ger 📚, bara Notify ger 🔔. Tas biblioteket bort försvinner märket. Libby-filtret och förslagen räknar likadant.
