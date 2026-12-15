@@ -995,25 +995,28 @@ async function restoreApply(){
   if(!Object.keys(patches).length){ toast("Inget valt."); return; }
   if(await batchUpdate(patches)){ toast(Object.keys(patches).length+" böcker återställda."); S.restore=null; render(); }
 }
-function importView(){
-  const st=S.importing; const has=S.books.length>0;
-  return `<div class="card" style="display:flex;flex-direction:column;gap:12px">
-    <h2 style="font-size:22px">${has?"Import och export":"Välkommen till nya Bokhyllan"}</h2>
-    ${has?"":`<p style="margin:0;max-width:62ch">Läs in exportfilen från gamla Bokhyllan, så flyttas alla dina böcker, planer, serier och betyg hit. Gör så här: öppna gamla Bokhyllan på claude.ai, gå till <b>Mer</b> och tryck på <b>Spara exportfil</b>. Välj sedan filen här nedanför.</p>`}
-    ${has?`<div><h3 style="font-size:17px">Säkerhetskopia</h3><p class="muted small" style="margin:4px 0 8px">Sparar allt som en fil på den här enheten. Spara den gärna då och då.</p><button class="btn primary" data-act="backup">Ladda ner säkerhetskopia</button></div>`:""}
-    ${has?sheetExportSection():""}
-    ${has?grExportSection():""}
-    ${has?`<div><h3 style="font-size:17px">Libby wish list</h3><p class="muted small" style="margin:4px 0 8px">I Libby: Tags → wishlist → Actions → Export. Välj <b>Spreadsheet (CSV)</b>, som sparas som en fil, och läs in den här. Eller välj Data (JSON), markera allt som visas, kopiera och klistra in nedanför. Listan jämförs med din och förslagen hamnar i Inkorgen. Inget av det sparas.</p><input type="file" id="lwFile" accept=".csv,.json,text/csv,application/json">
-      <textarea id="lwText" rows="3" style="width:100%;margin-top:8px" placeholder="… eller klistra in listan här">${esc(S.lwText||"")}</textarea><button class="btn" data-act="lwpaste" style="margin-top:6px">Jämför inklistrad lista</button></div>`:""}
-    ${has?`<div><h3 style="font-size:17px">Goodreads Want to Read</h3><p class="muted small" style="margin:4px 0 8px">På goodreads.com: My Books → Import and export → Export Library. Läs in filen här. Böckerna på Want to Read jämförs med din lista och de som saknas hamnar i Inkorgen. Ljudböcker hoppas över. Inget sparas förrän du trycker Genomför.</p><input type="file" id="gwFile" accept=".csv,text/csv"></div>`:""}
-    ${has?restoreSection():""}
-    <div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
+// Import och export: one collapsible card per service, closed until you open it; the open ones stay open while the page redraws.
+function ioGroup(k,title,sub,parts){ const open=(S.ioOpen||{})[k];
+  return `<details class="card" data-iogrp="${k}" ${open?"open":""} style="padding:0"><summary style="cursor:pointer;padding:14px 16px;list-style:revert"><b style="font-size:17px">${esc(title)}</b> <span class="muted small">${esc(sub)}</span></summary>
+    <div style="display:flex;flex-direction:column;gap:16px;padding:0 16px 16px">${parts.filter(Boolean).join("").replace(/<h3 style="font-size:17px">([\s\S]*?)<\/h3>/g,'<h4 style="font-size:15px;margin:0">$1</h4>')}</div></details>`; }
+function ioFile(){ const has=S.books.length>0;
+  return `<div><h3 style="font-size:17px">${has?"Läs in från fil":"Läs in exportfilen"}</h3>
       ${has?`<p class="notice err" style="margin:6px 0">Att läsa in en fil ersätter allt som finns i appen nu.</p>`:""}
       <div class="row" style="margin-top:8px"><input type="file" id="importFile" accept=".json,application/json"></div>
       <details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">Eller klistra in data (om du valde Kopiera all data)</summary>
         <textarea id="importText" rows="4" style="width:100%;margin-top:6px" placeholder="Klistra in här"></textarea>
         <button class="btn" data-act="importtext" style="margin-top:6px">Läs in inklistrad data</button></details>
-    </div>
+    </div>`; }
+function importView(){
+  const st=S.importing; const has=S.books.length>0;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="font-size:22px">${has?"Import och export":"Välkommen till nya Bokhyllan"}</h2>
+    ${has?"":`<p style="margin:0;max-width:62ch">Läs in exportfilen från gamla Bokhyllan, så flyttas alla dina böcker, planer, serier och betyg hit. Gör så här: öppna gamla Bokhyllan på claude.ai, gå till <b>Mer</b> och tryck på <b>Spara exportfil</b>. Välj sedan filen här nedanför.</p>`}
+    ${has?ioGroup("backup","Säkerhetskopia","Spara allt som en fil, återställ eller läs in",[`<div><h3 style="font-size:17px">Ladda ner</h3><p class="muted small" style="margin:4px 0 8px">Sparar allt som en fil på den här enheten. Spara den gärna då och då.</p><button class="btn primary" data-act="backup">Ladda ner säkerhetskopia</button></div>`, restoreSection(), ioFile()]):ioFile()}
+    ${has?ioGroup("sheet","Google Sheets","Hela listan som fil till arket (TBR)",[sheetExportSection()]):""}
+    ${has?ioGroup("gr","Goodreads","Lästa böcker till Goodreads, Want to Read jämförs med listan",[grExportSection(), `<div><h3 style="font-size:17px">Goodreads Want to Read</h3><p class="muted small" style="margin:4px 0 8px">På goodreads.com: My Books → Import and export → Export Library. Läs in filen här. Böckerna på Want to Read jämförs med din lista och de som saknas hamnar i Inkorgen. Ljudböcker hoppas över. Inget sparas förrän du trycker Genomför.</p><input type="file" id="gwFile" accept=".csv,text/csv"></div>`]):""}
+    ${has?ioGroup("libby","Libby","Wish list jämförs med listan",[`<div><h3 style="font-size:17px">Libby wish list</h3><p class="muted small" style="margin:4px 0 8px">I Libby: Tags → wishlist → Actions → Export. Välj <b>Spreadsheet (CSV)</b>, som sparas som en fil, och läs in den här. Eller välj Data (JSON), markera allt som visas, kopiera och klistra in nedanför. Listan jämförs med din och förslagen hamnar i Inkorgen. Inget av det sparas.</p><input type="file" id="lwFile" accept=".csv,.json,text/csv,application/json">
+      <textarea id="lwText" rows="3" style="width:100%;margin-top:8px" placeholder="… eller klistra in listan här">${esc(S.lwText||"")}</textarea><button class="btn" data-act="lwpaste" style="margin-top:6px">Jämför inklistrad lista</button></div>`]):""}
     ${st&&st.err?notice(st.err,true):""}
     ${st&&!st.err?`<p class="notice" style="margin:0">${esc(st.step)}</p>`:""}
     ${has?`<a class="btn" href="#mer" style="text-decoration:none;align-self:flex-start">Tillbaka</a>`:""}
@@ -1867,7 +1870,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.9.1 beta (b114)";
+const APP_VERSION = "v1.9.1 beta (b115)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+newBookList().length+backlogAsk().length+avReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3757,7 +3760,8 @@ document.addEventListener("drop", async e=>{ if(!dragInfo) return; const t=e.tar
   if(t.dataset.drop==="month"){ const k=t.dataset.planmonth; try{ await movePlan(info.title,k); toast(info.title+" flyttad till "+planLabel(k)+"."); }catch(_){} }
   if(t.dataset.drop==="reading" && info.id){ const b=S.books.find(x=>x.id===info.id); if(b && !b.started) await startReading(b); }
 });
-document.addEventListener("toggle", e=>{ if(e.target.matches && e.target.matches("[data-moreopen]")) S.moreOpen=e.target.open;
+document.addEventListener("toggle", e=>{ if(e.target.matches && e.target.matches("[data-iogrp]")) (S.ioOpen ||= {})[e.target.dataset.iogrp]=e.target.open;
+  if(e.target.matches && e.target.matches("[data-moreopen]")) S.moreOpen=e.target.open;
   if(e.target.matches && e.target.matches("[data-goalopen]") && S.goalOpen!==e.target.open){ S.goalOpen=e.target.open; try{ localStorage.setItem("goalOpen",S.goalOpen?"1":""); }catch(_){} const m=e.target.querySelector("summary [aria-hidden]"); if(m) m.textContent=S.goalOpen?"▴":"▾"; } }, true);
 document.addEventListener("change", e=>{
   const id=e.target.id;
