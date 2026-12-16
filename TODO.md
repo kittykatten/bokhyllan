@@ -16,6 +16,7 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
 
 ## Senare
+- Inkorgen, raderna Varje dag och Varje vecka: ”senast klar 15 dec” och ”senast 15 dec” låter som en deadline. Byt till ”kördes senast 15 dec” på båda raderna (Kitty 16 dec 2026). Lägg i betan.
 - Hugo och Nebula 2027: när de är utdelade (påminnelse 6 september 2027) frågar Claude om de också ska gå direkt, och vad "direkt" ska betyda för dem.
 - Goodreads Choice 2027 (påminnelse 6 december 2027): Claude hämtar plats 1–3 per kategori och lägger dem i Inkorgen på samma sätt som 2026 (sektionen Nya i Goodreads Choice). Kitty 4 dec 2026: får släppas direkt till den vanliga appen utan att gå via betan.
 - Testa export i samma format som TBR-fliken i arket (samma kolumner och ordning), så att listan kan klistras in där vid behov.
