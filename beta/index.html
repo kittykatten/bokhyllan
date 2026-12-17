@@ -1908,7 +1908,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.3 beta (b143)";
+const APP_VERSION = "v1.10.3 beta (b144)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3249,7 +3249,6 @@ function lhGroups(){ if(S.lh===undefined){ S.lh=null; try{ const j=JSON.parse(lo
     if(src && S.libs.some(l=>norm(l.name)===norm(src)) && libsUsed.length && !libsUsed.some(l=>norm(l)===norm(src))) why.push("Källa "+src+", men lånad på "+libsUsed.join(", "));
     else if(src && ["Köpt","Lokal fil","Lånad","Annat"].includes(src) && libsUsed.length) why.push("Källa "+(src==="Lånad"?"Lånad (fysisk bok)":src)+", men lånad i Libby på "+libsUsed.join(", "));
     if(fmt.toLowerCase()==="bok" && before.length && !(src && ["Köpt","Lånad","Annat"].includes(src))) why.push("Format Fysisk bok, men lånad som e-bok i Libby");
-    if(rd && !loan && /^\d{4}/.test(rd)) why.push("Läst "+fmtDate(rd)+", men första lånet är "+fmtDate(loans[0].date)+". Omläsning?");
     const ck="lhc:"+b.id; const fix=src && loan && lhLib(loan) && norm(src)!==norm(lhLib(loan)) && fmt.toLowerCase()!=="bok" ? lhLib(loan) : "";
     if(why.length && !ign[ck]) conflict.push({b,loans,why,ck,fix,loan});
     if((!src || !fmt) && fmt.toLowerCase()!=="bok" && loan && lhLib(loan)) fill.push({b,loans,loan,lib:lhLib(loan), k:"lhf:"+b.id}); }
