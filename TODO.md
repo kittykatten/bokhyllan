@@ -17,6 +17,7 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Datum från arket**: till och med september 2023 betyder den 1:a i månaden bara "den månaden", och 2015 och tidigare bara "det året". Från oktober 2023 är datumen exakta. Regeln finns på ett enda ställe i koden (`datePrec`/`dateEnd`) och ska användas överallt där datum visas eller jämförs (visning, statistik, takt, Libby-jämförelsen). Jämför aldrig ett sådant datum som en exakt dag.
 
 ## Senare
+- Följer med nästa release (finns i betan b133–b146, Kitty 17 dec 2026): datumregeln på ett ställe (`datePrec`/`dateEnd`), Lästa utan format eller källa, Libby lånehistorik, bättre titel- och namnmatchning (The/A/An, ð) mot Goodreads och Libby.
 - Inkorgen, raderna Varje dag och Varje vecka: ”senast klar 15 dec” och ”senast 15 dec” låter som en deadline. Byt till ”kördes senast 15 dec” på båda raderna (Kitty 16 dec 2026). Lägg i betan.
 - Hugo och Nebula 2027: när de är utdelade (påminnelse 6 september 2027) frågar Claude om de också ska gå direkt, och vad "direkt" ska betyda för dem.
 - Goodreads Choice 2027 (påminnelse 6 december 2027): Claude hämtar plats 1–3 per kategori och lägger dem i Inkorgen på samma sätt som 2026 (sektionen Nya i Goodreads Choice). Kitty 4 dec 2026: får släppas direkt till den vanliga appen utan att gå via betan.
