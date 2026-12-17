@@ -1908,7 +1908,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.3 beta (b140)";
+const APP_VERSION = "v1.10.3 beta (b141)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2194,7 +2194,8 @@ function readSrcSec(sec){ const sg=rsSug(); const L=readSrcReview(sg); if(!L.len
   const intro=`<p class="muted small" style="margin-top:0">Böcker lästa ${RS_FROM} och framåt där format eller källa saknas. Klicka i hur du läste dem och tryck Genomför. Bara det som saknas fylls i. Böcker du inte väljer något för lämnas orörda.</p>`
     +(nS?`<p class="small" style="margin:0 0 6px">${nS} ${nS===1?"bok har":"böcker har"} ett förslag från din lånehistorik i Libby (lånet närmast före läsdatumet). <button class="chip" data-act="rsall">Välj alla förslag</button></p>`
       :S.lh?`<p class="muted small" style="margin:0 0 6px">Lånehistoriken från Libby är inläst (${S.lh.rows.length} lån), men inget lån passar de här böckerna.</p>`:`<p class="muted small" style="margin:0 0 6px">Läs in lånehistoriken från Libby under Mer → Import och export, så föreslås biblioteket där det finns ett lån.</p>`);
-  return sec("readsrc","Lästa utan format eller källa",L.length,intro+btn+L.map(b=>{ const d=D[b.id]||"";
+  const nO=L.length-nS; const allNo=nO?`<p class="small" style="margin:0 0 6px"><button class="chip" data-act="rshideall">${nS?"Vet inte för alla utan förslag ("+nO+")":"Vet inte för alla ("+nO+")"}</button> <span class="muted">De visas inte igen och källan förblir tom.</span></p>`:"";
+  return sec("readsrc","Lästa utan format eller källa",L.length,intro+allNo+btn+L.map(b=>{ const d=D[b.id]||"";
     const x=sg.get(b.id); let fits=rsFits(b); const src=String(b.source||"").trim(), f=rsFmt(b);
     if(x){ const k="lib:"+x.lib; fits=[...fits.filter(o=>o.id===k), ...fits.filter(o=>o.id!==k)]; }
     const has=[f?"Format: "+(f==="Bok"?"Fysisk bok":"EPUB"):"", src?"Källa: "+src:""].filter(Boolean).join(" · ")||"Varken format eller källa";
@@ -4122,6 +4123,7 @@ document.addEventListener("click", async e=>{
       case "avnone": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.none=!cur.none; if(cur.none){ cur.libs={}; cur.hide=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avunrel": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.unrel=!cur.unrel; if(cur.unrel){ cur.libs={}; cur.none=false; cur.hide=false; cur.own={}; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "rsall": { const D={...(S.rsDraft||{})}; const sg=rsSug(); for(const b of readSrcReview(sg)){ const x=sg.get(b.id); if(x && !D[b.id]) D[b.id]="lib:"+x.lib; } S.rsDraft=D; render(); return; }
+      case "rshideall": { const D={...(S.rsDraft||{})}; const sg=rsSug(); const L=readSrcReview(sg).filter(b=>!sg.has(b.id)); const on=L.length && L.every(b=>D[b.id]==="hide"); for(const b of L) D[b.id]=on?"":"hide"; S.rsDraft=D; render(); return; }
       case "rspick": { const D={...(S.rsDraft||{})}; D[d.id]=D[d.id]===d.v?"":d.v; S.rsDraft=D; render(); return; }
       case "avhide": { const D={...(S.avDraft||{})}; const cur={...(D[d.id]||{})}; cur.hide=!cur.hide; if(cur.hide){ cur.libs={}; cur.none=false; } D[d.id]=cur; S.avDraft=D; render(); return; }
       case "avapply": case "ibxapply": await inboxApply(); return;
