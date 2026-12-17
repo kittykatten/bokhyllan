@@ -320,10 +320,17 @@ function parseDate(s){
 }
 // Exact dates exist from September 2023. Before that, the 1st means "sometime that month";
 // in 2015 and earlier only the year is known.
+// Dates from the sheet: until exact days were kept (Sept 2023), the 1st means "that month", and 2015 and earlier "that year".
+// Use datePrec/dateEnd wherever dates are shown or compared; never compare such a date as an exact day.
+const EXACT_FROM="2023-10-01";
+function datePrec(iso){ const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return /^\d{4}$/.test(String(iso||""))?"year":"";
+  if(m[3]==="01" && iso<EXACT_FROM) return +m[1]<=2015?"year":"month"; return "day"; }
+function dateEnd(iso){ const p=datePrec(iso), y=String(iso).slice(0,4); if(p==="year") return y+"-12-31";
+  if(p==="month"){ const mo=+String(iso).slice(5,7); return y+"-"+String(mo).padStart(2,"0")+"-"+String(new Date(+y, mo, 0).getDate()).padStart(2,"0"); } return String(iso||""); }
 function fmtDate(iso){
   if(!iso) return ""; const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if(!m) return iso;
-  if(m[3]==="01" && iso<"2023-10-01"){ if(+m[1]<=2015) return m[1]; return MON_SV[+m[2]-1]+" "+m[1]; }
+  if(!m) return iso; const p=datePrec(iso);
+  if(p==="year") return m[1]; if(p==="month") return MON_SV[+m[2]-1]+" "+m[1];
   return (+m[3])+" "+MON_SV[+m[2]-1]+" "+m[1];
 }
 function parseLooseDate(v){ v=String(v||"").trim(); let m;
@@ -1698,7 +1705,7 @@ function goalTargets(Y){ return GOALS[Y] || (S.goalPreview ? GOALS[Y+1] : null);
 // Pages per day for books in one language (falls back to all languages). Used by Läser nu and the plan check.
 function paceFor(lang, excludeId){
   const ISO=/^\d{4}-\d{2}-\d{2}$/; const today=todayISO(); const dd=(a,c)=>Math.round((new Date(c+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);
-  const exact=S.books.filter(x=>x.id!==excludeId && ISO.test(x.started||"") && ISO.test(x.read||"") && x.read>=x.started && x.started>"2023-09-01" && +x.pages>0);
+  const exact=S.books.filter(x=>x.id!==excludeId && ISO.test(x.started||"") && ISO.test(x.read||"") && x.read>=x.started && x.started>="2023-09-01" && datePrec(x.started)==="day" && +x.pages>0);
   const yearAgo=addDaysISO(today,-365); const L=langName(lang);
   let base=exact.filter(x=>langName(x.lang)===L && x.read>=yearAgo);
   if(base.length<5) base=exact.filter(x=>langName(x.lang)===L);
@@ -1908,7 +1915,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.3 beta (b145)";
+const APP_VERSION = "v1.10.3 beta (b146)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3235,9 +3242,9 @@ function lhRead(text){ const rows=lhParse(text); if(!rows){ toast("Filen kunde i
   if(!rows.length){ toast("Hittade inga lån i filen."); return; }
   const map={}; for(const r of rows) if(r.lib && !(r.lib in map)) map[r.lib]=lhGuess(r.lib);
   S.lh={rows, map}; lhSave(); toast(rows.length+" lån från Libby inlästa. Jämförelsen ligger i Inkorgen."); location.hash="#stada"; render(); }
-// Last day a read date can mean: through Sept 2023 the 1st means "that month" (2015 and earlier: "that year"), as in fmtDate.
+// Last day a read date can mean (see datePrec), plus three days for a loan started just after.
 function lhReadEnd(rd){ const m=String(rd||"").match(/^(\d{4})-(\d{2})-(\d{2})/); if(!m) return String(rd||"").slice(0,4)+"-12-31";
-  if(m[3]==="01" && rd<"2023-10-01"){ if(+m[1]<=2015) return m[1]+"-12-31"; const d=new Date(+m[1], +m[2], 0); return m[1]+"-"+m[2]+"-"+String(d.getDate()).padStart(2,"0"); }
+  if(datePrec(m[0])!=="day") return dateEnd(m[0]);
   return addDaysISO(m[0].slice(0,10),3); }
 function lhLib(r){ return (S.lh&&S.lh.map[r.lib])||""; }
 function lhSave(){ try{ if(S.lh) localStorage.setItem("bh_lh", JSON.stringify(S.lh)); else localStorage.removeItem("bh_lh"); }catch(_){} }
@@ -3556,7 +3563,7 @@ function statsView(){
   // Before Sep 2023 only the month is known, and Tillagd is month-based throughout: a date on the 1st is treated as "some day that month".
   // From the sheet: Började/Läst klart are exact from Sep 2023, Tillagd from Jan 2025 (before that, the 1st of the month).
   const DATES_FROM="2023-09-01", ADDED_FROM="2025-01-01", MONTHS_FROM=2016;
-  const exactDay=(d,kind)=>ISOd.test(d||"") && (kind==="added" ? d>=ADDED_FROM : d>=DATES_FROM && (d.slice(8)!=="01" || d>="2023-10-01"));
+  const exactDay=(d,kind)=>ISOd.test(d||"") && (kind==="added" ? d>=ADDED_FROM : d>=DATES_FROM && datePrec(d)==="day");
   const spanOk=b=>exactDay(b.started)&&exactDay(b.read)&&b.read>=b.started&&+b.pages>0;
   const listOk=b=>exactDay(b.added,"added")&&exactDay(b.read)&&b.read>=b.added;
   const listMonthOk=b=>ISOd.test(b.added||"")&&ISOd.test(b.read||"")&&+b.added.slice(0,4)>=MONTHS_FROM&&b.read>=b.added;

@@ -14,6 +14,7 @@ Se CHANGELOG för listan. Det som är bra att komma ihåg när något ska ändra
 - **Läsmål** står i koden (`GOALS`). Sidmålet = romanmålet × snitt sidor per roman tre år bakåt. Gröna mål: romaner och sidor i fas med året; övriga så länge de går att hinna (högst ett per månad resten av året = grön, högst två = gul, mer = röd).
 - **Överfull månad** (prick i Plan): olästa sidor i månaden jämförs med din takt i sidor per dag, per språk, från böcker med exakt start- och slutdatum sedan september 2023. Gul över 30 %, röd över 60 %.
 - **Statistikkortens ordning** sparas i `lib/settings` (`statOrder`).
+- **Datum från arket**: till och med september 2023 betyder den 1:a i månaden bara "den månaden", och 2015 och tidigare bara "det året". Från oktober 2023 är datumen exakta. Regeln finns på ett enda ställe i koden (`datePrec`/`dateEnd`) och ska användas överallt där datum visas eller jämförs (visning, statistik, takt, Libby-jämförelsen). Jämför aldrig ett sådant datum som en exakt dag.
 
 ## Senare
 - Inkorgen, raderna Varje dag och Varje vecka: ”senast klar 15 dec” och ”senast 15 dec” låter som en deadline. Byt till ”kördes senast 15 dec” på båda raderna (Kitty 16 dec 2026). Lägg i betan.
