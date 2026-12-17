@@ -1908,7 +1908,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.10.3 beta (b134)";
+const APP_VERSION = "v1.10.3 beta (b135)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3238,8 +3238,8 @@ function lhGroups(){ const H=S.lh; if(!H) return null; const by=new Map(), out=[
     const ck="lhc:"+b.id; if(why.length && !ign[ck]) conflict.push({b,loans,why,ck});
     if((!src || !fmt) && fmt.toLowerCase()!=="bok" && loan && lhLib(loan)) fill.push({b,loans,loan,lib:lhLib(loan), k:"lhf:"+b.id}); }
   const seen=new Set(); const notIn=out.filter(r=>{ const k=lwMain(r.title)+"|"+norm(r.author); if(seen.has(k)||lwSerFind(r)) return false; seen.add(k); return true; });
-  const T=(a,b)=>String(a.b.title).localeCompare(String(b.b.title),"sv");
-  return {unread:unread.sort(T), conflict:conflict.sort(T), fill:fill.sort((x,y)=>String(y.b.read).localeCompare(String(x.b.read))), notIn}; }
+  const A=(a,b)=>normSv(a.author).localeCompare(normSv(b.author),"sv") || normSv(a.title).localeCompare(normSv(b.title),"sv"); const T=(x,y)=>A(x.b,y.b);
+  return {unread:unread.sort(T), conflict:conflict.sort(T), fill:fill.sort(T), notIn:notIn.sort(A)}; }
 function lhAsk(){ const g=lhGroups(); return g?g.unread.length+g.conflict.length+g.fill.length:0; }
 function lhLoans(loans){ return loans.map(l=>esc(fmtDate(l.date))+(l.lib?" ("+esc(lhLib(l)||l.lib)+")":"")).join(", "); }
 function lhSection(){ const g=lhGroups(); if(!g) return ""; const H=S.lh; const libs=S.libs.map(l=>l.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"sv"));
