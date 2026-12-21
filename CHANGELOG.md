@@ -4,6 +4,19 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.11 – 21 december 2026
+
+**Inkorgen**
+- Ny sektion: Lästa utan format eller källa (läst 2020 och framåt). Klicka i hur du läste boken; bara tomma fält fylls i. Vet inte för alla döljer de som inte går att lösa.
+- Libby lånehistorik: läs in eller klistra in historiken från Libby (Shelf → Timeline → Export) under Import och export. Visar lånade böcker som är olästa i appen och uppgifter som säger emot ett lån före läsdatumet (med Ändra eller Stämmer). Lästa böcker utan källa får ett förslag på bibliotek. Historiken sparas i webbläsaren tills du trycker Stäng.
+- Bevakningen räknar bara nya träffar. Böcker du valt bort eller som redan finns visas inte längre som träffar.
+
+**Datum**
+- Till och med september 2023 betyder den 1:a i månaden hela månaden (2015 och tidigare hela året), överallt i appen: visning, statistik, takten i Plan och jämförelser.
+
+**Jämförelser med Goodreads och Libby**
+- Ett inledande The, A eller An räknas inte, och ð, þ, æ, ø och ß läses som d, th, ae, o och ss (Last Time I Lied = The Last Time I Lied, Sigurdardottir = Sigurðardóttir).
+
 ## v1.10.3 – 15 december 2026
 
 - Kommande böcker har ingen Tillagd: de kommer in på listan på utgivningsdagen, som då blir Tillagd. Gäller även befintliga böcker (rättas när appen öppnas). Lästa och påbörjade böcker rörs inte.
