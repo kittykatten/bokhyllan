@@ -1928,7 +1928,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.11.2 beta (b151)";
+const APP_VERSION = "v1.11.2 beta (b152)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3446,7 +3446,7 @@ function ratingBlock(b){
     ${QUESTIONS.map(([k,l,h,w])=>`<div class="q"><div class="lab"><b>${esc(l)}</b><span>${esc(h)}</span></div>
       <div class="seg" role="group" aria-label="${esc(l)}">${[1,2,3,4,5].map(v=>`<button type="button" data-q="${k}" data-v="${v}" aria-pressed="${+ans[k]===v}">${v}</button>`).join("")}<button type="button" data-q="${k}" data-v="0" aria-pressed="${!+ans[k]}" title="Ej relevant">–</button></div></div>`).join("")}
     ${!hasForm?`<div class="row" style="margin-top:10px"><span class="muted small">Eller sätt helt betyg direkt:</span><div class="rate">${[1,2,3,4,5].map(i=>`<button type="button" data-rate="${i}" class="${Math.round(b.rating||0)>=i?"on":""}" aria-label="${i} av 5">★</button>`).join("")}</div></div>`:""}
-    ${b.rating?`<button type="button" class="btn small" data-act="clearrating" style="margin-top:8px">Ta bort betyget</button>`:""}
+    ${(b.reads||[]).filter(r=>r&&+r.rating&&String(r.read)>=RATING_FROM).map(r=>`<p class="small" style="margin:10px 0 0"><span class="muted">Läst ${esc(fmtDate(r.read))}:</span> ${fmtRating(r.rating)} <span class="stars">${stars(r.rating)}</span>${r.ratingNote?` <span class="muted">· ${esc(r.ratingNote)}</span>`:""}</p>`).join("")}
     <label style="display:block;margin-top:10px"><b>Egna tankar</b> <span class="muted small">Räknas inte in i betyget.</span><textarea id="e_ratingNote" rows="2" style="width:100%;margin-top:4px" placeholder="T.ex. bra, men inte lika bra som …">${esc(b.ratingNote||"")}</textarea></label>
     <div class="q" style="margin-top:10px;border-top:1px solid var(--line)"><div class="lab"><b>Mer av ${esc(b.author||"författaren")}?</b><span>Hur troligt är det att du läser något mer av författaren? Räknas inte in i betyget.</span></div>
       <div class="seg" role="group" aria-label="Läsa mer av författaren">${[1,2,3,4,5].map(v=>`<button type="button" data-more="${v}" aria-pressed="${+b.moreAuthor===v}" title="${MORE_LABELS[v]}">${v}</button>`).join("")}<button type="button" data-more="0" aria-pressed="${!+b.moreAuthor}" title="Inte besvarat">–</button></div></div>
@@ -4012,7 +4012,7 @@ document.addEventListener("click", async e=>{
   if(!t) return;
   const d=t.dataset;
   if((d.act==="close-bg"||d.act==="choicebg"||d.act==="prizeclose-bg") && e.target!==t) return;
-  if(d.rate!=null){ readForm(); S.edit.rating=+d.rate; renderModal(); return; }
+  if(d.rate!=null){ readForm(); S.edit.rating=Math.round(+S.edit.rating||0)===+d.rate?0:+d.rate; renderModal(); return; }   // same star again: no rating
   if(d.q){ readForm(); const a={...(S.edit.ratingForm||{})}; a[d.q]=+d.v; S.edit.ratingForm=a; S.edit.rating=formScore(a); renderModal(); return; }
   if(d.genre){ readForm(); const g=new Set(S.edit.genres||[]); g.has(d.genre)?g.delete(d.genre):g.add(d.genre); S.edit.genres=GENRES.filter(x=>g.has(x)); renderModal(); return; }
   if(d.author){ S.authorName=d.author; S.authorF=""; S.authorBack=location.hash||"#bocker"; if(S.edit){ S.edit=null; S.confirmDel=false; renderModal(); } if(location.hash==="#forfattare") render(); else location.hash="#forfattare"; $("#main").scrollTop=0; return; }
@@ -4224,7 +4224,10 @@ document.addEventListener("click", async e=>{
         const rel=relDate(b); const entry={title:b.title, author:b.author||"", series:sr.name, num:sr.num||"", year:b.year||"", pages:b.pages||"", lang:b.lang||"", inList:false, read:false, comment:rel&&rel>todayISO()?"Släpps "+rel:"", src:"Listan"};
         (async()=>{ try{ await putItem("series", uid("s"), entry); await removeItem(b.id, b._doc); try{ await movePlan(b.title,""); }catch(_){} S.edit=null; S.confirmDel=false; renderModal(); toast(b.title+" ligger nu bara under Serier ("+sr.name+"). Lägg på listan där när det blir dags."); }catch(_){} })(); return; }
       case "undrop": { readForm(); const e=S.edit; e.dropped=null; if(e.status==="Gav upp") e.status=""; if(e.kind==="removed") e.kind="bok"; saveBook(false).then(()=>{ renderModal(); toast("Tillbaka bland Att läsa."); }); return; }
-      case "reread": { readForm(); const e=S.edit; e.reads=[...(e.reads||[]), {started:e.started||"", read:e.read}]; e.started=""; e.read=""; e.reread=true; saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
+      case "reread": { readForm(); const e=S.edit; const old={started:e.started||"", read:e.read};
+        // The rating belongs to that reading: it moves along with it, and the new reading starts without one. "Mer av författaren" stays.
+        if(+e.rating) Object.assign(old,{rating:+e.rating, ratingForm:e.ratingForm||{}}); if(e.ratingNote) old.ratingNote=e.ratingNote;
+        e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
       case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
       case "finish": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await finishBook(b); return; }
       case "del": S.confirmDel=true; readForm(); renderModal(); return;
