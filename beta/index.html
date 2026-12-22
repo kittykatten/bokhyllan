@@ -338,6 +338,10 @@ function parseLooseDate(v){ v=String(v||"").trim(); let m;
   if((m=v.match(/^(\d{4})-(\d{1,2})$/))) return m[1]+"-"+m[2].padStart(2,"0")+"-01";
   if((m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
   return ""; }
+// Every reading of a book as its own entry (same id). Earlier readings carry their own rating, and source/format when saved with them.
+function readings(b){ const out=(b.reads||[]).filter(r=>r&&r.read).map(r=>({...b, read:r.read, started:r.started||"", rating:+r.rating||0, ratingForm:r.ratingForm||{}, ratingNote:r.ratingNote||"",
+    ...(r.source!=null?{source:r.source}:{}), ...(r.format!=null?{format:r.format}:{}), _earlier:true}));
+  if(b.read) out.push(b); return out; }
 function allReads(b){ return [...(b.reads||[]).map(r=>r&&r.read), b.read].filter(Boolean).sort(); }
 function everRead(b){ return allReads(b).length>0; }
 function phase(b){
@@ -1928,7 +1932,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.11.2 beta (b152)";
+const APP_VERSION = "v1.11.2 beta (b153)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3555,7 +3559,8 @@ function statsView(){
   const years=Object.keys(books).map(Number).sort((a,b)=>a-b);
   const sel=S.statYear||Y;
   const sum=a=>(a||[]).reduce((s,x)=>s+x,0);
-  const readAll=S.books.filter(b=>phase(b)==="read");
+  // One entry per reading: a book read twice counts twice (as in the monthly charts and the goals).
+  const readAll=S.books.filter(b=>phase(b)!=="dnf").flatMap(readings);
   const readSel=readAll.filter(b=>String(b.read).startsWith(sel+"-"));
   const scope = S.statScope||"year"; const ALL=scope==="all";
   const rated=(ALL?readAll:readSel).filter(b=>ratingOf(b)); const avg=rated.length?(rated.reduce((s,b)=>s+ratingOf(b),0)/rated.length):0;
@@ -4227,6 +4232,7 @@ document.addEventListener("click", async e=>{
       case "reread": { readForm(); const e=S.edit; const old={started:e.started||"", read:e.read};
         // The rating belongs to that reading: it moves along with it, and the new reading starts without one. "Mer av författaren" stays.
         if(+e.rating) Object.assign(old,{rating:+e.rating, ratingForm:e.ratingForm||{}}); if(e.ratingNote) old.ratingNote=e.ratingNote;
+        if(e.source) old.source=e.source; if(e.format) old.format=e.format;
         e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
       case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
       case "finish": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await finishBook(b); return; }
