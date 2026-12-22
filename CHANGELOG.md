@@ -4,6 +4,19 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.12 – 22 december 2026
+
+**Betyg**
+- Ruta för egna tankar under Betyg (räknas inte in i betyget).
+- Knappen Ta bort betyget är borta: klicka på samma stjärna igen för att ta bort ett snabbbetyg, eller – på en fråga.
+- Läser du om en bok följer betyget, svaren och tankarna med den tidigare läsningen och visas under Betyg. Omläsningen får ett eget betyg.
+
+**Statistik**
+- Varje läsning räknas: en omläst bok räknas både det år du läste den först och när du läser om den, i alla delar av Statistik (språk, genre, författare, källa, betyg med mera), med betyget från just den läsningen.
+
+**Sökningarna**
+- Varje vecka visar vad som hände vid senaste försöket: om det avbröts innan det var klart eller om Wikidata inte svarade.
+
 ## v1.11.2 – 22 december 2026
 
 - Den dagliga sökningen räknas som klar först när alla sökningar har kört klart. Stängs appen eller läggs den i bakgrunden för tidigt fortsätter sökningen nästa gång appen öppnas (förut stod dagen som klar direkt och inget kördes förrän nästa dag).

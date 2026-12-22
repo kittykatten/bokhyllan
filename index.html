@@ -338,6 +338,10 @@ function parseLooseDate(v){ v=String(v||"").trim(); let m;
   if((m=v.match(/^(\d{4})-(\d{1,2})$/))) return m[1]+"-"+m[2].padStart(2,"0")+"-01";
   if((m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
   return ""; }
+// Every reading of a book as its own entry (same id). Earlier readings carry their own rating, and source/format when saved with them.
+function readings(b){ const out=(b.reads||[]).filter(r=>r&&r.read).map(r=>({...b, read:r.read, started:r.started||"", rating:+r.rating||0, ratingForm:r.ratingForm||{}, ratingNote:r.ratingNote||"",
+    ...(r.source!=null?{source:r.source}:{}), ...(r.format!=null?{format:r.format}:{}), _earlier:true}));
+  if(b.read) out.push(b); return out; }
 function allReads(b){ return [...(b.reads||[]).map(r=>r&&r.read), b.read].filter(Boolean).sort(); }
 function everRead(b){ return allReads(b).length>0; }
 function phase(b){
@@ -1525,11 +1529,19 @@ async function startJobs(manual){ if(dailyRun) return; dailyRun=true; jobsManual
   finally{ dailyRun=false; }
   if(!manual){ (S.docs.cleanState ||= {}).jobsDay=todayISO(); try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({jobsDay:todayISO()})); }catch(_){} }
   render(); }
+// What happened at the last weekly attempt, when it is newer than the last finished run (shown under Varje vecka).
+function weekTryTxt(){ const cs=S.docs.cleanState||{}, t=cs.weekTry; if(!t || !t.date || weekRun) return "";
+  if(cs.weekDone && t.date<=cs.weekDone && t.res!=="ok") return ""; if(t.res==="ok") return t.manual&&!(cs.weekDone>=t.date)?" · kördes manuellt "+esc(shortDate(t.date)):"";
+  const why={started:"avbröts innan den var klar, låt appen vara öppen några minuter", gaps:"Wikidata svarade inte på serierna", awards:"Wikidata svarade inte på priserna", both:"Wikidata svarade inte"}[t.res]||"";
+  return `<br><span style="color:var(--warn)">Försökte ${esc(shortDate(t.date))}: ${esc(why)}. Försöker igen nästa gång appen öppnas.</span>`; }
 function thisMonday(){ const d=new Date(todayISO()+"T12:00:00"); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.toISOString().slice(0,10); }
 let weekRun=false;
 async function runWeekly(manual){ if(weekRun || !S.db || !S.loaded || S.isOwner===false) return; weekRun=true; if(manual) jobsManual=true;
   // Not marked done until both have finished, so a run cut short continues the next time the app opens.
+  const tryW=async res=>{ const t={date:todayISO(), res, manual:!!manual}; (S.docs.cleanState ||= {}).weekTry=t; try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({weekTry:t})); }catch(_){} };
+  await tryW("started");
   let g, a; try{ g=await findSeriesGaps(); a=await findAwards(); }finally{ weekRun=false; }
+  await tryW(g===false&&a===false?"both":g===false?"gaps":a===false?"awards":"ok");
   if(!manual && g!==false && a!==false){ (S.docs.cleanState ||= {}).weekDone=todayISO(); try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({weekDone:todayISO()})); }catch(_){} }
   render(); }
 async function findSeries(){
@@ -1920,7 +1932,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.11.2 (b149)";
+const APP_VERSION = "v1.12 (b153)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2751,7 +2763,7 @@ function cleanView(){
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
       if(!w) return ""; const ks=Array.isArray(w.keys)?w.keys:null; const inb=ks?(()=>{ const nl=new Set(newBookList().map(n=>n.key)); return ks.filter(k=>nl.has(k)); })():null;
       const n=inb?inb.length:w.found; const cnt=n==null?"":n?`, ${n} ${n===1?"ny träff":"nya träffar"}${inb?" i Inkorgen":""}`:", inga nya träffar";
-      return `<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${cnt}.${inb&&inb.length?` <button type="button" class="alink" data-act="watchhits">${S.watchHits?"Dölj träffarna":"Visa träffarna"}</button>`:""}</span>${S.watchHits&&inb&&inb.length?`<span style="display:block;margin-top:6px">${inb.map(k=>{ const r=watchHitWhy(k); return `<span class="small" style="display:block;padding:3px 0;border-bottom:1px solid var(--line)"><b>${esc(r.title)}</b> <span class="muted">${esc(r.author)}</span></span>`; }).join("")}</span>`:""}`; })()}</p>`}<p class="small"><b>Varje vecka</b> <span class="muted">luckor i serier, Hugo och Nebula${(S.docs.cleanState||{}).weekDone?" · senast klar "+esc(shortDate(S.docs.cleanState.weekDone)):""}</span> <button class="btn small" data-act="runweekly">Kör nu</button></p>${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${lwSection()}${gwSection()}${lhSection()}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
+      return `<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${cnt}.${inb&&inb.length?` <button type="button" class="alink" data-act="watchhits">${S.watchHits?"Dölj träffarna":"Visa träffarna"}</button>`:""}</span>${S.watchHits&&inb&&inb.length?`<span style="display:block;margin-top:6px">${inb.map(k=>{ const r=watchHitWhy(k); return `<span class="small" style="display:block;padding:3px 0;border-bottom:1px solid var(--line)"><b>${esc(r.title)}</b> <span class="muted">${esc(r.author)}</span></span>`; }).join("")}</span>`:""}`; })()}</p>`}<p class="small"><b>Varje vecka</b> <span class="muted">luckor i serier, Hugo och Nebula${(S.docs.cleanState||{}).weekDone?" · senast klar "+esc(shortDate(S.docs.cleanState.weekDone)):""}${weekTryTxt()}</span> <button class="btn small" data-act="runweekly">Kör nu</button></p>${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${lwSection()}${gwSection()}${lhSection()}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
   ${propSecs}
   ${avReviewSec(sec)}
@@ -3434,11 +3446,12 @@ function ratingBlock(b){
     <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px">
       <b>Betyg</b><span><span class="score">${b.rating?fmtRating(b.rating):"–"}</span> <span class="stars">${stars(b.rating)}</span></span>
     </summary>
-    <p class="muted small" style="margin:8px 0">Svara 1–5 på det som passar boken. Hoppa över frågor som inte passar boken (–). Betyget är medelvärdet av dina svar, där helhetsintrycket räknas två gånger, och räknas ut direkt.</p>
+    <p class="muted small" style="margin:8px 0">Svara 1–5 på det som passar boken. Hoppa över frågor som inte passar boken (–).</p>
     ${QUESTIONS.map(([k,l,h,w])=>`<div class="q"><div class="lab"><b>${esc(l)}</b><span>${esc(h)}</span></div>
       <div class="seg" role="group" aria-label="${esc(l)}">${[1,2,3,4,5].map(v=>`<button type="button" data-q="${k}" data-v="${v}" aria-pressed="${+ans[k]===v}">${v}</button>`).join("")}<button type="button" data-q="${k}" data-v="0" aria-pressed="${!+ans[k]}" title="Ej relevant">–</button></div></div>`).join("")}
     ${!hasForm?`<div class="row" style="margin-top:10px"><span class="muted small">Eller sätt helt betyg direkt:</span><div class="rate">${[1,2,3,4,5].map(i=>`<button type="button" data-rate="${i}" class="${Math.round(b.rating||0)>=i?"on":""}" aria-label="${i} av 5">★</button>`).join("")}</div></div>`:""}
-    ${b.rating?`<button type="button" class="btn small" data-act="clearrating" style="margin-top:8px">Ta bort betyget</button>`:""}
+    ${(b.reads||[]).filter(r=>r&&+r.rating&&String(r.read)>=RATING_FROM).map(r=>`<p class="small" style="margin:10px 0 0"><span class="muted">Läst ${esc(fmtDate(r.read))}:</span> ${fmtRating(r.rating)} <span class="stars">${stars(r.rating)}</span>${r.ratingNote?` <span class="muted">· ${esc(r.ratingNote)}</span>`:""}</p>`).join("")}
+    <label style="display:block;margin-top:10px"><b>Egna tankar</b> <span class="muted small">Räknas inte in i betyget.</span><textarea id="e_ratingNote" rows="2" style="width:100%;margin-top:4px" placeholder="T.ex. bra, men inte lika bra som …">${esc(b.ratingNote||"")}</textarea></label>
     <div class="q" style="margin-top:10px;border-top:1px solid var(--line)"><div class="lab"><b>Mer av ${esc(b.author||"författaren")}?</b><span>Hur troligt är det att du läser något mer av författaren? Räknas inte in i betyget.</span></div>
       <div class="seg" role="group" aria-label="Läsa mer av författaren">${[1,2,3,4,5].map(v=>`<button type="button" data-more="${v}" aria-pressed="${+b.moreAuthor===v}" title="${MORE_LABELS[v]}">${v}</button>`).join("")}<button type="button" data-more="0" aria-pressed="${!+b.moreAuthor}" title="Inte besvarat">–</button></div></div>
     <p class="muted small" style="margin:4px 0 0;text-align:right">1 = aldrig mer, 5 = absolut${b.moreAuthor?" · Ditt svar: "+MORE_LABELS[b.moreAuthor]:""}</p>
@@ -3448,7 +3461,7 @@ function ratingBlock(b){
 function setEdit(o){ Object.assign(S.edit,o); for(const [k,v] of Object.entries(o)){ const el=$("#e_"+k); if(el) el.value=v==null?"":v; } }
 function readForm(){
   const b=S.edit; const g=k=>{ const el=$("#e_"+k); return el?el.value.trim():b[k]; };
-  for(const k of ["title","author","gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","isbn","libby","loaned","release","holdWeeks"]) b[k]=g(k);
+  for(const k of ["title","author","gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","isbn","libby","loaned","release","holdWeeks","ratingNote"]) b[k]=g(k);
   { const el=$("#e_plan"); if(el) b.plan=el.value; }
   { const el=$("#e_maybe"); if(el && el.checked!==isMaybe(b)) b.maybe=el.checked; }
   { const el=$("#e_type"); if(el){ const auto=kindOf({...b,type:""}); b.type = el.value===auto ? "" : el.value; } }
@@ -3546,7 +3559,8 @@ function statsView(){
   const years=Object.keys(books).map(Number).sort((a,b)=>a-b);
   const sel=S.statYear||Y;
   const sum=a=>(a||[]).reduce((s,x)=>s+x,0);
-  const readAll=S.books.filter(b=>phase(b)==="read");
+  // One entry per reading: a book read twice counts twice (as in the monthly charts and the goals).
+  const readAll=S.books.filter(b=>phase(b)!=="dnf").flatMap(readings);
   const readSel=readAll.filter(b=>String(b.read).startsWith(sel+"-"));
   const scope = S.statScope||"year"; const ALL=scope==="all";
   const rated=(ALL?readAll:readSel).filter(b=>ratingOf(b)); const avg=rated.length?(rated.reduce((s,b)=>s+ratingOf(b),0)/rated.length):0;
@@ -4003,7 +4017,7 @@ document.addEventListener("click", async e=>{
   if(!t) return;
   const d=t.dataset;
   if((d.act==="close-bg"||d.act==="choicebg"||d.act==="prizeclose-bg") && e.target!==t) return;
-  if(d.rate!=null){ readForm(); S.edit.rating=+d.rate; renderModal(); return; }
+  if(d.rate!=null){ readForm(); S.edit.rating=Math.round(+S.edit.rating||0)===+d.rate?0:+d.rate; renderModal(); return; }   // same star again: no rating
   if(d.q){ readForm(); const a={...(S.edit.ratingForm||{})}; a[d.q]=+d.v; S.edit.ratingForm=a; S.edit.rating=formScore(a); renderModal(); return; }
   if(d.genre){ readForm(); const g=new Set(S.edit.genres||[]); g.has(d.genre)?g.delete(d.genre):g.add(d.genre); S.edit.genres=GENRES.filter(x=>g.has(x)); renderModal(); return; }
   if(d.author){ S.authorName=d.author; S.authorF=""; S.authorBack=location.hash||"#bocker"; if(S.edit){ S.edit=null; S.confirmDel=false; renderModal(); } if(location.hash==="#forfattare") render(); else location.hash="#forfattare"; $("#main").scrollTop=0; return; }
@@ -4215,7 +4229,11 @@ document.addEventListener("click", async e=>{
         const rel=relDate(b); const entry={title:b.title, author:b.author||"", series:sr.name, num:sr.num||"", year:b.year||"", pages:b.pages||"", lang:b.lang||"", inList:false, read:false, comment:rel&&rel>todayISO()?"Släpps "+rel:"", src:"Listan"};
         (async()=>{ try{ await putItem("series", uid("s"), entry); await removeItem(b.id, b._doc); try{ await movePlan(b.title,""); }catch(_){} S.edit=null; S.confirmDel=false; renderModal(); toast(b.title+" ligger nu bara under Serier ("+sr.name+"). Lägg på listan där när det blir dags."); }catch(_){} })(); return; }
       case "undrop": { readForm(); const e=S.edit; e.dropped=null; if(e.status==="Gav upp") e.status=""; if(e.kind==="removed") e.kind="bok"; saveBook(false).then(()=>{ renderModal(); toast("Tillbaka bland Att läsa."); }); return; }
-      case "reread": { readForm(); const e=S.edit; e.reads=[...(e.reads||[]), {started:e.started||"", read:e.read}]; e.started=""; e.read=""; e.reread=true; saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
+      case "reread": { readForm(); const e=S.edit; const old={started:e.started||"", read:e.read};
+        // The rating belongs to that reading: it moves along with it, and the new reading starts without one. "Mer av författaren" stays.
+        if(+e.rating) Object.assign(old,{rating:+e.rating, ratingForm:e.ratingForm||{}}); if(e.ratingNote) old.ratingNote=e.ratingNote;
+        if(e.source) old.source=e.source; if(e.format) old.format=e.format;
+        e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
       case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
       case "finish": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await finishBook(b); return; }
       case "del": S.confirmDel=true; readForm(); renderModal(); return;
