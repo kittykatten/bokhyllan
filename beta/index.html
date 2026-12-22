@@ -1928,7 +1928,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.11.2 beta (b150)";
+const APP_VERSION = "v1.11.2 beta (b151)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3442,11 +3442,12 @@ function ratingBlock(b){
     <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px">
       <b>Betyg</b><span><span class="score">${b.rating?fmtRating(b.rating):"–"}</span> <span class="stars">${stars(b.rating)}</span></span>
     </summary>
-    <p class="muted small" style="margin:8px 0">Svara 1–5 på det som passar boken. Hoppa över frågor som inte passar boken (–). Betyget är medelvärdet av dina svar, där helhetsintrycket räknas två gånger, och räknas ut direkt.</p>
+    <p class="muted small" style="margin:8px 0">Svara 1–5 på det som passar boken. Hoppa över frågor som inte passar boken (–).</p>
     ${QUESTIONS.map(([k,l,h,w])=>`<div class="q"><div class="lab"><b>${esc(l)}</b><span>${esc(h)}</span></div>
       <div class="seg" role="group" aria-label="${esc(l)}">${[1,2,3,4,5].map(v=>`<button type="button" data-q="${k}" data-v="${v}" aria-pressed="${+ans[k]===v}">${v}</button>`).join("")}<button type="button" data-q="${k}" data-v="0" aria-pressed="${!+ans[k]}" title="Ej relevant">–</button></div></div>`).join("")}
     ${!hasForm?`<div class="row" style="margin-top:10px"><span class="muted small">Eller sätt helt betyg direkt:</span><div class="rate">${[1,2,3,4,5].map(i=>`<button type="button" data-rate="${i}" class="${Math.round(b.rating||0)>=i?"on":""}" aria-label="${i} av 5">★</button>`).join("")}</div></div>`:""}
     ${b.rating?`<button type="button" class="btn small" data-act="clearrating" style="margin-top:8px">Ta bort betyget</button>`:""}
+    <label style="display:block;margin-top:10px"><b>Egna tankar</b> <span class="muted small">Räknas inte in i betyget.</span><textarea id="e_ratingNote" rows="2" style="width:100%;margin-top:4px" placeholder="T.ex. bra, men inte lika bra som …">${esc(b.ratingNote||"")}</textarea></label>
     <div class="q" style="margin-top:10px;border-top:1px solid var(--line)"><div class="lab"><b>Mer av ${esc(b.author||"författaren")}?</b><span>Hur troligt är det att du läser något mer av författaren? Räknas inte in i betyget.</span></div>
       <div class="seg" role="group" aria-label="Läsa mer av författaren">${[1,2,3,4,5].map(v=>`<button type="button" data-more="${v}" aria-pressed="${+b.moreAuthor===v}" title="${MORE_LABELS[v]}">${v}</button>`).join("")}<button type="button" data-more="0" aria-pressed="${!+b.moreAuthor}" title="Inte besvarat">–</button></div></div>
     <p class="muted small" style="margin:4px 0 0;text-align:right">1 = aldrig mer, 5 = absolut${b.moreAuthor?" · Ditt svar: "+MORE_LABELS[b.moreAuthor]:""}</p>
@@ -3456,7 +3457,7 @@ function ratingBlock(b){
 function setEdit(o){ Object.assign(S.edit,o); for(const [k,v] of Object.entries(o)){ const el=$("#e_"+k); if(el) el.value=v==null?"":v; } }
 function readForm(){
   const b=S.edit; const g=k=>{ const el=$("#e_"+k); return el?el.value.trim():b[k]; };
-  for(const k of ["title","author","gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","isbn","libby","loaned","release","holdWeeks"]) b[k]=g(k);
+  for(const k of ["title","author","gender","lang","origLang","series","num","status","source","format","added","started","read","due","comment","isbn","libby","loaned","release","holdWeeks","ratingNote"]) b[k]=g(k);
   { const el=$("#e_plan"); if(el) b.plan=el.value; }
   { const el=$("#e_maybe"); if(el && el.checked!==isMaybe(b)) b.maybe=el.checked; }
   { const el=$("#e_type"); if(el){ const auto=kindOf({...b,type:""}); b.type = el.value===auto ? "" : el.value; } }
