@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.11.2 – 22 december 2026
+
+- Den dagliga sökningen räknas som klar först när alla sökningar har kört klart. Stängs appen eller läggs den i bakgrunden för tidigt fortsätter sökningen nästa gång appen öppnas (förut stod dagen som klar direkt och inget kördes förrän nästa dag).
+
 ## v1.11.1 – 22 december 2026
 
 - Läsmålet Fyra originalspråk visar "över" när du läst fler språk än målet, som de andra målen (räknaren stannade på målet).

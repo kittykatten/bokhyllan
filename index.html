@@ -1515,11 +1515,16 @@ let jobsStarted=false, jobsManual=false;
 // Searches against Open Library, Google Books, Wikidata and Libris.
 // Daily (cleanState.jobsDay): new books, release dates and what is missing. Weekly (cleanState.weekDone, from Monday): series gaps, Hugo and Nebula.
 // A manual run ("Kör nu") runs at once, skips the intervals and does not move the schedule.
-function startJobs(manual){ jobsManual=!!manual;
-  if(!manual){ (S.docs.cleanState ||= {}).jobsDay=todayISO(); queued("cleanState",()=>S.db.doc("lib/cleanState").update({jobsDay:todayISO()})).catch(()=>{}); }
-  const k=manual?0.2:1;
-  setTimeout(findFullNames, 3000*k); setTimeout(findCovers, 4000*k); setTimeout(findDeadAuthors, 6000*k); setTimeout(()=>watchAuthors(!!manual), 7000*k); setTimeout(findSeries, 9000*k);
-  setTimeout(findPages, 15000*k); setTimeout(fillPrizeInfo, 15000*k); setTimeout(checkReleases, 25000*k); setTimeout(tidyMissing, 35000*k); }
+// The day counts as done (jobsDay) only when every search has finished, so a run cut short (app closed or put in the background)
+// continues the next time the app opens. Each search also remembers what it has already looked at.
+let dailyRun=false;
+async function startJobs(manual){ if(dailyRun) return; dailyRun=true; jobsManual=!!manual;
+  const k=manual?0.2:1; const run=(fn,ms)=>new Promise(r=>setTimeout(()=>Promise.resolve().then(fn).catch(()=>{}).finally(r), ms*k));
+  try{ await Promise.all([run(findFullNames,3000), run(findCovers,4000), run(findDeadAuthors,6000), run(()=>watchAuthors(!!manual),7000), run(findSeries,9000),
+    run(findPages,15000), run(fillPrizeInfo,15000), run(checkReleases,25000), run(tidyMissing,35000)]); }
+  finally{ dailyRun=false; }
+  if(!manual){ (S.docs.cleanState ||= {}).jobsDay=todayISO(); try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({jobsDay:todayISO()})); }catch(_){} }
+  render(); }
 function thisMonday(){ const d=new Date(todayISO()+"T12:00:00"); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.toISOString().slice(0,10); }
 let weekRun=false;
 async function runWeekly(manual){ if(weekRun || !S.db || !S.loaded || S.isOwner===false) return; weekRun=true; if(manual) jobsManual=true;
@@ -1915,7 +1920,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.11.1 (b148)";
+const APP_VERSION = "v1.11.2 (b149)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -4059,7 +4064,7 @@ document.addEventListener("click", async e=>{
         reads.sort((x,y)=>String(x.read).localeCompare(String(y.read)));
         if(await batchUpdate({[b.id]:{reads}})){ b.reads=reads; renderModal(); toast(d.act==="addread"?"Läsningen är tillagd.":"Läsningen är borttagen."); } return; }
       case "watchhits": { S.watchHits=!S.watchHits; render(); return; }
-      case "rundaily": { if(watchRun||relRun||seriesRun||tidyRun||coverRun||pagesRun){ toast("Den dagliga sökningen pågår redan."); return; } startJobs(true); toast("Den dagliga sökningen körs nu. Låt appen vara öppen en stund."); return; }
+      case "rundaily": { if(dailyRun||watchRun||relRun||seriesRun||tidyRun||coverRun||pagesRun){ toast("Den dagliga sökningen pågår redan."); return; } startJobs(true); toast("Den dagliga sökningen körs nu. Låt appen vara öppen en stund."); return; }
       case "runweekly": { if(weekRun||gapRun||awardRun){ toast("Veckans sökning pågår redan."); return; } runWeekly(true); toast("Veckans sökning körs nu. Låt appen vara öppen en stund."); return; }
       case "holdloan": { const b=S.books.find(x=>x.id===d.id); if(!b) return; const ld=loanDays(b); if(await batchUpdate({[b.id]:{status:"Lånad", loaned:todayISO(), ...(ld?{due:addDaysISO(todayISO(),ld)}:{}), holdWeeks:null, holdSet:null}})) toast(b.title+" är lånad idag."+(loanDays(b)?" Lämnas tillbaka "+fmtDate(addDaysISO(todayISO(),loanDays(b)))+".":"")); return; }
       case "progress": { S.progressFor=S.progressFor===d.id?null:d.id; S.progUnit="pct"; S.progDraft=null; render(); setTimeout(()=>{ const el=progVis("el"); if(el){ el.focus(); el.select(); } },30); return; }
