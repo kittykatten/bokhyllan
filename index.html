@@ -1734,7 +1734,7 @@ function goalData(Y){
   // languages
   const langSet=[...new Set(reads.map(r=>langName(r.b.origLang||r.b.lang)).filter(Boolean))];
   const hasSv=langSet.includes("Svenska"), hasEn=langSet.includes("Engelska"), others=langSet.filter(l=>l!=="Svenska"&&l!=="Engelska");
-  const langDone=Math.min(T.langs, langSet.length);
+  const langDone=langSet.length;
   // prizes: Goodreads Choice Y-1, Hugo Y, Nebula Y. A winner from that year's list + one more from the same prize (any year).
   const readT=new Map(reads.map(r=>[norm(r.b.title),r.b]));
   const lists=[
@@ -1915,7 +1915,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.11 (b147)";
+const APP_VERSION = "v1.11.1 (b148)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
