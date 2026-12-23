@@ -655,6 +655,7 @@ async function maybeEnrich(){
   const GR_SERIES=[["We Chase Shadows","osman","We Solve Murders","2",352],["We Solve Murders","osman","We Solve Murders","1"],["A Canticle for Leibowitz","miller","St. Leibowitz","1"],["Do Androids Dream of Electric Sheep?","dick","Blade Runner","1"]];
   for(const b of S.books){ const t=norm(String(b.title).split(":")[0]), a=norm(b.author);
     if(NOT_SERIES.some(([x,y])=>norm(x)===t && a.includes(y)) && !b.notSeries) put(b,{notSeries:true, wdSeries:null, ...(b.series?{series:"",num:""}:{})});
+    if(+b.pages && +b.pages<=40 && (b.filled||{}).pages && (b.filled||{}).pages!=="Goodreads"){ const f={...(b.filled||{})}; delete f.pages; put(b,{pages:"", pagesTried:"", filled:f}); }
     if(!b.pages){ const pf=pagesFix(b.title,b.author); if(pf) put(b,{pages:pf, filled:{...(b.filled||{}), pages:"Goodreads"}}); }
     const gs=GR_SERIES.find(([x,y])=>norm(x)===t && a.includes(y)); if(gs && !b.series) put(b,{series:gs[2], num:gs[3], wdSeries:null}); if(gs && gs[4] && !b.pages) put(b,{pages:gs[4], filled:{...(b.filled||{}), pages:"Goodreads"}}); }
   // Silo and The Handmaid's Tale: remove rows that are TV episodes/seasons (came in from Wikidata). Only these exact titles.
@@ -1678,7 +1679,7 @@ async function findPages(){
     try{
       const sa=splitAuthor(b.author); const sur=sa?sa.last:String(b.author||"").split(" ").pop(); const ct=norm(b.title.split(":")[0]);
       const od=await fetchJson("https://openlibrary.org/search.json?limit=5&fields=title,author_name,number_of_pages_median&title="+encodeURIComponent(b.title.split(":")[0])+"&author="+encodeURIComponent(sur));
-      const oh=(od.docs||[]).find(x=>x.number_of_pages_median && norm(x.title||"").startsWith(ct) && (x.author_name||[]).some(a=>norm(a).includes(norm(sur))));
+      const oh=(od.docs||[]).find(x=>x.number_of_pages_median>40 && norm(x.title||"").startsWith(ct) && (x.author_name||[]).some(a=>norm(a).includes(norm(sur))));
       if(oh) pages=oh.number_of_pages_median;
     }catch(_){ break; }
     let src="Open Library";
@@ -1940,7 +1941,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.13 beta (b164)";
+const APP_VERSION = "v1.13 beta (b165)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2554,7 +2555,7 @@ async function fillPrizeInfo(){
     if(!prizeComplete(cur())){ const au=String(p.author).split(/[,;&]| och | and /)[0].trim();
       try{ const d=await fetchJson("https://openlibrary.org/search.json?limit=5&fields=title,author_name,cover_i,number_of_pages_median,first_publish_year,subject,language&title="+encodeURIComponent(p.title)+(au?"&author="+encodeURIComponent(au):""));
         const doc=(d.docs||[]).find(x=>nbKey(x.title||"")===nbKey(p.title) && (x.author_name||[]).some(a=>authorMatches(au,a)));
-        if(doc){ if(doc.cover_i) set("coverUrl","https://covers.openlibrary.org/b/id/"+doc.cover_i+"-M.jpg"); set("pages",doc.number_of_pages_median||""); set("year",doc.first_publish_year||"");
+        if(doc){ if(doc.cover_i) set("coverUrl","https://covers.openlibrary.org/b/id/"+doc.cover_i+"-M.jpg"); set("pages",doc.number_of_pages_median>40?doc.number_of_pages_median:""); set("year",doc.first_publish_year||"");
           set("genres",genreFromSubjects(doc.subject||[])); if((doc.language||[]).includes("eng") && !cur().origLang) set("origLang","Engelska"); }
         olFails=0; }catch(err){ S.prizeLast={...(S.prizeLast||{}), at:new Date().toTimeString().slice(0,5), err:"Open Library svarade inte ("+(err&&err.name==="AbortError"?"inget svar på 20 sekunder":String(err&&err.message||"fel"))+")"};
         if(++olFails>=3){ S.prizeStopped="Open Library"; break; } await wait(5000); continue; }
@@ -3417,7 +3418,7 @@ async function loadNbInfo(n){
     let desc=""; try{ const wk=await fetchJson("https://openlibrary.org"+w.key+".json"); desc=typeof wk.description==="string"?wk.description:(wk.description&&wk.description.value)||""; }catch(_){}
     desc=desc.replace(/\r/g,"").split(/\n\s*\n|-{5,}|\(\[source\]/)[0].trim(); if(desc.length>600) desc=desc.slice(0,600).replace(/\s+\S*$/,"")+" …";
     const skip=/^(fiction|general|fiction, general|nyt:|new york times|large type|english|award|accessible book|protected daisy|in library|reading level)/i;
-    o={pages:w.number_of_pages_median||"", year:w.first_publish_year||n.year, cover:w.cover_i||"", desc, series:(w.series||[])[0]||"", subjects:(w.subject||[]).filter(x=>!skip.test(x)&&x.length<30).slice(0,5)};
+    o={pages:w.number_of_pages_median>40?w.number_of_pages_median:"", year:w.first_publish_year||n.year, cover:w.cover_i||"", desc, series:(w.series||[])[0]||"", subjects:(w.subject||[]).filter(x=>!skip.test(x)&&x.length<30).slice(0,5)};
   }catch(_){}
   // Google Books (free, no key) fills what Open Library lacks: often the case for Swedish and brand new books
   if(!o || !o.desc || !o.cover){ try{
@@ -3426,7 +3427,7 @@ async function loadNbInfo(n){
     const v=(r.items||[]).map(x=>x.volumeInfo||{}).find(x=>nbMain(x.title||"")===nbMain(main) && (x.authors||[]).some(a=>authorKey(a)===authorKey(n.author)||norm(a).endsWith(norm(last))));
     if(v){ o ||= {pages:"", year:n.year, cover:"", desc:"", series:"", subjects:[]};
       if(!o.desc && v.description){ let t=v.description.replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim(); if(t.length>600) t=t.slice(0,600).replace(/\s+\S*$/,"")+" …"; o.desc=t; }
-      if(!o.pages && v.pageCount) o.pages=v.pageCount;
+      if(!o.pages && v.pageCount>40) o.pages=v.pageCount;
       if(!o.cover && v.imageLinks && v.imageLinks.thumbnail) o.img=v.imageLinks.thumbnail.replace(/^http:/,"https:");
       if(!o.subjects.length && v.categories) o.subjects=v.categories.slice(0,3); }
   }catch(_){} }
