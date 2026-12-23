@@ -1,7 +1,7 @@
 // Bokhyllan service worker: the app opens fast and works offline.
 // Pages are fetched fresh when online, past the browser's HTTP cache (so a new version shows on the first reload), cached copies are used offline.
 // Keep in step with APP_VERSION in index.html (the build number in parentheses).
-const VERSION="b160";
+const VERSION="b161";
 const CACHE = "bokhyllan-beta-" + VERSION;   // the beta keeps its own cache
 const SHELL = ["./", "index.html", "../data/meta.json", "manifest.webmanifest", "../icons/icon-192.png", "../icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
