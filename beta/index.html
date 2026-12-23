@@ -652,12 +652,13 @@ async function maybeEnrich(){
   // Series facts from Goodreads links Kitty sent: standalones are not series; two books get their Goodreads series.
   const NOT_SERIES=[["Blind Faith","elton"],["The Edible Woman","atwood"],["Snuff","palahniuk"],["The Robber Bride","atwood"],["Home Before Dark","sager"],
     ["Invisible Monsters","palahniuk"],["My Best Friend's Exorcism","hendrix"],["Against a Dark Background","banks"]];
-  const GR_SERIES=[["We Chase Shadows","osman","We Solve Murders","2",352],["We Solve Murders","osman","We Solve Murders","1"],["A Canticle for Leibowitz","miller","St. Leibowitz","1"],["Do Androids Dream of Electric Sheep?","dick","Blade Runner","1"]];
+  const GR_SERIES=[["Infinity Gate","carey","Pandominion","1",499],["We Chase Shadows","osman","We Solve Murders","2",352],["We Solve Murders","osman","We Solve Murders","1"],["A Canticle for Leibowitz","miller","St. Leibowitz","1"],["Do Androids Dream of Electric Sheep?","dick","Blade Runner","1"]];
   for(const b of S.books){ const t=norm(String(b.title).split(":")[0]), a=norm(b.author);
     if(NOT_SERIES.some(([x,y])=>norm(x)===t && a.includes(y)) && !b.notSeries) put(b,{notSeries:true, wdSeries:null, ...(b.series?{series:"",num:""}:{})});
-    if(+b.pages && +b.pages<=40 && (b.filled||{}).pages && (b.filled||{}).pages!=="Goodreads"){ const f={...(b.filled||{})}; delete f.pages; put(b,{pages:"", pagesTried:"", filled:f}); }
+    const badPages=+b.pages && +b.pages<=40 && (b.filled||{}).pages && (b.filled||{}).pages!=="Goodreads";
+    if(badPages){ const f={...(b.filled||{})}; delete f.pages; put(b,{pages:"", pagesTried:"", filled:f}); }
     if(!b.pages){ const pf=pagesFix(b.title,b.author); if(pf) put(b,{pages:pf, filled:{...(b.filled||{}), pages:"Goodreads"}}); }
-    const gs=GR_SERIES.find(([x,y])=>norm(x)===t && a.includes(y)); if(gs && !b.series) put(b,{series:gs[2], num:gs[3], wdSeries:null}); if(gs && gs[4] && !b.pages) put(b,{pages:gs[4], filled:{...(b.filled||{}), pages:"Goodreads"}}); }
+    const gs=GR_SERIES.find(([x,y])=>norm(x)===t && a.includes(y)); if(gs && !b.series) put(b,{series:gs[2], num:gs[3], wdSeries:null}); if(gs && gs[4] && (!b.pages||badPages)) put(b,{pages:gs[4], filled:{...(b.filled||{}), pages:"Goodreads"}}); }
   // Silo and The Handmaid's Tale: remove rows that are TV episodes/seasons (came in from Wikidata). Only these exact titles.
   const TV_ROWS=new Set(["A Dark Web", "A Woman's Place", "After", "Allegiance", "Baggage", "Ballet", "Barricades", "Birth Day", "Border", "Chicago", "Dear Offred", "Descent", "Devotion", "Execution", "Exile", "Exodus", "Fairytale", "Faithful", "Farewell", "First Blood", "Freedom Day", "God Bless the Child", "Gray Goo", "Hanna", "Heroic", "Holly", "Holston's Pick", "Home", "Household", "Into the Fire", "It's All Good", "Janine", "Jezebels", "June", "Late", "Liars", "Machines", "Mary and Martha", "Mayday", "Memory", "Milk", "Morning", "Motherland", "Night", "Nightshade", "No Man’s Land", "Nolite Te Bastardes Carborundorum", "Offred", "Order", "Other Women", "Outside", "Pigs", "Postpartum", "Progress", "Promotion", "Radio", "Sacrifice", "Safe", "Seeds", "Shattered", "Silo, season 1", "Silo, season 2", "Silo, season 3", "Smart Power", "Solo", "Surprise", "Testimony", "The Book of Quinn", "The Bridge", "The Crossing", "The Dive", "The Drive", "The Engineer", "The Flamekeepers", "The Getaway", "The Handmaid's Tale, season 1", "The Handmaid's Tale, season 2", "The Handmaid's Tale, season 3", "The Handmaid's Tale, season 4", "The Handmaid's Tale, season 5", "The Handmaid's Tale, season 6", "The Harmonium", "The Janitor's Boy", "The Last Ceremony", "The Other Side", "The Relic", "The Safeguard", "The Wilderness", "The Word", "Together", "Train", "Troy", "Truth", "Under His Eye", "Unfit", "Unknown Caller", "Unwomen", "Useful", "Vows", "Whatever You Do, Don't Go Home", "Who Are You?", "Witness", "Women's Work"].map(norm));
   for(const x of S.series){ const sn=norm(cleanSeriesName(x.series)).replace(/ /g,""); if(sn!=="silo" && sn!=="thehandmaidstale") continue;
@@ -1941,7 +1942,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.13 beta (b165)";
+const APP_VERSION = "v1.13 beta (b166)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
