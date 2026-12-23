@@ -4,6 +4,19 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.14 – 23 december 2026
+
+**Inkorgen**
+- En enda Genomför-knapp, längst ner. Den stannar i nederkanten av skärmen medan något är valt.
+- Alla förslag klickas i på samma sätt: en knapp som säger vad som händer (Byt namn, Lägg till i Serier, Markera som avliden …) eller Nej tack. Med, Hoppas över och Godkänn är borta.
+- Samma författare skriven på olika sätt: visar hur många böcker varje stavning har, och du väljer vilken som gäller.
+- Saknade uppgifter: förslag på originalspråk utifrån dina andra böcker av författaren. Språkförslag utgår från titeln (svenska eller engelska ord); säger originalspråket och dina andra böcker emot varandra blir det inget förslag.
+- Varje dag och Varje vecka beskriver allt som söks.
+
+**Sidantal**
+- Sidantal under 40 från Open Library och Google Books godtas inte längre. Sådana som redan fyllts i rensas och söks om (de gjorde böcker till noveller).
+- Infinity Gate: 499 sidor och Pandominion #1 från Goodreads.
+
 ## v1.13 – 23 december 2026
 
 **Inkorgen**
