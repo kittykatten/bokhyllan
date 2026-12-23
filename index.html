@@ -1932,7 +1932,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.12 (b153)";
+const APP_VERSION = "v1.13 (b157)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2319,15 +2319,15 @@ function genreReview(){ const F={...((S.docs.cleanState||{}).genreFound||{}), ..
     .sort((x,y)=>String(x.b.title).localeCompare(String(y.b.title),"sv"))
     .map(r=>{ const O=S.gsOrder||(S.gsOrder={}); if(O[r.b.id]==null) O[r.b.id]=Object.keys(O).length; return r; })
     .sort((x,y)=>S.gsOrder[x.b.id]-S.gsOrder[y.b.id]); }
-function genreReviewSec(sec){ const L=genreReview(); if(!L.length && !S.genreProgress) return "";
+function genreReviewSec(){ const L=genreReview(); if(!L.length && !S.genreProgress) return "";
   const known=new Set(allGenres()); const X=S.ibx||{};
   const prog=S.genreProgress&&S.genreProgress.left?`<p class="muted small" style="margin-top:0">Letar genrer: ${S.genreProgress.total-S.genreProgress.left} av ${S.genreProgress.total} böcker sökta. Nya förslag läggs till längst ner.${genreGoogleOff?" Google Books svarar inte just nu; de böckerna söks igen nästa gång du öppnar appen.":""}</p>`:"";
-  if(!L.length) return `<div class="card"><div class="sec-h"><h3>Genreförslag</h3></div>${prog}</div>`;
-  return sec("genres","Genreförslag",L.length,prog+`<p class="muted small" style="margin-top:0">Från Goodreads, Open Library och Google Books, för böcker som saknar genre. Klicka i de genrer som stämmer och tryck Genomför. "Ny" betyder att genren inte finns i din lista än; den läggs till när du godkänner.</p>
+  if(!L.length) return prog;
+  return prog+`<p class="muted small" style="margin-top:0">Förslag från Goodreads, Open Library och Google Books. Klicka i de genrer som stämmer och tryck Genomför. "Ny" betyder att genren inte finns i din lista än; den läggs till när du godkänner.</p>
     <button class="chip" data-act="gsall">Klicka i alla förslag</button> <span class="small muted">(inte de där du väljer själv)</span>`+L.map(r=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
       <div class="row" style="gap:8px"><b class="grow"><button type="button" class="alink" data-book="${esc(r.b.id)}">${esc(r.b.title)}</button></b><button class="chip" data-ignore="gs:${esc(r.b.id)}" title="Visa inte här igen">Visa inte igen</button></div>
       <div class="muted small" style="margin:2px 0 6px">${esc(r.b.author||"")} · ${r.pickAll?"inget förslag hittades, välj själv eller Visa inte igen":"enligt "+esc(r.src)}</div>
-      <div class="chips">${r.g.map(g=>`<button class="chip" data-act="gspick" data-id="${esc(r.b.id)}" data-g="${esc(g)}" aria-pressed="${!!(X["gs:"+r.b.id]||[]).includes(g)}">${esc(g)}${known.has(g)||r.pickAll?"":` <span class="muted">(ny)</span>`}</button>`).join("")}</div></div>`).join("")+ibxButton()); }
+      <div class="chips">${r.g.map(g=>`<button class="chip" data-act="gspick" data-id="${esc(r.b.id)}" data-g="${esc(g)}" aria-pressed="${!!(X["gs:"+r.b.id]||[]).includes(g)}">${esc(g)}${known.has(g)||r.pickAll?"":` <span class="muted">(ny)</span>`}</button>`).join("")}</div></div>`).join(""); }
 // Spelling fixes found during the Goodreads run (1 dec 2026). Suggested in the Inkorg; only applied if the field still has the old value.
 const SPELL_FIX=[["t539","title","Levaiatan Wakes","Leviathan Wakes"],["t550","title","Stone Matress","Stone Mattress"],["t498","title","The Handmaids Tale","The Handmaid's Tale"],
   ["t24","title","Slaughterhouse 5","Slaughterhouse-Five"],["t831","author","John Sclazi","John Scalzi"],["t548","title","Life Before Men","Life Before Man"],["t210","title","The Toy Makers","The Toymakers"],["t224","author","Tonny Gullöv","Tonny Gulløv"]];
@@ -2634,22 +2634,25 @@ function coverNewSec(sec){ const L=coverNewList(); if(!L.length) return ""; cons
       <button class="chip" data-ignore="cn:${esc(b.id)}" style="padding:2px 10px">OK</button></div>`).join("")}</div>`+ibxButton()); }
 // Overview of missing information in all books (not removed ones)
 const MISS_FIELDS=[["gender","Kön",b=>!b.gender],["origLang","Originalspråk",b=>!b.origLang],["lang","Språk",b=>!b.lang],["pages","Sidantal",b=>!+b.pages],["year","År",b=>!b.year],["cover","Omslag",b=>!coverUrl(b)],["genre","Genre",b=>!genresOf(b).length]];
-function missingSec(){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
-  const rows=MISS_FIELDS.map(([k,l,f])=>[k,l,books.filter(f)]);
-  const PZF=[["coverUrl","omslag"],["pages","sidantal"],["year","år"],["gender","kön"],["origLang","originalspråk"],["genres","genre"]];
-  const pzAll=prizeBooks().filter(p=>!findBook(p.title)); S.prizeNotYet=pzAll.filter(p=>{ const i=prizeInfo(p.title,p.author); return !(i&&i.tried); }).length;
-  const pz=pzAll.map(p=>{ const i=prizeInfo(p.title,p.author); if(!(i&&i.tried)) return null; const miss=PZF.filter(([k])=>!(i.noOwn && (k==="coverUrl"||k==="pages")) && (Array.isArray(i[k])?!i[k].length:!i[k])).map(([,l])=>l);
-      return miss.length?{id:"", title:p.title, author:p.author, prize:true, miss}:null; }).filter(Boolean).sort((a,b)=>String(a.title).localeCompare(String(b.title),"sv"));
-
-  const gr=grListInner();
-  if(!rows.some(r=>r[2].length) && !gr) return "";
+function missingSec(propBody){ const books=S.books.filter(b=>phase(b)!=="dnf" && b.kind!=="removed" && b.title && !isUnreleased(b));
+  // One place for everything missing: each field lists its books, with the app's suggestions first (click in, then Genomför) and the rest to fill in yourself.
+  const P=cleanProposals(); const sug={}; P.forEach(p=>{ if(p.bookId && (p.group==="gender"||p.group==="lang")) (sug[p.group] ||= new Set()).add(p.bookId); });
+  const GR=genreReview();
+  const rows=MISS_FIELDS.map(([k,l,f])=>{ if(k==="genre") return [k,l,GR.map(r=>r.b),GR.filter(r=>!r.pickAll).length];
+      const list=books.filter(f); return [k,l,list,sug[k]?list.filter(b=>sug[k].has(b.id)).length:0]; }).filter(r=>r[2].length || (r[0]==="genre"&&S.genreProgress&&S.genreProgress.left));
+  if(!rows.length) return "";
   const open=S.missOpen; const sel=rows.find(r=>r[0]===open);
+  const plain=list=>list.slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(b.author||"")}</span></div>`).join("")+(list.length>150?`<p class="muted small">… och ${list.length-150} till.</p>`:"");
+  let body="";
+  if(sel){ const [k,,list]=sel;
+    if(k==="genre") body=genreReviewSec()+(GR.length?ibxButton():"");
+    else if(sug[k]){ const rest=list.filter(b=>!sug[k].has(b.id)); body=`<p class="muted small" style="margin:0 0 4px">Förslag utifrån dina andra böcker av samma författare.</p>`+propBody(k)+(rest.length?`<h4 style="margin:14px 0 4px">Utan förslag <span class="muted small">fyll i själv</span></h4>`+plain(rest):""); }
+    else body=plain(list);
+    if(k==="genre"||k==="cover") body+=grListInner(); }
   return `<div class="card"><div class="sec-h"><h3>Saknade uppgifter</h3></div>
-    <p class="muted small" style="margin-top:0">Det som återstår efter att appen har letat: år, sidantal och omslag fylls i när de hittas, genre, kön och originalspråk kommer som förslag ovan. Allt som saknas letas efter igen varje vecka. Kommande böcker letas också, men visas inte här förrän de är utgivna.</p>
-    <div class="chips">${rows.map(([k,l,list])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}" ${list.length?"":"disabled"}>${l}<span class="n">${list.length}</span></button>`).join("")}</div>
-    ${sel&&sel[0]==="prize"?`<p class="muted small" style="margin:8px 0 0">Prisböcker som har sökts men där något saknas. Klicka på en bok för att fylla i, eller be Claude hämta från Goodreads.${S.prizeNotYet?` ${S.prizeNotYet} prisböcker har inte sökts än; appen tar dem efter hand medan den är öppen${S.prizePausedUntil&&S.prizePausedUntil>Date.now()?" (just nu en kort paus, "+esc(S.prizeStopped)+" svarar inte)":""}.`:""}
-      ${S.prizeLast?` Senaste aktivitet kl ${esc(S.prizeLast.at)}${S.prizeLast.ok?": "+S.prizeLast.ok+" prisböcker klara sedan appen öppnades":""}${S.prizeLast.err?". "+esc(S.prizeLast.err):""}.`:S.prizeNotYet?(prizeRun?" Sökningen pågår.":" Sökningen har inte startat sedan appen öppnades."):""}</p>`:""}
-    ${sel?`<div style="margin-top:8px">${sel[2].slice(0,150).map(b=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line)">${b.prize?`<button type="button" class="alink grow" style="text-align:left" data-act="prizeopen" data-t="${esc(b.title)}" data-a="${esc(b.author||"")}">${esc(b.title)}</button>${b.miss?`<span class="muted small" style="margin-right:8px">saknar ${esc(b.miss.join(", "))}</span>`:""}`:`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button>`}<span class="muted">${esc(b.author||"")}</span></div>`).join("")}${sel[2].length>150?`<p class="muted small">… och ${sel[2].length-150} till.</p>`:""}</div>`:""}${gr}</div>`; }
+    <p class="muted small" style="margin-top:0">Klicka på en uppgift för att se böckerna. Förslag klickar du i, resten fyller du i själv. Allt som saknas letas efter igen varje vecka.</p>
+    <div class="chips">${rows.map(([k,l,list,ns])=>`<button class="chip" data-act="missopen" data-k="${k}" aria-pressed="${open===k}">${l}<span class="n">${list.length}</span>${ns?` <span class="muted small">· ${ns} förslag</span>`:""}</button>`).join("")}</div>
+    ${sel?`<div style="margin-top:10px">${body}</div>`:""}</div>`; }
 
 // Change cover: candidates from Open Library and Google Books, or a link of your own
 async function coverCandidates(b){ const au=String(b.author||"").split(/[,;&]| och /)[0].trim(), sur=norm(au.split(" ").pop()); const out=[];
@@ -2728,7 +2731,7 @@ async function inboxApply(){ const X=S.ibx||{}; let n=0, fail=false;
   toast(fail?"Något kunde inte sparas. Försök igen.":n+" "+(n===1?"ändring genomförd":"ändringar genomförda")+"."); }
 function cleanView(){
   const P=cleanProposals(); const skip=S.cleanSkip||new Set(); const g=cleanIssues(); const open=S.cleanOpen;
-  const GT={dead:"Avlidna författare", awards:"Nya i Hugo och Nebula", sermissing:"Böcker som saknas i dina serier", wdseries:"Serier från Wikidata", names:"Författarnamn till Förnamn Efternamn", authors:"Samma författare skriven på olika sätt", dups:"Dubbletter och omläsningar", gender:"Författarens kön saknas", lang:"Språk saknas"};
+  const GT={dead:"Avlidna författare", awards:"Nya i Hugo och Nebula", sermissing:"Böcker som saknas i dina serier", wdseries:"Serier från Wikidata", names:"Författarnamn till Förnamn Efternamn", authors:"Samma författare skriven på olika sätt", dups:"Dubbletter och omläsningar"};
   const ch=S.dupChoice||{};
   const active=P.filter(p=>p.group==="dups"?!!ch[p.id]:!skip.has(p.id));
   const recLine=b=>{ const p=phase(b); const where=b.kind==="novella"?"från Novella-fliken":b.kind==="removed"?"från Removed-fliken":"";
@@ -2749,22 +2752,23 @@ function cleanView(){
     const on=list.filter(p=>active.includes(p)).length;
     if(k==="dups") return sec(k,t,list.length, `<p class="muted small" style="margin-top:0">Samma titel och författare finns flera gånger. Välj vad som gäller för varje bok. Böcker du inte väljer något för lämnas orörda.</p>`+list.map(dupRow).join("")+
       `<button class="btn primary" data-apply="dups" style="margin-top:10px" ${on?"":"disabled"}>Genomför ${on} val</button>`);
-    return sec(k,t,list.length, list.map(p=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start;${skip.has(p.id)?"opacity:.5":""}">
+    return sec(k,t,list.length, propBody(k,list));
+  }).join("");
+  function propBody(k,list){ const on=list.filter(p=>active.includes(p)).length;
+    return list.map(p=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start;${skip.has(p.id)?"opacity:.5":""}">
       <button class="chip" data-skip="${p.id}" aria-pressed="${!skip.has(p.id)}" title="Ta med eller hoppa över">${skip.has(p.id)?"Hoppas över":"Med"}</button>
       <div class="grow"><b>${p.bookId?`<button type="button" class="alink" data-book="${esc(p.bookId)}">${esc(p.title)}</button>`:esc(p.title)}</b><div class="muted small">${esc(p.detail)}</div></div>${p.key?`<button class="chip" data-ignore="${esc(p.key)}" title="Ta bort förslaget för gott">Nej tack</button>`:""}</div>`).join("")+
-      `<button class="btn primary" data-apply="${k}" style="margin-top:10px" ${on?"":"disabled"}>Godkänn ${on} förslag</button>`+(k==="sermissing"?` <button class="btn" data-apply="${k}" data-tbr="1" style="margin-top:10px" ${on?"":"disabled"}>Godkänn och lägg titlarna bland Att läsa</button>`:""));
-  }).join("");
+      `<button class="btn primary" data-apply="${k}" style="margin-top:10px" ${on?"":"disabled"}>Godkänn ${on} förslag</button>`+(k==="sermissing"?` <button class="btn" data-apply="${k}" data-tbr="1" style="margin-top:10px" ${on?"":"disabled"}>Godkänn och lägg titlarna bland Att läsa</button>`:""); }
   const bookList=(list,extra,gk)=>list.length?list.slice(0,200).map(b=>`<div class="mini" data-book="${esc(b.id)}" role="button" tabindex="0">${coverHtml(b)}<div class="grow"><div class="t">${esc(b.title)}</div><div class="s">${authorLink(b.author)}${extra?" · "+extra(b):""}</div></div>${gk?`<button class="chip" data-ignore="${esc("i:"+gk+":"+b.id)}" title="Visa inte här igen">Visa inte igen</button>`:""}</div>`).join("")+(gk&&list.length>1?`<button class="btn small" data-ignore="${esc(list.map(b=>"i:"+gk+":"+b.id).join("\n"))}" style="margin-top:10px">Ta bort alla ${list.length} härifrån</button>`:""):`<p class="muted small">Inget att åtgärda.</p>`;
   const info=g.filter(x=>["epub","noname","nodue","oddlang","many"].includes(x.key) && x.count).map(x=>{
     if(x.key==="titles") return sec(x.key,x.title,x.books.length, x.books.length?`<p class="muted small" style="margin-top:0">Engelska titlar skrevs om till engelsk stil. Ångra de som blev fel.</p>`+x.books.map(b=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${esc(b.title)}</b><div class="muted small">var: ${esc(b.titleOrig)}</div></div><button class="btn small" data-undotitle="${esc(b.id)}">Ångra</button></div>`).join(""):`<p class="muted small">Inga.</p>`);
     return sec(x.key,x.title,x.count, `<p class="muted small" style="margin-top:0">Här finns inget säkert förslag. Öppna boken och fyll i själv, eller tryck Visa inte igen.</p>`+bookList(x.books, x.key==="noname"?(b=>"#"+esc(firstNum(b.num))):x.key==="oddlang"?(b=>esc([b.lang,b.origLang].filter(Boolean).join(" / "))):x.key==="epub"?(b=>"Format: "+esc(b.format)):x.key==="many"?(b=>esc(phase(b)==="read"?"Läst":phase(b)==="dnf"?"Bortvald":"På listan")):null, x.key));
   }).join("");
-  return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><div id="jobstatus">${jobsStatusHtml()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><b>Varje dag</b> <span class="muted">nya böcker, utgivningsdatum och det som saknas${(S.docs.cleanState||{}).jobsDay?" · senast "+esc(shortDate(S.docs.cleanState.jobsDay)):""}</span> <button class="btn small" data-act="rundaily">Kör nu</button><br>${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
+  return `<div class="row" style="align-items:center"><h2 class="grow" style="font-size:22px">Inkorg</h2>${ibxButton()}</div><div id="jobstatus">${jobsStatusHtml()}</div><p class="muted small" style="margin:-4px 0 8px">Klicka i det du vill göra i alla sektioner. Inget sparas förrän du trycker Genomför.</p>${S.watchProgress&&S.watchProgress.left?`<p class="muted small">Bevakar dina Ja-författare i Open Library: ${S.watchProgress.left} av ${S.watchProgress.total} kvar. Förslagen dyker upp efter hand.</p>`:`<p class="small"><b>Varje dag</b> <span class="muted">nya böcker, utgivningsdatum och det som saknas${(S.docs.cleanState||{}).jobsDay?" · kördes "+esc(shortDate(S.docs.cleanState.jobsDay)):""}</span> <button class="btn small" data-act="rundaily">Kör nu</button><br>${(()=>{ const cs=S.docs.cleanState||{}; let w=cs.watchLast||null;
       if(!w){ const ds=Object.values(cs.watchChecked3||{}).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort(); if(ds.length){ const d=ds[ds.length-1]; w={date:d, authors:ds.filter(x=>x===d).length, found:null}; } }
       if(!w) return ""; const ks=Array.isArray(w.keys)?w.keys:null; const inb=ks?(()=>{ const nl=new Set(newBookList().map(n=>n.key)); return ks.filter(k=>nl.has(k)); })():null;
       const n=inb?inb.length:w.found; const cnt=n==null?"":n?`, ${n} ${n===1?"ny träff":"nya träffar"}${inb?" i Inkorgen":""}`:", inga nya träffar";
-      return `<span class="muted">Senast sökt ${esc(shortDate(w.date))}: ${w.authors} författare${cnt}.${inb&&inb.length?` <button type="button" class="alink" data-act="watchhits">${S.watchHits?"Dölj träffarna":"Visa träffarna"}</button>`:""}</span>${S.watchHits&&inb&&inb.length?`<span style="display:block;margin-top:6px">${inb.map(k=>{ const r=watchHitWhy(k); return `<span class="small" style="display:block;padding:3px 0;border-bottom:1px solid var(--line)"><b>${esc(r.title)}</b> <span class="muted">${esc(r.author)}</span></span>`; }).join("")}</span>`:""}`; })()}</p>`}<p class="small"><b>Varje vecka</b> <span class="muted">luckor i serier, Hugo och Nebula${(S.docs.cleanState||{}).weekDone?" · senast klar "+esc(shortDate(S.docs.cleanState.weekDone)):""}${weekTryTxt()}</span> <button class="btn small" data-act="runweekly">Kör nu</button></p>${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${lwSection()}${gwSection()}${lhSection()}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
-  ${P.length?`<div class="notice row"><span class="grow">Jag har gjort <b>${P.length} förslag</b> utifrån det som redan finns i din lista. Gå igenom dem, ta bort bocken på dem som är fel och godkänn resten. Dubbletter måste du välja själv.</span><button class="btn primary" data-apply="all" ${active.length?"":"disabled"}>Genomför ${active.length}</button></div>`:(info?`<p class="muted">Inga förslag just nu.</p>`:"")}
+      const jd=(S.docs.cleanState||{}).jobsDay; return `<span class="muted">Nya böcker${w.date!==jd?" ("+esc(shortDate(w.date))+")":""}: ${w.authors} författare${cnt}.${inb&&inb.length?` <button type="button" class="alink" data-act="watchhits">${S.watchHits?"Dölj träffarna":"Visa träffarna"}</button>`:""}</span>${S.watchHits&&inb&&inb.length?`<span style="display:block;margin-top:6px">${inb.map(k=>{ const r=watchHitWhy(k); return `<span class="small" style="display:block;padding:3px 0;border-bottom:1px solid var(--line)"><b>${esc(r.title)}</b> <span class="muted">${esc(r.author)}</span></span>`; }).join("")}</span>`:""}`; })()}</p>`}<p class="small"><b>Varje vecka</b> <span class="muted">luckor i serier, Hugo och Nebula${(S.docs.cleanState||{}).weekDone?" · kördes "+esc(shortDate(S.docs.cleanState.weekDone)):""}${weekTryTxt()}</span> <button class="btn small" data-act="runweekly">Kör nu</button></p>${S.gapProgress&&S.gapProgress.left?`<p class="muted small">Letar saknade delar i dina serier: ${S.gapProgress.left} serier kvar. Låt appen vara öppen.</p>`:""}${S.serProgress&&S.serProgress.left?`<p class="muted small">Letar serier i Wikidata medan appen är öppen: ${S.serProgress.left} böcker kvar att söka. Förslagen dyker upp här efter hand.</p>`:""}${lwSection()}${gwSection()}${lhSection()}${rateSection()}${noMoreSection()}${noOwnSection()}${newBooksSection()}${backlogSection()}${authorPrefSection()}
   ${propSecs}
   ${avReviewSec(sec)}
   ${readSrcSec(sec)}
@@ -2772,10 +2776,9 @@ function cleanView(){
   ${phSec(sec)}
   ${relChangedSec(sec)}
   ${coverNewSec(sec)}
-  ${genreReviewSec(sec)}
   ${infoSec(sec)}
   ${spellSec(sec)}
-  ${missingSec()}
+  ${missingSec(k=>{ const L=P.filter(p=>p.group===k); return L.length?propBody(k,L):""; })}
   ${info?`<h3 style="font-size:17px;margin-top:8px">Att titta på själv</h3>${info}`:(P.length||newBookList().length||backlogAsk().length||noMoreAsk().length||authorPrefList().length||avReview().length||readSrcReview().length||genreReview().length||spellReview().length?"":`<p class="muted">Inkorgen är tom. ✨</p>`)}`;
 }
 /* --- author --- */

@@ -4,6 +4,17 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.13 – 23 december 2026
+
+**Inkorgen**
+- Saknade uppgifter samlar allt som saknas: Kön, Språk och Genre visar appens förslag först (klicka i och godkänn) och sedan böckerna att fylla i själv. De separata sektionerna för kön, språk och genreförslag är borta, liksom rutor med 0.
+- Lista för Claude finns under Genre och Omslag.
+- Rutan ”Jag har gjort N förslag” är borta; förslagen godkänns där de visas.
+- Varje dag och Varje vecka säger ”kördes 22 dec” i stället för olika sorters ”senast”.
+
+**Uppdateringar**
+- En ny version av appen hämtas direkt, utan att du behöver ladda om flera gånger.
+
 ## v1.12 – 22 december 2026
 
 **Betyg**
