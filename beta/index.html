@@ -351,6 +351,12 @@ function phase(b){
   return "tbr";
 }
 const LANGS={eng:"engelska",en:"engelska",swe:"svenska",sv:"svenska",sve:"svenska",jap:"japanska",jpn:"japanska",ice:"isländska",isl:"isländska",kor:"koreanska",fre:"franska",fra:"franska",fr:"franska",ger:"tyska",deu:"tyska",tys:"tyska",spa:"spanska",nor:"norska",dan:"danska",fin:"finska",ita:"italienska",rus:"ryska",chi:"kinesiska",kin:"kinesiska",zho:"kinesiska",pol:"polska",por:"portugisiska",dut:"nederländska",hol:"nederländska",ned:"nederländska",nld:"nederländska",ara:"arabiska",heb:"hebreiska",tur:"turkiska",gre:"grekiska",ell:"grekiska",cze:"tjeckiska",ces:"tjeckiska",hun:"ungerska",per:"persiska",fas:"persiska",hin:"hindi",ukr:"ukrainska",lat:"latin",est:"estniska",lit:"litauiska",lav:"lettiska",ser:"serbiska",srp:"serbiska",cro:"kroatiska",hrv:"kroatiska",rom:"rumänska",ron:"rumänska",vie:"vietnamesiska",tha:"thailändska",ind:"indonesiska",far:"färöiska",fao:"färöiska",chn:"kinesiska",cn:"kinesiska",ch:"kinesiska",zh:"kinesiska",man:"kinesiska",jp:"japanska",ja:"japanska",kr:"koreanska",ko:"koreanska",sp:"spanska",esp:"spanska",es:"spanska",de:"tyska",ty:"tyska",it:"italienska",ru:"ryska",pl:"polska",pt:"portugisiska",nl:"nederländska",no:"norska",nb:"norska",da:"danska",dk:"danska",fi:"finska",is:"isländska",gr:"grekiska",el:"grekiska",tr:"turkiska",ar:"arabiska",he:"hebreiska",heb:"hebreiska",hu:"ungerska",cs:"tjeckiska",cz:"tjeckiska",uk:"ukrainska",ro:"rumänska",et:"estniska",lt:"litauiska",lv:"lettiska",hr:"kroatiska",sr:"serbiska",vi:"vietnamesiska",th:"thailändska",id:"indonesiska",hi:"hindi",fa:"persiska",la:"latin",ga:"iriska",gle:"iriska",cy:"walesiska",wel:"walesiska",ca:"katalanska",cat:"katalanska",eu:"baskiska",baq:"baskiska",yid:"jiddisch",sq:"albanska",alb:"albanska",sl:"slovenska",slv:"slovenska",sk:"slovakiska",slo:"slovakiska",bg:"bulgariska",bul:"bulgariska",af:"afrikaans",sw:"swahili",yo:"yoruba",ur:"urdu",bn:"bengali",ta:"tamil",tl:"tagalog",fil:"filippinska"};
+// Guess a title's language from small everyday words and å/ä/ö. Returns "Svenska", "Engelska" or "" when the title doesn't tell.
+function titleLang(t){ const w=String(t||"").toLowerCase().split(/[^a-zåäöéü']+/).filter(Boolean);
+  const SV=new Set("och i en ett det den de som på av för med till om har inte jag du vi hon han är var min mitt mina din ditt sin sitt när där här från under över efter utan bland mot hos alla allt".split(" "));
+  const EN=new Set("the of and a an in to is my your his her our their with from for at on by be was are this that what who how when where all no not one into under over after before without".split(" "));
+  const sv=/[åäö]/.test(String(t||"").toLowerCase())||w.some(x=>SV.has(x)), en=w.some(x=>EN.has(x)||/'s$/.test(x));
+  return sv&&!en?"Svenska":en&&!sv?"Engelska":""; }
 function langName(c){ const k=String(c||"").trim(); const n=LANGS[k.toLowerCase()]||k; return n.charAt(0).toUpperCase()+n.slice(1); }
 function seriesInfo(b){
   if(b.series) return {series:b.series, num:b.num||""};
@@ -1932,7 +1938,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.13 beta (b158)";
+const APP_VERSION = "v1.13 beta (b159)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2121,8 +2127,12 @@ function cleanProposals(){
   const byA={}; S.books.forEach(b=>{ (byA[authorKey(b.author)] ||= []).push(b); });
   S.books.filter(b=>!b.gender).forEach(b=>{ const v=[...new Set((byA[authorKey(b.author)]||[]).map(x=>x.gender).filter(Boolean))];
     if(v.length===1) out.push({id:"ge"+b.id, key:"p:ge:"+b.id, group:"gender", title:b.title, detail:`${GENDER[v[0]]||v[0]}, som dina andra böcker av ${b.author}`, patches:{[b.id]:{gender:v[0]}}, bookId:b.id}); });
-  S.books.filter(b=>!b.lang).forEach(b=>{ const v=[...new Set((byA[authorKey(b.author)]||[]).map(x=>langName(x.lang)).filter(Boolean))];
-    if(v.length===1) out.push({id:"la"+b.id, key:"p:la:"+b.id, group:"lang", title:b.title, detail:`${v[0]}, som dina andra böcker av ${b.author}`, patches:{[b.id]:{lang:v[0]}}, bookId:b.id}); });
+  // Language: the title says the most (Swedish or English words); otherwise the original language and your other books by the author.
+  S.books.filter(b=>!b.lang).forEach(b=>{ const tl=titleLang(b.title); const v=[...new Set((byA[authorKey(b.author)]||[]).map(x=>langName(x.lang)).filter(Boolean))];
+    // When the title doesn't tell: suggest only if the original language and your other books by the author don't disagree.
+    const ol=b.origLang?langName(b.origLang):"", av=v.length===1?v[0]:"";
+    const [lang,why]=tl?[tl,"titeln är på "+tl.toLowerCase()]:ol&&av?(ol===av?[ol,"samma som originalspråket och dina andra böcker av författaren"]:[]):ol?[ol,"samma som originalspråket"]:av?[av,"som dina andra böcker av författaren"]:[];
+    if(lang) out.push({id:"la"+b.id, key:"p:la:"+b.id, group:"lang", title:b.title, detail:`${lang}, ${why}`, why, patches:{[b.id]:{lang}}, bookId:b.id}); });
   const IG=S.cleanIgnore||{}; const kept=out.filter(p=>!p.key || !IG[p.key]); out.length=0; out.push(...kept);
   cleanProposals._v=S.books; cleanProposals._r=out; return out;
 }
@@ -2649,7 +2659,7 @@ function missingSec(propBody){ const books=S.books.filter(b=>phase(b)!=="dnf" &&
     else if(sug[k]){ const rest=list.filter(b=>!sug[k].has(b.id));
       // Same as the rest of the Inkorg: click the suggestion or Nej tack, nothing is saved until Genomför.
       body=P.filter(p=>p.group===k).map(p=>{ const v=Object.values(p.patches[p.bookId]||{})[0]; const b=S.books.find(x=>x.id===p.bookId)||{};
-        return `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);align-items:center;gap:8px"><div class="grow"><button type="button" class="alink" data-book="${esc(p.bookId)}"><b>${esc(p.title)}</b></button> <span class="muted small">${esc(b.author||"")}</span><div class="muted small">som dina andra böcker av författaren</div></div>
+        return `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);align-items:center;gap:8px"><div class="grow"><button type="button" class="alink" data-book="${esc(p.bookId)}"><b>${esc(p.title)}</b></button> <span class="muted small">${esc(b.author||"")}</span><div class="muted small">${esc(p.why||"som dina andra böcker av författaren")}</div></div>
           <button class="chip" data-lw="pr:${esc(p.key)}">${esc(k==="gender"?(GENDER[v]||v):v)}</button><button class="chip" data-ignore="${esc(p.key)}">Nej tack</button></div>`; }).join("")+ibxButton()+(rest.length?`<h4 style="margin:14px 0 4px">Utan förslag <span class="muted small">fyll i själv</span></h4>`+plain(rest):""); }
     else body=plain(list);
     if(k==="genre"||k==="cover") body+=grListInner(); }
