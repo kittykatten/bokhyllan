@@ -1943,7 +1943,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.14 beta (b168)";
+const APP_VERSION = "v1.14 beta (b169)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3965,7 +3965,7 @@ function planMonthView(){
     <div class="tile"><div class="v">${items.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length}</div><div class="l">lästa av dem</div></div></div>
   ${items.length?`<div class="list">${items.map((it,ix)=>{ const b=findBook(it.title); const p=b?phase(b):"tbr";
     return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:""}><span class="stripe ph-${p}"></span>${coverHtml(b||{title:it.title})}
-      <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b?b.status:it.status].filter(Boolean).join(" · ")}</div></div>
+      <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b?(["tbr","reading"].includes(p)?availTags(b).join(", "):""):""].filter(Boolean).join(" · ")}</div></div>
       <div class="r"><span class="pill ph-${p}">${b?PHASE_LABEL[p]:"Finns inte i listan"}</span><button class="btn small" data-planrm="${ix}">Ta bort</button></div></div>`; }).join("")}</div>`:`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`}
   <div class="card"><div class="sec-h"><h3>Lägg till i planen</h3></div>
     <input type="search" id="planQ" placeholder="Sök bland olästa böcker …" value="${esc(S.planQ||"")}" style="width:100%" aria-label="Sök bok att planera">
