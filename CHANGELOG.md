@@ -4,6 +4,16 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.15 – 26 december 2026
+
+**Plan**
+- Visar bokens Tillgång i stället för den gamla statusen: Finns på Broward, I kö på Göteborg, Pausad kö, Notify, Lånad från …, Bok finns, Ska köpas. Finns den på flera bibliotek står det Finns på flera bibliotek.
+
+**Rättelser**
+- Ska köpas försvinner när Tillgång säger Köpt, även när ett bibliotek står först. Böcker som redan hade fått fel status rättas.
+- Alamosa heter Colorado: källa och Tillgång rättas, och en gammal regel som bytte Colorado till Alamosa vid varje start är borta.
+- Hem på mobilen: Läsmål 2027 ”börjar 1 januari” i stället för ”inte satta än”.
+
 ## v1.14 – 23 december 2026
 
 **Inkorgen**

@@ -596,7 +596,8 @@ async function maybeEnrich(){
     // Numbers that ended up in the series field, series numbers with "/n", English titles in title case.
     if(b.series){ const ps=parseSeriesField(b.series); if(ps.name!==b.series){ const patch={series:ps.name}; if(ps.num && !b.num) patch.num=ps.num; else if(b.num) patch.num=firstNum(b.num); put(b,patch); b.series=ps.name; if(patch.num) b.num=patch.num; } }
     if(b.num && String(b.num)!==firstNum(b.num)) put(b,{num:firstNum(b.num)});
-    if(norm(b.source)==="colorado") put(b,{source:"Alamosa"});
+    if(norm(b.source)==="alamosa") put(b,{source:"Colorado"});   // the library is called Colorado (Kitty 26 dec 2026)
+    if(Array.isArray(b.avail) && b.avail.some(e=>e&&norm(e.lib)==="alamosa")) put(b,{avail:b.avail.map(e=>e&&norm(e.lib)==="alamosa"?{...e,lib:"Colorado"}:e)});
     // A comment that only says "EPUB": drop it when Format agrees (or is empty); conflicts go to Städa.
     if(/^\s*epub\.?\s*$/i.test(b.comment||"")){ const f=String(b.format||"").trim().toUpperCase();
       if(!f) put(b,{comment:"", format:"EPUB"}); else if(f==="EPUB") put(b,{comment:""}); }
@@ -655,6 +656,7 @@ async function maybeEnrich(){
   const GR_SERIES=[["Infinity Gate","carey","Pandominion","1",499],["We Chase Shadows","osman","We Solve Murders","2",352],["We Solve Murders","osman","We Solve Murders","1"],["A Canticle for Leibowitz","miller","St. Leibowitz","1"],["Do Androids Dream of Electric Sheep?","dick","Blade Runner","1"]];
   for(const b of S.books){ const t=norm(String(b.title).split(":")[0]), a=norm(b.author);
     if(NOT_SERIES.some(([x,y])=>norm(x)===t && a.includes(y)) && !b.notSeries) put(b,{notSeries:true, wdSeries:null, ...(b.series?{series:"",num:""}:{})});
+    if(b.status==="Ska köpas" && Array.isArray(b.avail) && !b.avail.some(e=>e&&e.type==="fysisk"&&e.how==="ska köpas")){ const o=legacyFromAvail(b,b.avail); if(o.status!==b.status) put(b,{status:o.status||""}); }
     const badPages=+b.pages && +b.pages<=40 && (b.filled||{}).pages && (b.filled||{}).pages!=="Goodreads";
     if(badPages){ const f={...(b.filled||{})}; delete f.pages; put(b,{pages:"", pagesTried:"", filled:f}); }
     if(!b.pages){ const pf=pagesFix(b.title,b.author); if(pf) put(b,{pages:pf, filled:{...(b.filled||{}), pages:"Goodreads"}}); }
@@ -716,7 +718,7 @@ async function maybeEnrich(){
     S.seededNow.add(sd.key);
     try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({seeded:{[sd.key]:true}})); await putItem("books", uid("b"), item); toast(sd.item.title+" har lagts till bland Att läsa."); }catch(e){}
   }
-  const cardDates={alamosa:"2028-11-05"};
+  const cardDates={alamosa:"2028-11-05", colorado:"2028-11-05"};
   if(S.libs.some(l=>cardDates[norm(l.name)] && !l.validTo)){
     const list=S.libs.map(l=>({...l, validTo:l.validTo||cardDates[norm(l.name)]||""}));
     try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); }catch(_){}
@@ -1923,7 +1925,7 @@ function homeView(){
   const planMissing=plan.filter(it=>!findBook(it.title));
   const watch=[...loans.map(r=>({r,key:dueOf(r)||"9",loan:true})), ...holds.map(r=>({r,key:availEst(r.e)||(r.e.type==="notify"?"999":r.e.paused?"99":"98")}))].sort((x,y)=>String(x.key).localeCompare(String(y.key)));
   const mobile=`<div class="only-mobile">
-    <div class="card" style="padding:12px 14px"><div class="row small" style="gap:10px;flex-wrap:wrap"><span><b>${yb}</b> böcker ${Y}</span><span class="muted">·</span><span>${gs?`<span class="gdot" style="background:${gs.color}"></span>Läsmål ${esc(gs.word.toLowerCase())}`:"Läsmål "+gy+": inte satta än"}</span><a href="#statistik" class="small" style="margin-left:auto">Statistik ›</a></div></div>
+    <div class="card" style="padding:12px 14px"><div class="row small" style="gap:10px;flex-wrap:wrap"><span><b>${yb}</b> böcker ${Y}</span><span class="muted">·</span><span>${gs?`<span class="gdot" style="background:${gs.color}"></span>Läsmål ${esc(gs.word.toLowerCase())}`:"Läsmål "+gy+": "+(GOALS[gy]&&+todayISO().slice(0,4)<gy?"börjar 1 januari":"inte satta än")}</span><a href="#statistik" class="small" style="margin-left:auto">Statistik ›</a></div></div>
     ${notices}${inbox}
     <div class="card" data-drop="reading"><div class="sec-h"><h3>Läser nu</h3></div>
       ${reading.length?reading.map(b=>{ const r=readingInfo(b); return `${miniRow(b,`${authorLink(b.author)}${LOAN_ST.includes(b.status)&&b.due?" · tillbaka "+esc(shortDate(b.due)):""}`)}
@@ -1942,7 +1944,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.14 (b166)";
+const APP_VERSION = "v1.15 (b172)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3016,6 +3018,11 @@ function availTags(b){ const t=new Set();
   for(const e of availOf(b)){ if(e.type==="lan") t.add("Lånad"); else if(e.type==="ko") t.add(e.paused?"Pausad kö":"I kö"); else if(e.type==="notify") t.add("Notify"); else if(e.type==="finns") t.add("Finns på bibliotek"); else if(e.type==="fil") t.add("Lokal fil finns"); else if(owned(e)) t.add("Bok finns"); else t.add("Ska köpas"); }
   if(!Array.isArray(b.avail)){ if(b.status==="Lånad"&&b.format!=="Bok"){ t.add("Lånad"); t.delete("Bok finns"); } if(b.status==="On hold") t.add("I kö"); if(b.status==="Suspended") t.add("Pausad kö"); }
   if(!t.size) t.add("Ingen tillgång"); if(isMaybe(b)) t.add("Kanske"); return [...t]; }
+// Tillgång in Plan: like availTags, but names the library when there is only one ("Finns på Broward", "I kö på Broward"), else "… på flera bibliotek".
+function planAvail(b){ const A=availOf(b);
+  const libs=f=>[...new Set(A.filter(f).map(e=>e.lib).filter(Boolean))];
+  const W={"Finns på bibliotek":["Finns på",e=>e.type==="finns"], "I kö":["I kö på",e=>e.type==="ko"&&!e.paused], "Pausad kö":["Pausad kö på",e=>e.type==="ko"&&e.paused], "Notify":["Notify på",e=>e.type==="notify"], "Lånad":["Lånad från",e=>e.type==="lan"]};
+  return availTags(b).map(t=>{ const w=W[t]; if(!w) return t; const L=libs(w[1]); return L.length===1?w[0]+" "+L[0]:L.length>1?w[0]+" flera bibliotek":t; }).join(", "); }
 function hasAccess(b){ return availOf(b).some(e=>e.type==="lan"||e.type==="fil"||(e.type==="fysisk"&&owned(e))); }
 function libNames(){ return S.libs.filter(l=>l.active!==false).map(l=>l.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"sv")); }
 function libMatch(b,lib){ return phase(b)==="read" ? norm(b.source)===norm(lib) : availOf(b).some(e=>LIB_TYPES.includes(e.type)&&norm(e.lib)===norm(lib)) || norm(b.source)===norm(lib); }
@@ -3030,7 +3037,9 @@ function availDue(e){ return e.due||(e.loaned&&loanDaysLib(e.lib)?addDaysISO(e.l
 // Old fields follow the first row, so filters, Bibliotek and statistics keep working. Never blanks anything when the list is empty.
 function legacyFromAvail(b, list, intent){
   const L=availSorted(list), top=L[0]; const o={};
-  const keepIntent=intent!==undefined?intent:(INTENT_ST.includes(b.status)?b.status:"");
+  // "Ska köpas" is only kept while Tillgång still says so: once the book is marked Köpt (or the row is removed) it goes.
+  const buy=(list||[]).some(e=>e.type==="fysisk"&&e.how==="ska köpas");
+  let keepIntent=intent!==undefined?intent:(INTENT_ST.includes(b.status)?b.status:""); if(keepIntent==="Ska köpas" && !buy) keepIntent="";
   if(!top){ if(intent!==undefined) o.status=intent; return o; }
   o.loaned=""; o.due=""; o.holdWeeks=""; o.holdSet="";
   if(top.type==="lan"){ o.status="Lånad"; o.source=top.lib||""; o.loaned=top.loaned||""; o.due=availDue(top); if(isBok(b)) o.format="EPUB"; }
@@ -3289,9 +3298,9 @@ function lhParse(text){ let rows=[];
     rows=R.slice(1).filter(r=>ac<0 || /borrow|lån/i.test(r[ac]||"")).map(r=>({title:String(r[ti]||"").trim(), author:au<0?"":String(r[au]||"").trim(), isbn:is<0?"":String(r[is]||"").replace(/[^0-9Xx]/g,""), date:lhDate(r[ts]), lib:li<0?"":String(r[li]||"").trim(), fmt:fo<0?"":String(r[fo]||"")})); }
   return rows.filter(r=>r.title); }
 function lhIsTimeline(text){ const t=String(text).replace(/^\ufeff/,"").trimStart(); if(t[0]==="{"||t[0]==="["){ try{ const j=JSON.parse(t); return Array.isArray(j)||Array.isArray(j.timeline); }catch(_){ return false; } } const h=(csvRows(t.split(/\r?\n/)[0])[0]||[]).map(x=>x.trim().toLowerCase()); return h.some(x=>/^timestamp/.test(x)) && h.some(x=>/^title/.test(x)); }
-// Libby's library name -> your library: a word of yours in Libby's name ("Broward County Library" -> Broward), Colorado -> Alamosa.
+// Libby's library name -> your library: a word of yours in Libby's name ("Broward County Library" -> Broward), Colorado -> Colorado.
 function lhGuess(name){ const n=norm(name); const L=S.libs.map(l=>l.name).filter(Boolean);
-  return L.find(l=>n.includes(norm(l))) || L.find(l=>norm(l).split(" ").some(w=>w.length>3 && n.split(" ").includes(w))) || (/colorado/.test(n)?L.find(l=>norm(l)==="alamosa"):"") || ""; }
+  return L.find(l=>n.includes(norm(l))) || L.find(l=>norm(l).split(" ").some(w=>w.length>3 && n.split(" ").includes(w))) || (/colorado/.test(n)?L.find(l=>norm(l)==="colorado"||norm(l)==="alamosa"):"") || ""; }
 function lhRead(text){ const rows=lhParse(text); if(!rows){ toast("Filen kunde inte läsas. Välj lånehistoriken från Libby (Timeline → Export)."); return; }
   if(!rows.length){ toast("Hittade inga lån i filen."); return; }
   const map={}; for(const r of rows) if(r.lib && !(r.lib in map)) map[r.lib]=lhGuess(r.lib);
@@ -3962,7 +3971,7 @@ function planMonthView(){
     <div class="tile"><div class="v">${items.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length}</div><div class="l">lästa av dem</div></div></div>
   ${items.length?`<div class="list">${items.map((it,ix)=>{ const b=findBook(it.title); const p=b?phase(b):"tbr";
     return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:""}><span class="stripe ph-${p}"></span>${coverHtml(b||{title:it.title})}
-      <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b?b.status:it.status].filter(Boolean).join(" · ")}</div></div>
+      <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b?(["tbr","reading"].includes(p)?planAvail(b):""):""].filter(Boolean).join(" · ")}</div></div>
       <div class="r"><span class="pill ph-${p}">${b?PHASE_LABEL[p]:"Finns inte i listan"}</span><button class="btn small" data-planrm="${ix}">Ta bort</button></div></div>`; }).join("")}</div>`:`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`}
   <div class="card"><div class="sec-h"><h3>Lägg till i planen</h3></div>
     <input type="search" id="planQ" placeholder="Sök bland olästa böcker …" value="${esc(S.planQ||"")}" style="width:100%" aria-label="Sök bok att planera">
