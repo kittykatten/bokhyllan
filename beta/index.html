@@ -1943,7 +1943,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.14 beta (b170)";
+const APP_VERSION = "v1.14 beta (b171)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3017,9 +3017,11 @@ function availTags(b){ const t=new Set();
   for(const e of availOf(b)){ if(e.type==="lan") t.add("Lånad"); else if(e.type==="ko") t.add(e.paused?"Pausad kö":"I kö"); else if(e.type==="notify") t.add("Notify"); else if(e.type==="finns") t.add("Finns på bibliotek"); else if(e.type==="fil") t.add("Lokal fil finns"); else if(owned(e)) t.add("Bok finns"); else t.add("Ska köpas"); }
   if(!Array.isArray(b.avail)){ if(b.status==="Lånad"&&b.format!=="Bok"){ t.add("Lånad"); t.delete("Bok finns"); } if(b.status==="On hold") t.add("I kö"); if(b.status==="Suspended") t.add("Pausad kö"); }
   if(!t.size) t.add("Ingen tillgång"); if(isMaybe(b)) t.add("Kanske"); return [...t]; }
-// Tillgång in Plan: like availTags, but names the library when the book is on only one ("Finns på Broward"), else "Finns på flera bibliotek".
-function planAvail(b){ const libs=[...new Set(availOf(b).filter(e=>e.type==="finns").map(e=>e.lib).filter(Boolean))];
-  return availTags(b).map(t=>t!=="Finns på bibliotek"?t:libs.length===1?"Finns på "+libs[0]:libs.length>1?"Finns på flera bibliotek":t).join(", "); }
+// Tillgång in Plan: like availTags, but names the library when there is only one ("Finns på Broward", "I kö på Broward"), else "… på flera bibliotek".
+function planAvail(b){ const A=availOf(b);
+  const libs=f=>[...new Set(A.filter(f).map(e=>e.lib).filter(Boolean))];
+  const W={"Finns på bibliotek":["Finns på",e=>e.type==="finns"], "I kö":["I kö på",e=>e.type==="ko"&&!e.paused], "Pausad kö":["Pausad kö på",e=>e.type==="ko"&&e.paused], "Notify":["Notify på",e=>e.type==="notify"], "Lånad":["Lånad från",e=>e.type==="lan"]};
+  return availTags(b).map(t=>{ const w=W[t]; if(!w) return t; const L=libs(w[1]); return L.length===1?w[0]+" "+L[0]:L.length>1?w[0]+" flera bibliotek":t; }).join(", "); }
 function hasAccess(b){ return availOf(b).some(e=>e.type==="lan"||e.type==="fil"||(e.type==="fysisk"&&owned(e))); }
 function libNames(){ return S.libs.filter(l=>l.active!==false).map(l=>l.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"sv")); }
 function libMatch(b,lib){ return phase(b)==="read" ? norm(b.source)===norm(lib) : availOf(b).some(e=>LIB_TYPES.includes(e.type)&&norm(e.lib)===norm(lib)) || norm(b.source)===norm(lib); }
