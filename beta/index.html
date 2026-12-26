@@ -596,7 +596,8 @@ async function maybeEnrich(){
     // Numbers that ended up in the series field, series numbers with "/n", English titles in title case.
     if(b.series){ const ps=parseSeriesField(b.series); if(ps.name!==b.series){ const patch={series:ps.name}; if(ps.num && !b.num) patch.num=ps.num; else if(b.num) patch.num=firstNum(b.num); put(b,patch); b.series=ps.name; if(patch.num) b.num=patch.num; } }
     if(b.num && String(b.num)!==firstNum(b.num)) put(b,{num:firstNum(b.num)});
-    if(norm(b.source)==="colorado") put(b,{source:"Alamosa"});
+    if(norm(b.source)==="alamosa") put(b,{source:"Colorado"});   // the library is called Colorado (Kitty 26 dec 2026)
+    if(Array.isArray(b.avail) && b.avail.some(e=>e&&norm(e.lib)==="alamosa")) put(b,{avail:b.avail.map(e=>e&&norm(e.lib)==="alamosa"?{...e,lib:"Colorado"}:e)});
     // A comment that only says "EPUB": drop it when Format agrees (or is empty); conflicts go to Städa.
     if(/^\s*epub\.?\s*$/i.test(b.comment||"")){ const f=String(b.format||"").trim().toUpperCase();
       if(!f) put(b,{comment:"", format:"EPUB"}); else if(f==="EPUB") put(b,{comment:""}); }
@@ -717,7 +718,7 @@ async function maybeEnrich(){
     S.seededNow.add(sd.key);
     try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({seeded:{[sd.key]:true}})); await putItem("books", uid("b"), item); toast(sd.item.title+" har lagts till bland Att läsa."); }catch(e){}
   }
-  const cardDates={alamosa:"2028-11-05"};
+  const cardDates={alamosa:"2028-11-05", colorado:"2028-11-05"};
   if(S.libs.some(l=>cardDates[norm(l.name)] && !l.validTo)){
     const list=S.libs.map(l=>({...l, validTo:l.validTo||cardDates[norm(l.name)]||""}));
     try{ await queued("libraries",()=>S.db.doc("lib/libraries").set({list})); }catch(_){}
@@ -1943,7 +1944,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.14 beta (b171)";
+const APP_VERSION = "v1.14 beta (b172)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3297,9 +3298,9 @@ function lhParse(text){ let rows=[];
     rows=R.slice(1).filter(r=>ac<0 || /borrow|lån/i.test(r[ac]||"")).map(r=>({title:String(r[ti]||"").trim(), author:au<0?"":String(r[au]||"").trim(), isbn:is<0?"":String(r[is]||"").replace(/[^0-9Xx]/g,""), date:lhDate(r[ts]), lib:li<0?"":String(r[li]||"").trim(), fmt:fo<0?"":String(r[fo]||"")})); }
   return rows.filter(r=>r.title); }
 function lhIsTimeline(text){ const t=String(text).replace(/^\ufeff/,"").trimStart(); if(t[0]==="{"||t[0]==="["){ try{ const j=JSON.parse(t); return Array.isArray(j)||Array.isArray(j.timeline); }catch(_){ return false; } } const h=(csvRows(t.split(/\r?\n/)[0])[0]||[]).map(x=>x.trim().toLowerCase()); return h.some(x=>/^timestamp/.test(x)) && h.some(x=>/^title/.test(x)); }
-// Libby's library name -> your library: a word of yours in Libby's name ("Broward County Library" -> Broward), Colorado -> Alamosa.
+// Libby's library name -> your library: a word of yours in Libby's name ("Broward County Library" -> Broward), Colorado -> Colorado.
 function lhGuess(name){ const n=norm(name); const L=S.libs.map(l=>l.name).filter(Boolean);
-  return L.find(l=>n.includes(norm(l))) || L.find(l=>norm(l).split(" ").some(w=>w.length>3 && n.split(" ").includes(w))) || (/colorado/.test(n)?L.find(l=>norm(l)==="alamosa"):"") || ""; }
+  return L.find(l=>n.includes(norm(l))) || L.find(l=>norm(l).split(" ").some(w=>w.length>3 && n.split(" ").includes(w))) || (/colorado/.test(n)?L.find(l=>norm(l)==="colorado"||norm(l)==="alamosa"):"") || ""; }
 function lhRead(text){ const rows=lhParse(text); if(!rows){ toast("Filen kunde inte läsas. Välj lånehistoriken från Libby (Timeline → Export)."); return; }
   if(!rows.length){ toast("Hittade inga lån i filen."); return; }
   const map={}; for(const r of rows) if(r.lib && !(r.lib in map)) map[r.lib]=lhGuess(r.lib);
