@@ -1943,7 +1943,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.14 beta (b169)";
+const APP_VERSION = "v1.14 beta (b170)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3017,6 +3017,9 @@ function availTags(b){ const t=new Set();
   for(const e of availOf(b)){ if(e.type==="lan") t.add("Lånad"); else if(e.type==="ko") t.add(e.paused?"Pausad kö":"I kö"); else if(e.type==="notify") t.add("Notify"); else if(e.type==="finns") t.add("Finns på bibliotek"); else if(e.type==="fil") t.add("Lokal fil finns"); else if(owned(e)) t.add("Bok finns"); else t.add("Ska köpas"); }
   if(!Array.isArray(b.avail)){ if(b.status==="Lånad"&&b.format!=="Bok"){ t.add("Lånad"); t.delete("Bok finns"); } if(b.status==="On hold") t.add("I kö"); if(b.status==="Suspended") t.add("Pausad kö"); }
   if(!t.size) t.add("Ingen tillgång"); if(isMaybe(b)) t.add("Kanske"); return [...t]; }
+// Tillgång in Plan: like availTags, but names the library when the book is on only one ("Finns på Broward"), else "Finns på flera bibliotek".
+function planAvail(b){ const libs=[...new Set(availOf(b).filter(e=>e.type==="finns").map(e=>e.lib).filter(Boolean))];
+  return availTags(b).map(t=>t!=="Finns på bibliotek"?t:libs.length===1?"Finns på "+libs[0]:libs.length>1?"Finns på flera bibliotek":t).join(", "); }
 function hasAccess(b){ return availOf(b).some(e=>e.type==="lan"||e.type==="fil"||(e.type==="fysisk"&&owned(e))); }
 function libNames(){ return S.libs.filter(l=>l.active!==false).map(l=>l.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,"sv")); }
 function libMatch(b,lib){ return phase(b)==="read" ? norm(b.source)===norm(lib) : availOf(b).some(e=>LIB_TYPES.includes(e.type)&&norm(e.lib)===norm(lib)) || norm(b.source)===norm(lib); }
@@ -3965,7 +3968,7 @@ function planMonthView(){
     <div class="tile"><div class="v">${items.filter(i=>{const b=findBook(i.title);return b&&phase(b)==="read";}).length}</div><div class="l">lästa av dem</div></div></div>
   ${items.length?`<div class="list">${items.map((it,ix)=>{ const b=findBook(it.title); const p=b?phase(b):"tbr";
     return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:""}><span class="stripe ph-${p}"></span>${coverHtml(b||{title:it.title})}
-      <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b?(["tbr","reading"].includes(p)?availTags(b).join(", "):""):""].filter(Boolean).join(" · ")}</div></div>
+      <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b?(["tbr","reading"].includes(p)?planAvail(b):""):""].filter(Boolean).join(" · ")}</div></div>
       <div class="r"><span class="pill ph-${p}">${b?PHASE_LABEL[p]:"Finns inte i listan"}</span><button class="btn small" data-planrm="${ix}">Ta bort</button></div></div>`; }).join("")}</div>`:`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`}
   <div class="card"><div class="sec-h"><h3>Lägg till i planen</h3></div>
     <input type="search" id="planQ" placeholder="Sök bland olästa böcker …" value="${esc(S.planQ||"")}" style="width:100%" aria-label="Sök bok att planera">
