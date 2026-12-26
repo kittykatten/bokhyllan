@@ -1,0 +1,12 @@
+# dev – verktyg för att testa och släppa Bokhyllan
+
+Används bara under utveckling. Appen läser inget härifrån.
+
+- `node dev/smoke.js` – röktest. Öppnar den vanliga appen och betan (dator och mobil) med låtsas-Firebase
+  (`dev/stub/`) och testdata (`dev/fake.js`), går igenom alla vyer och kollar att inget går fel.
+  Startar själv en lokal server på port 8765. Kräver Node och Playwright.
+- `python3 dev/release.py` – bygger `index.html` från `beta/index.html` (tar bort beta-märkningen).
+  Sätt versionen i betan först, och uppdatera `sw.js` och `CHANGELOG.md`.
+- `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
+
+Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.
