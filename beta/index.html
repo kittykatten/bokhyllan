@@ -655,6 +655,7 @@ async function maybeEnrich(){
   const GR_SERIES=[["Infinity Gate","carey","Pandominion","1",499],["We Chase Shadows","osman","We Solve Murders","2",352],["We Solve Murders","osman","We Solve Murders","1"],["A Canticle for Leibowitz","miller","St. Leibowitz","1"],["Do Androids Dream of Electric Sheep?","dick","Blade Runner","1"]];
   for(const b of S.books){ const t=norm(String(b.title).split(":")[0]), a=norm(b.author);
     if(NOT_SERIES.some(([x,y])=>norm(x)===t && a.includes(y)) && !b.notSeries) put(b,{notSeries:true, wdSeries:null, ...(b.series?{series:"",num:""}:{})});
+    if(b.status==="Ska köpas" && Array.isArray(b.avail) && !b.avail.some(e=>e&&e.type==="fysisk"&&e.how==="ska köpas")){ const o=legacyFromAvail(b,b.avail); if(o.status!==b.status) put(b,{status:o.status||""}); }
     const badPages=+b.pages && +b.pages<=40 && (b.filled||{}).pages && (b.filled||{}).pages!=="Goodreads";
     if(badPages){ const f={...(b.filled||{})}; delete f.pages; put(b,{pages:"", pagesTried:"", filled:f}); }
     if(!b.pages){ const pf=pagesFix(b.title,b.author); if(pf) put(b,{pages:pf, filled:{...(b.filled||{}), pages:"Goodreads"}}); }
@@ -1942,7 +1943,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.14 beta (b167)";
+const APP_VERSION = "v1.14 beta (b168)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3030,7 +3031,9 @@ function availDue(e){ return e.due||(e.loaned&&loanDaysLib(e.lib)?addDaysISO(e.l
 // Old fields follow the first row, so filters, Bibliotek and statistics keep working. Never blanks anything when the list is empty.
 function legacyFromAvail(b, list, intent){
   const L=availSorted(list), top=L[0]; const o={};
-  const keepIntent=intent!==undefined?intent:(INTENT_ST.includes(b.status)?b.status:"");
+  // "Ska köpas" is only kept while Tillgång still says so: once the book is marked Köpt (or the row is removed) it goes.
+  const buy=(list||[]).some(e=>e.type==="fysisk"&&e.how==="ska köpas");
+  let keepIntent=intent!==undefined?intent:(INTENT_ST.includes(b.status)?b.status:""); if(keepIntent==="Ska köpas" && !buy) keepIntent="";
   if(!top){ if(intent!==undefined) o.status=intent; return o; }
   o.loaned=""; o.due=""; o.holdWeeks=""; o.holdSet="";
   if(top.type==="lan"){ o.status="Lånad"; o.source=top.lib||""; o.loaned=top.loaned||""; o.due=availDue(top); if(isBok(b)) o.format="EPUB"; }
