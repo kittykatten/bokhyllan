@@ -23,7 +23,7 @@
     series_0:{items:{s1:{title:"Leviathan Wakes", author:"James S. A. Corey", series:"The Expanse", num:"1", year:"2011", read:true, inList:true}, s2:{title:"Caliban's War", author:"James S. A. Corey", series:"The Expanse", num:"2", year:"2012", read:false, inList:true}}},
     libraries:{list:[{name:"Broward", active:true, days:21},{name:"Göteborg", active:true, days:21},{name:"Colorado", active:false, days:21}]},
     plans:{months:{[ym]:[{title:"As You Wake, Break the Shell", pages:480, status:"Ska köpas"},{title:"Moder blod", pages:440},{title:"Circe", pages:393}]}},
-    cleanState:{jobsDay:today, weekDone:mon, ignore:{}},
+    cleanState:{jobsDay:today, weekDone:mon, ignore:{}, seeded:{plan2611:true}},
     authors:{pref:{"madeline miller":"ja"}},
     settings:{}
   };

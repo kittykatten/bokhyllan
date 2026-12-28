@@ -7,6 +7,7 @@ Används bara under utveckling. Appen läser inget härifrån.
   Startar själv en lokal server på port 8765. Kräver Node och Playwright.
 - `python3 dev/release.py` – bygger `index.html` från `beta/index.html` (tar bort beta-märkningen).
   Sätt versionen i betan först, och uppdatera `sw.js` och `CHANGELOG.md`.
+- `node dev/plan-test.js` – Plan mot verklighet: en månad som är slut, med läst i tid, läst senare, oläst, oplanerat och Flytta till.
 - `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
 
 Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.
