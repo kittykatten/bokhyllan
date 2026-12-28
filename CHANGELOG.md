@@ -4,6 +4,17 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.16 – 28 december 2026
+
+**Plan mot verklighet**
+- En planerad bok räknas som läst i en månad bara om Läst klart ligger i den månaden. Annars visas Läst senare (datum), Läst tidigare eller Inte läst.
+- När en månad är slut: Flytta till … för varje oläst bok, eller Flytta alla.
+- Månaden minns böcker som flyttats eller tagits bort ur planen (Planerat, men flyttat), oavsett om du drar, väljer månad på bokkortet eller trycker Flytta. Den flyttade boken visar ”från december”.
+- Läst utan att vara planerat: böcker du läste klart i månaden utan att de var planerade.
+- Hela året: Lästa i planerad månad. Prickarna är gröna bara om boken lästes den månaden.
+- En bok kan bara vara planerad i en månad; lägger du till den i en annan flyttas den.
+- Hem: ”4 av 7 lästa” räknar böcker lästa den månaden.
+
 ## v1.15 – 26 december 2026
 
 **Plan**
