@@ -8,6 +8,7 @@ Används bara under utveckling. Appen läser inget härifrån.
 - `python3 dev/release.py` – bygger `index.html` från `beta/index.html` (tar bort beta-märkningen).
   Sätt versionen i betan först, och uppdatera `sw.js` och `CHANGELOG.md`.
 - `node dev/plan-test.js` – Plan mot verklighet: en månad som är slut, med läst i tid, läst senare, oläst, oplanerat och Flytta till.
+- `node dev/trip-test.js` – Semester i Plan: årsvyn, semestervyn, Hem, bokkortet, flytta böcker, skapa semester, en avslutad resa.
 - `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
 
 Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.
