@@ -4,7 +4,7 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
-## v1.16.1 – 31 december 2026
+## v1.16.1 – 30 december 2026
 
 - Plan och Hem kraschade när planen innehöll en titel som inte finns i boklistan. Rättat.
 - The Good Daughter ligger i januari 2027 utan flyttmarkering (engångsrättelse).
