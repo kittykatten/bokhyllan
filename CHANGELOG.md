@@ -4,6 +4,16 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.17 – 30 december 2026
+
+**Semester i Plan**
+- Lägg till semester under årsvyn: namn, från och till. Semestern får en egen ruta sist i årsvyn, före Ospecificerat, och månaderna den ligger i visar en länk dit.
+- Böcker läggs i semestern som i en månad: dra dit, sök, eller välj semestern i bokkortets Plan-fält. En bok ligger på ett ställe.
+- Semestervyn: sidor mot vad du brukar hinna, Inför resan (Har, Finns att låna, I kö, Saknar tillgång, köer som blir klara efter avresan, lån som går ut före hemresan), och efteråt Läst, Läst efter semestern eller Inte läst.
+- Hem: Semester om N dagar två månader innan, och dag N av M under resan.
+- Flyttar: mellan en månad och en semester i den månaden räknas inte som flytt. Andra flyttar ur en påbörjad semester minns, och boken visar ”från semestern”.
+- Statistiken är oförändrad: böcker räknas i månaden de blev lästa.
+
 ## v1.16.1 – 30 december 2026
 
 - Plan och Hem kraschade när planen innehöll en titel som inte finns i boklistan. Rättat.
