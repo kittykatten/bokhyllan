@@ -4,6 +4,10 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.18 – 30 december 2026
+
+- Statistik: klicka på romaner, noveller eller sidor för att se böckerna, numrerade i den ordning du läste dem. Omlästa böcker står med en gång per läsning.
+
 ## v1.17 – 30 december 2026
 
 **Semester i Plan**
