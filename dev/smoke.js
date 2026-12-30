@@ -9,7 +9,7 @@ const VIEWS=["hem","bocker","plan","stada","statistik","bibliotek","mer"];
     for(const v of VIEWS){ await page.evaluate(h=>{ location.hash="#"+h; }, v); await page.waitForTimeout(500);
       const txt=await page.locator("#main").innerText().catch(()=>""); if(!txt.trim()){ errs.push("tom vy: "+v); } }
     await page.evaluate(()=>{ location.hash="#plan"; }); await page.waitForTimeout(500);
-    { const t=new Date(); const ym=String(t.getFullYear()).slice(2)+String(t.getMonth()+1).padStart(2,"0"); await page.locator(`[data-planmonth="${ym}"]`).first().click(); await page.waitForTimeout(500); }
+    { const t=new Date(); const ym=String(t.getFullYear()).slice(2)+String(t.getMonth()+1).padStart(2,"0"); try{ await page.locator(`[data-planmonth="${ym}"]`).first().click({timeout:3000}); await page.waitForTimeout(500); }catch(_){ errs.push("Plan: månaden gick inte att öppna"); } }
     const plan=await page.locator("#main").innerText();
     const t5=await writesFor(page,"t5"), r5=await writesFor(page,"r5");
     const checks={ "Plan: Finns på Broward": /Finns på Broward/.test(plan), "Plan: I kö på Göteborg": /I kö på Göteborg/.test(plan), "Plan: ingen Ska köpas": !/Ska köpas/.test(plan),
