@@ -1956,7 +1956,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.16 (b173)";
+const APP_VERSION = "v1.16.1 (b174)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2622,6 +2622,16 @@ async function fakeCoverOnce(){ const cs=S.docs.cleanState||{}; if(cs.fakeCover1
   const patches={}; S.books.forEach(b=>{ if(b.coverUrl && FAKE_COVER.test(b.coverUrl)) patches[b.id]={coverUrl:"", coverTried:false}; });
   if(Object.keys(patches).length && !await batchUpdate(patches)) return;
   try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({fakeCover1:true})); }catch(_){} }
+// Kitty 30 dec 2026: The Good Daughter belongs in January 2027 and should not look moved (she had moved it to December by mistake).
+// Once: put it in 2701, without a "Planerat, men flyttat" note or "från".
+async function planFixOnce(){ const cs=S.docs.cleanState||{}; if(cs.planGoodDaughter1 || !S.db || !S.loaded || S.isOwner===false) return;
+  const t=norm("The Good Daughter"); const b=S.books.find(x=>norm(x.title)===t);
+  const months={}; let item=null; for(const [k,l] of Object.entries(S.plans||{})){ months[k]=(l||[]).filter(i=>{ if(norm(i.title)===t){ item=item||i; return false; } return true; }); }
+  const it={title:(item&&item.title)||(b&&b.title)||"The Good Daughter", pages:(b&&b.pages)||(item&&item.pages)||"", status:(b&&b.status)||""};
+  months["2701"]=[...(months["2701"]||[]), it];
+  const past={}; for(const [k,l] of Object.entries(S.planPast||{})){ const f=(l||[]).filter(x=>norm(x.title)!==t); if(f.length) past[k]=f; }
+  try{ await queued("plans",()=>S.db.doc("lib/plans").set({months, past})); S.planPast=past; await queued("cleanState",()=>S.db.doc("lib/cleanState").update({planGoodDaughter1:true})); }catch(_){ return; }
+  toast("The Good Daughter ligger nu i januariplanen."); }
 async function planPotOnce(){ const cs=S.docs.cleanState||{}; if(cs.planPot1 || !S.db || !S.loaded || S.isOwner===false) return;
   const planned=new Set(Object.values(S.plans||{}).flat().map(i=>norm(i.title))); const months={...S.plans}; let n=0;
   for(const b of S.books){ const m=/^(\d{2})xx$/i.exec(String(b.plan||"").trim()); if(!m || phase(b)==="read" || planned.has(norm(b.title))) continue;
@@ -3972,6 +3982,7 @@ function prevKey(k){ let y=+k.slice(0,2), m=Math.max(1,+k.slice(2))-1; if(m<1){m
 // Plan vs what happened, from the dates: a planned book counts as read in a month only if Läst klart is in that month.
 function readMonths(b){ return b?allReads(b).map(d=>/^\d{4}-\d{2}/.test(d)?String(d).slice(2,4)+String(d).slice(5,7):"").filter(Boolean):[]; }
 function planOutcome(title,k){ const b=findBook(title); const rm=readMonths(b); const now=yymm(new Date());
+  if(!b) return {st:isPlanMonth(k)&&k<now?"missed":"open", txt:""};   // planned title that isn't in the list (any more)
   if(rm.includes(k)) return {st:"read", txt:"Läst "+fmtDate(allReads(b).find(d=>String(d).slice(2,4)+String(d).slice(5,7)===k))};
   const later=allReads(b).filter(d=>String(d).slice(2,4)+String(d).slice(5,7)>k).sort()[0]; if(later && isPlanMonth(k)) return {st:"later", txt:"Läst senare ("+fmtDate(later)+")"};
   const early=isPlanMonth(k)?allReads(b).filter(d=>{ const m=String(d).slice(2,4)+String(d).slice(5,7); return m<k && m>=prevKey(prevKey(k)); }).sort().pop():""; if(early) return {st:"early", txt:"Läst tidigare ("+fmtDate(early)+")"};
@@ -4383,7 +4394,7 @@ function startData(){
     if(!snap.metadata.fromCache){ S.loaded=true; clearTimeout(timer); }
     else if(Object.keys(docs).length) S.loaded=true;
     // Local one-off fixes run once per app open. The searches run once a day (cleanState.jobsDay), or when you press Sök allt nu.
-    if(S.loaded){ maybeEnrich(); if(!jobsStarted){ jobsStarted=true; setTimeout(applyGrCovers, 5000); setTimeout(syncAdded, 2000); setTimeout(applyPrizeGr, 3000); setTimeout(planPotOnce, 2500); setTimeout(fakeCoverOnce, 3500); setTimeout(fixGenreNames, 4000);
+    if(S.loaded){ maybeEnrich(); if(!jobsStarted){ jobsStarted=true; setTimeout(applyGrCovers, 5000); setTimeout(syncAdded, 2000); setTimeout(applyPrizeGr, 3000); setTimeout(planPotOnce, 2500); setTimeout(planFixOnce, 3000); setTimeout(fakeCoverOnce, 3500); setTimeout(fixGenreNames, 4000);
       const cs0=S.docs.cleanState||{}; if(cs0.jobsDay!==todayISO() && S.isOwner!==false) startJobs(false); if(!(cs0.weekDone>=thisMonday()) && S.isOwner!==false) setTimeout(()=>runWeekly(false), 45000); } }
     if(S.edit && S.edit.id){ const fresh=S.books.find(b=>b.id===S.edit.id); if(fresh) S.edit._doc=fresh._doc; }
     render();
