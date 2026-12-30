@@ -10,6 +10,7 @@ Används bara under utveckling. Appen läser inget härifrån.
 - `node dev/plan-test.js` – Plan mot verklighet: en månad som är slut, med läst i tid, läst senare, oläst, oplanerat och Flytta till.
 - `node dev/trip-test.js` – Semester i Plan: årsvyn, semestervyn, Hem, bokkortet, flytta böcker, skapa semester, en avslutad resa.
 - `node dev/trip-move-test.js` – Semester och flyttar: mellan en månad och en semester i den månaden noteras inget, andra flyttar ur en påbörjad semester minns.
+- `node dev/stats-list-test.js` – Statistik: klicka på romaner, noveller eller sidor för listan över lästa böcker.
 - `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
 
 Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.

@@ -1960,7 +1960,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.17 beta (b176)";
+const APP_VERSION = "v1.17 beta (b177)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3800,20 +3800,21 @@ function statsView(){
   let drill="";
   if(S.statDrill){ const [id,key]=S.statDrill.split("|"); let list; let recF=null;
     if(id==="rec" && REC[key]){ list=recTop(key).slice(0,25); recF=REC[key].f; }
+    else if(id==="read") list=base.filter(b=>key==="novell"?kindOf(b)==="novella":key==="roman"?kindOf(b)!=="novella":true).sort((a,b)=>String(a.read).localeCompare(String(b.read))||String(a.title).localeCompare(String(b.title),"sv"));
     else if(id==="rated") list=rated.slice().sort((a,b)=>ratingOf(b)-ratingOf(a)||String(b.read).localeCompare(String(a.read)));
     else if(DIM[id] && key==="Övriga"){ const LIM={genre:10,dec:20,lang:3}; const src=id==="genre"?base.flatMap(b=>genresOf(b).map(g=>({g}))):base; const named=new Set(tally(src,id==="genre"?(x=>x.g):DIM[id],LIM[id]||8).map(e=>e[0]).filter(k=>k!=="Övriga"));
       list=base.filter(b=>{ const v=DIM[id](b); return Array.isArray(v)?v.some(x=>!named.has(x)):(v&&!named.has(String(v))); }).sort((a,b)=>String(b.read).localeCompare(String(a.read))); }
     else if(DIM[id]){ list=base.filter(b=>{ const v=DIM[id](b); return Array.isArray(v)?v.includes(key):String(v)===key; }).sort((a,b)=>ratingOf(b)-ratingOf(a)||String(b.read).localeCompare(String(a.read))); }
-    if(list) drill=`<div class="card" id="drill"><div class="sec-h"><h3>${esc(T[id]||"")}${id==="rated"?"":": "+esc(id==="rating"?stars(+key)+" ("+key+")":id==="rec"?REC[key].t:key)}</h3><span class="row" style="gap:8px"><span class="muted small">${list.length} böcker</span><button class="btn small" data-drill="${esc(S.statDrill)}">Stäng</button></span></div>
-      ${list.length?`<div class="list">${list.map((b,i)=>id==="rated"||id==="rec"?bookRow(b).replace('<div class="m">',recF?`<div class="m"><b>${esc(recF(b))}</b> · `:'<div class="m">').replace('<div class="item"',`<div class="item" style="position:relative"`).replace('<div class="t">',`<div class="t"><span class="muted" style="font-variant-numeric:tabular-nums">${i+1}.</span> `):bookRow(b)).join("")}</div>`:`<p class="muted small">Inga böcker.</p>`}</div>`; }
+    if(list) drill=`<div class="card" id="drill"><div class="sec-h"><h3>${id==="read"?esc((key==="novell"?"Noveller":key==="roman"?"Romaner":"Böcker")+" lästa "+(ALL?"alla år":sel)):esc(T[id]||"")}${id==="rated"||id==="read"?"":": "+esc(id==="rating"?stars(+key)+" ("+key+")":id==="rec"?REC[key].t:key)}</h3><span class="row" style="gap:8px"><span class="muted small">${list.length} böcker</span><button class="btn small" data-drill="${esc(S.statDrill)}">Stäng</button></span></div>
+      ${list.length?`<div class="list">${list.map((b,i)=>id==="read"?bookRow(b).replace('<div class="m">',allReads(b).length>1?`<div class="m"><b>läst ${esc(fmtDate(b.read))}</b> · `:'<div class="m">').replace('<div class="t">',`<div class="t"><span class="muted" style="font-variant-numeric:tabular-nums">${i+1}.</span> `):id==="rated"||id==="rec"?bookRow(b).replace('<div class="m">',recF?`<div class="m"><b>${esc(recF(b))}</b> · `:'<div class="m">').replace('<div class="item"',`<div class="item" style="position:relative"`).replace('<div class="t">',`<div class="t"><span class="muted" style="font-variant-numeric:tabular-nums">${i+1}.</span> `):bookRow(b)).join("")}</div>`:`<p class="muted small">Inga böcker.</p>`}</div>`; }
   return `
   <div class="row"><h2 class="grow" style="font-size:22px">Statistik</h2>
     <select id="statYear" aria-label="År"><option value="all" ${ALL?"selected":""}>Alla år</option>${years.slice().reverse().map(y=>`<option ${!ALL&&y===sel?"selected":""}>${y}</option>`).join("")}</select></div>
 ${ALL?`
   <div class="tiles">
     <div class="tile" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1px 1fr;gap:14px">
-      <div><div class="v">${fmtN(aBooks-aNov)}</div><div class="l">romaner ${years[0]}–${years[years.length-1]}</div></div><div style="background:var(--line)"></div>
-      <div><div class="v">${fmtN(aNov)}</div><div class="l">noveller</div></div></div>
+      <div class="click" data-drill="read|roman" role="button" tabindex="0" title="Visa alla romaner" style="cursor:pointer"><div class="v">${fmtN(aBooks-aNov)}</div><div class="l">romaner ${years[0]}–${years[years.length-1]}</div></div><div style="background:var(--line)"></div>
+      <div class="click" data-drill="read|novell" role="button" tabindex="0" title="Visa alla noveller" style="cursor:pointer"><div class="v">${fmtN(aNov)}</div><div class="l">noveller</div></div></div>
     <div class="tile"><div class="v">${fmtN(aPages)}</div><div class="l">sidor totalt</div></div>
     <div class="tile"><div class="v">${fmtN(fullYears.reduce((x,y)=>x+sum(books[y])-sum(nov[y]),0)/(fullYears.length||1))}</div><div class="l">romaner per år</div></div>
     <div class="tile"><div class="v">${fmtN(fullYears.reduce((x,y)=>x+sum(pages[y]),0)/(fullYears.length||1))}</div><div class="l">sidor per år</div></div>
@@ -3822,9 +3823,9 @@ ${ALL?`
 `:`
   <div class="tiles">
     <div class="tile" style="grid-column:span 2;display:grid;grid-template-columns:1fr 1px 1fr;gap:14px">
-      <div><div class="v">${fmtN(yBooks-yNov)}</div><div class="l">romaner ${sel}</div>${delta(yBooks-yNov,pB-pNov)}</div><div style="background:var(--line)"></div>
-      <div><div class="v">${fmtN(yNov)}</div><div class="l">noveller ${sel}</div>${delta(yNov,pNov)}</div></div>
-    <div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor ${sel}</div>${delta(yPages,pP)}</div>
+      <div class="click" data-drill="read|roman" role="button" tabindex="0" title="Visa romanerna, i den ordning du läste dem" style="cursor:pointer"><div class="v">${fmtN(yBooks-yNov)}</div><div class="l">romaner ${sel}</div>${delta(yBooks-yNov,pB-pNov)}</div><div style="background:var(--line)"></div>
+      <div class="click" data-drill="read|novell" role="button" tabindex="0" title="Visa novellerna, i den ordning du läste dem" style="cursor:pointer"><div class="v">${fmtN(yNov)}</div><div class="l">noveller ${sel}</div>${delta(yNov,pNov)}</div></div>
+    <div class="tile click" data-drill="read|alla" role="button" tabindex="0" title="Visa alla böcker ${sel}, i den ordning du läste dem"><div class="v">${fmtN(yPages)}</div><div class="l">sidor ${sel}</div>${delta(yPages,pP)}</div>
     <div class="tile"><div class="v">${((yBooks-yNov)/monthsGone).toLocaleString("sv-SE",{maximumFractionDigits:1})}</div><div class="l">${yNov?"romaner":"böcker"} per månad</div></div>
     <div class="tile"><div class="v">${fmtN(yPages/monthsGone)}</div><div class="l">sidor per månad</div></div>
     <div class="tile${rated.length?" click":""}" ${rated.length?`data-drill="rated|" role="button" tabindex="0" title="Visa alla betygsatta böcker ${sel}, rankade"`:""}><div class="v">${avg?avg.toLocaleString("sv-SE",{maximumFractionDigits:1}):"–"}</div><div class="l">snittbetyg ${sel} (${rated.length} betygsatta)</div></div>
