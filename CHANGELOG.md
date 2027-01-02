@@ -4,6 +4,14 @@ Bokhyllan: https://kittykatten.github.io/bokhyllan/
 
 Versionsnumret syns längst ner under **Mer**. Nya önskemål samlas i [TODO.md](TODO.md) och släpps som en större version. Buggfixar får versioner som v1.0.1, v1.0.2 och så vidare, och testas i betan innan de släpps.
 
+## v1.20 – 2 januari 2027
+
+- Läsa om räknas på listan från när boken markerades. Markeringar från före 2027 räknas från 1 januari, så ”Listan ska inte växa” inte blir röd av dem. En bok som markeras som läsa om i år syns under Tillagda.
+- Årsplanen: en planerad bok som lästs en annan månad får en grön ring i stället för grå prick.
+- Ospecificerat för ett år som är slut: per bok Flytta till nästa år, Ta bort från listan (Bortvalda) eller Ta bort ur planen. Ospecificerat räknas per år.
+- Ta bort i planen tar bort boken med den titeln, inte den på samma plats i listan (fel bok kunde försvinna om planen ändrades samtidigt).
+- Planloggen under Mer: alla ändringar i planen, med tid, bok, varifrån och vart.
+
 ## v1.19 – 2 januari 2027
 
 - Kommande böcker med ”kommer 2027” hade sparats som 1 januari 2027 och räknades på nyårsdagen som utgivna och tillagda (11 st). De är kommande igen, och 1 januari tolkas nu alltid som att bara året är känt, även från Google Books och Open Library.

@@ -185,7 +185,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .mon ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .mon li{display:flex;gap:6px;align-items:center}
 .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--line)}
-.dot.ph-read{background:var(--good)} .dot.ph-reading{background:var(--info)} .dot.ph-dnf{background:var(--bad)}
+.dot.ph-read{background:var(--good)} .dot.ph-readother{background:transparent;box-shadow:inset 0 0 0 2px var(--good)} .dot.ph-reading{background:var(--info)} .dot.ph-dnf{background:var(--bad)}
 .q{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .q:last-child{border-bottom:0}
 .q .lab b{display:block;font-weight:600}
@@ -462,13 +462,16 @@ function listEstimate(){
 function unrelAt(b,dISO){ const r=relDate(b); if(r) return r>dISO; if(b.release==="kommande") return true; return +b.year>+String(dISO).slice(0,4); }
 // When a book joined the list: added, or its release if that came later.
 function listEntry(b){ const a=String(b.added||""), r=relDate(b); return r&&r>a?r:a; }
+// When a book was marked "läsa om". Marked before 2027 (no date saved then): counted from 1 Jan 2027, so old marks
+// don't look like growth this year (Kitty 2 jan 2027: 7 reread books made "Listan ska inte växa" red on day two).
+function rereadSince(b){ const d=String(b.rereadSet||""); return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:"2027-01-01"; }
 function listAt(dISO){
   return S.books.filter(b=>{
     const dr=b.dropped&&b.dropped.date;
     if(phase(b)==="dnf" && !dr) return false;              // removed long ago, date unknown
     if(dr && dr<=dISO) return false;
     const a=String(b.added||""); if(/^\d{4}-\d{2}-\d{2}$/.test(a) && a>dISO) return false;
-    const reads=allReads(b); if(reads.some(x=>x<=dISO) && !(b.reread && !b.read && dISO>=todayISO())) return false;   // "läsa om" counts as on the list now
+    const reads=allReads(b); if(reads.some(x=>x<=dISO) && !(b.reread && !b.read && rereadSince(b)<=dISO)) return false;   // "läsa om": on the list from when it was marked
     if(unrelAt(b,dISO)) return false;
     return true; });
 }
@@ -485,7 +488,7 @@ function estimateAt(dISO){
 function listYearCard(sel){
   const today=todayISO(); const Y=+today.slice(0,4); if(sel>Y) return "";
   const from=sel+"-01-01", to=sel===Y?today:sel+"-12-31"; const inY=d=>d && d>=from && d<=to;
-  const added=S.books.filter(b=>!unrelAt(b,to) && inY(listEntry(b)) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date)));
+  const added=S.books.filter(b=>(!unrelAt(b,to) && inY(listEntry(b)) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date))) || (b.reread && !b.read && b.rereadSet && inY(b.rereadSet)));
   const read=S.books.filter(b=>allReads(b).some(inY));
   const removed=S.books.filter(b=>b.dropped && inY(b.dropped.date));
   const a=estimateAt(sel+"-01-01"), z=estimateAt(to);
@@ -500,8 +503,9 @@ function listYearCard(sel){
   return `<div class="card"><div class="sec-h"><h3>Listan ${sel}</h3><span class="muted small">${sel===Y?"hittills i år":"hela året"}</span></div>
     ${[["add","Tillagda",added,"+"],["read","Lästa",read,"−"],["rm","Borttagna",removed,"−"]].map(([k,l,L,sign])=>{ const on=S.listDrill===k;
       const why=b=>{ if(k==="read") return "läst "+fmtDate(allReads(b).filter(inY).sort().pop()); if(k==="rm") return "borttagen "+fmtDate(b.dropped.date);
+        if(b.reread && !b.read && b.rereadSet && inY(b.rereadSet)) return "läsa om, markerad "+fmtDate(b.rereadSet);
         const a=String(b.added||""), r=relDate(b); return r&&r>a?"kom ut "+fmtDate(r)+" · tillagd "+(a?fmtDate(a):"okänt datum"):"tillagd "+fmtDate(a); };
-      const sorted=L.slice().sort((x,y)=>String(k==="add"?listEntry(y):k==="read"?allReads(y).filter(inY).sort().pop():y.dropped.date).localeCompare(String(k==="add"?listEntry(x):k==="read"?allReads(x).filter(inY).sort().pop():x.dropped.date)));
+      const sorted=L.slice().sort((x,y)=>String(k==="add"?(y.reread&&!y.read&&y.rereadSet?y.rereadSet:listEntry(y)):k==="read"?allReads(y).filter(inY).sort().pop():y.dropped.date).localeCompare(String(k==="add"?(x.reread&&!x.read&&x.rereadSet?x.rereadSet:listEntry(x)):k==="read"?allReads(x).filter(inY).sort().pop():x.dropped.date)));
       return `<div class="row${L.length?" click":""}" ${L.length?`data-act="listdrill" data-k="${k}" role="button" tabindex="0" aria-expanded="${on}" style="padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer"`:`style="padding:7px 0;border-bottom:1px solid var(--line)"`}><span class="grow">${l}${L.length?` <span class="muted small">${on?"▴":"▾"}</span>`:""}</span><b style="font-variant-numeric:tabular-nums">${L.length?sign:""}${fmtN(L.length)}</b></div>
         ${on?`<div style="padding:4px 0 8px">${sorted.map(b=>`<div class="row small" style="padding:4px 0;gap:8px"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(why(b))}</span></div>`).join("")}</div>`:""}`; }).join("")}
     ${a&&z?`<div class="row" style="padding:10px 0 4px"><span class="grow">På listan</span><b style="font-variant-numeric:tabular-nums">${fmtN(a.n)} → ${fmtN(z.n)}</b><span class="small muted" style="margin-left:8px">${net>0?"+":net<0?"−":"±"}${fmtN(Math.abs(net))}</span></div>`:""}
@@ -819,7 +823,17 @@ async function savePlans(months, toElse={}){
   for(const [k,l] of Object.entries(months)) if(past[k]){ const here=new Set(l.map(i=>norm(i.title))); past[k]=past[k].filter(x=>!here.has(norm(x.title))); if(!past[k].length) delete past[k]; }
   try{ await queued("plans", ()=>S.db.doc("lib/plans").set({months, past})); S.planPast=past; }
   catch(e){ dbFail(e); throw e; }
+  planLog(old, months, toElse);
 }
+// Kitty 2 jan 2027: Vargpojken vanished from December and nothing told us how. Every change to the plan is logged
+// (last 200, in lib/planLog): when, the book, from where to where, and the app version. Shown under Mer › Planloggen.
+async function planLog(old, months, toElse={}){ try{
+  const at=new Date().toISOString(), where=m=>{ const w={}; for(const [k,l] of Object.entries(m||{})) (l||[]).forEach(i=>{ w[norm(i.title)]={k,title:i.title}; }); return w; };
+  const a=where(old), z=where(months); const rows=[];
+  for(const [t,x] of Object.entries(a)) if(!z[t] || z[t].k!==x.k) rows.push({at, title:x.title, from:x.k, to:z[t]?z[t].k:(toElse[t]||""), v:APP_VERSION});
+  for(const [t,x] of Object.entries(z)) if(!a[t]) rows.push({at, title:x.title, from:"", to:x.k, v:APP_VERSION});
+  if(!rows.length) return; const list=[...(((S.docs.planLog||{}).list)||[]), ...rows].slice(-200);
+  await queued("planLog",()=>S.db.doc("lib/planLog").set({list})); }catch(_){} }
 function dbFail(e){
   const c = e && e.code;
   if(c==="quota_exceeded") toast("Databasen är full. Ta bort något och försök igen.");
@@ -1971,7 +1985,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.19 (b179)";
+const APP_VERSION = "v1.20 (b183)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -1983,6 +1997,10 @@ function moreView(){
     ${it("bortvalda","Bortvalda",`Böcker du har flyttat från listan (${S.books.filter(b=>phase(b)==="dnf").length})`)}
     ${it("import","Import och export","Säkerhetskopia, till arket, till Goodreads, Libby wish list, Goodreads Want to Read")}
   </div>
+  ${(()=>{ const L=(((S.docs.planLog||{}).list)||[]).slice().reverse(); if(!L.length) return "";
+    const lab=k=>k?esc(planLabel(k)):"";
+    return `<div class="card" style="margin-top:8px"><div class="row" data-act="planlog" role="button" tabindex="0" aria-expanded="${!!S.planLogOpen}" style="cursor:pointer"><b class="grow">Planloggen <span class="muted small" style="font-weight:400">· alla ändringar i planen, senaste först</span></b><span class="muted small">${S.planLogOpen?"Dölj":"Visa"}</span></div>
+      ${S.planLogOpen?`<div style="margin-top:8px">${L.slice(0,100).map(r=>`<div class="row small" style="padding:4px 0;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap"><span class="muted" style="font-variant-numeric:tabular-nums">${esc(new Date(r.at).toLocaleString("sv-SE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}</span><span class="grow">${esc(r.title)}</span><span class="muted">${r.from&&r.to?lab(r.from)+" → "+lab(r.to):r.from?lab(r.from)+" → borttagen":"tillagd i "+lab(r.to)}</span></div>`).join("")}</div>`:""}</div>`; })()}
   <div class="card row" style="margin-top:8px"><span class="grow small">Inloggad som <b>${esc(S.authUser&&S.authUser.email||"")}</b></span><button class="btn" data-act="logout">Logga ut</button></div>
   <p class="muted small">Bokhyllan ${APP_VERSION} · <a href="https://github.com/kittykatten/bokhyllan/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Versionshistorik</a></p>`;
 }
@@ -2106,7 +2124,7 @@ function mergePlan(list, mode){
   let text;
   if(mode==="once" && uniq.length){ const own=t.read?{started:t.started||"",read:t.read}:uniq[uniq.length-1]; patch.read=own.read; patch.started=own.started||""; patch.reads=[]; patch.reread=false; if(["Lånad","On hold","Suspended","Waitlist","Ska lånas","Ska köpas","Kanske","Backlog"].includes(t.status)) patch.status=""; if(t.kind==="removed") patch.kind="bok"; text="Läst en gång"; }
   else if(mode==="done" && uniq.length){ const last=uniq[uniq.length-1]; patch.read=last.read; patch.started=last.started||t.started||""; patch.reads=uniq.slice(0,-1); patch.reread=false; if(["Lånad","On hold","Suspended","Waitlist","Ska lånas","Ska köpas","Kanske","Backlog"].includes(t.status)) patch.status=""; if(t.kind==="removed") patch.kind="bok"; text="Färdigläst"; }
-  else if(!t.read && uniq.length){ patch.reads=uniq; patch.reread=true; text=`Läst ${uniq.map(r=>fmtDate(r.read)).join(", ")} och finns också bland Att läsa. Blir en bok som är markerad "läsa om", och den tidigare läsningen räknas fortfarande i statistiken.`; }
+  else if(!t.read && uniq.length){ patch.reads=uniq; patch.reread=true; if(!t.rereadSet) patch.rereadSet=todayISO(); text=`Läst ${uniq.map(r=>fmtDate(r.read)).join(", ")} och finns också bland Att läsa. Blir en bok som är markerad "läsa om", och den tidigare läsningen räknas fortfarande i statistiken.`; }
   else if(t.read){ const last=uniq[uniq.length-1]; patch.read=last.read; patch.started=last.started; patch.reads=uniq.slice(0,-1); text=uniq.length>1?`Läst ${uniq.length} gånger (${uniq.map(r=>fmtDate(r.read)).join(", ")}). Blir en bok med alla läsningar.`:`Samma bok ${list.length} gånger. Blir en.`; }
   else text=`Samma bok ${list.length} gånger. Blir en, och uppgifter som bara finns i den ena följer med.`;
   return {keep:t, patch, del:others.map(o=>o.id), text};
@@ -3537,7 +3555,8 @@ function tripNoMove(a,b){ const tk=isTripKey(a)?a:isTripKey(b)?b:null; if(!tk) r
 function fromLabel(m,k){ if(isTripKey(m)){ const t=tripOf(m); return t?(tripName(t)==="Semester"?"semestern":tripName(t)):"en semester"; }
   return isPlanMonth(m)?MON_SV_LONG[+m.slice(2)-1]+(k&&m.slice(0,2)!==String(k).slice(0,2)?" 20"+m.slice(0,2):""):""; }
 function tripTitles(){ return (S.trips||[]).flatMap(t=>(t.items||[]).map(i=>norm(i.title))); }
-async function saveTrips(list){ try{ await queued("trips",()=>S.db.doc("lib/trips").set({list})); S.trips=list; } catch(e){ dbFail(e); throw e; } }
+async function saveTrips(list){ const old=S.trips||[]; try{ await queued("trips",()=>S.db.doc("lib/trips").set({list})); S.trips=list; } catch(e){ dbFail(e); throw e; }
+  const m=l=>Object.fromEntries(l.map(t=>[tripKey(t), t.items||[]])); planLog(m(old), m(list)); }
 // Read in the trip if Läst klart is between the dates (statistics still count it in its month).
 function tripOutcome(title,t){ const b=findBook(title); const td=todayISO(); const over=t.to<td; const nm=tripName(t)==="Semester"?"semestern":tripName(t);
   if(!b) return {st:over?"missed":"open", txt:""};
@@ -3605,7 +3624,7 @@ function tripView(){
     const due=b?availOf(b).filter(e=>e.type==="lan").map(availDue).filter(x=>x&&x<t.to).sort()[0]:"";
     return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:""}><span class="stripe ph-${p}"></span>${coverHtml(b||{title:it.title})}
       <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b&&!over&&o.st!=="read"&&["tbr","reading"].includes(p)?planAvail(b):"", (it.from||[]).length?"från "+(it.from||[]).map(m=>fromLabel(m,"")).filter(Boolean).join(", "):"", due&&!over&&o.st!=="read"?`<span class="due-soon">lånet går ut ${esc(shortDate(due))}</span>`:""].filter(Boolean).join(" · ")}</div></div>
-      <div class="r">${b?(o.txt?`<span class="pill ${OUTCOL[o.st]}">${esc(o.txt)}</span>`:`<span class="pill ph-${p}">${PHASE_LABEL[p]}</span>`):`<span class="pill">Finns inte i listan</span>`}${over&&["missed","open","reading"].includes(o.st)?`<button class="btn small" data-planmv="${esc(it.title)}" data-to="${now}">Flytta till ${MON_SV_LONG[+now.slice(2)-1]}</button>`:""}<button class="btn small" data-act="triprm" data-i="${ix}">Ta bort</button></div></div>`; }).join("")}</div>`:(gone.length?"":`<div class="empty">Inga böcker planerade för ${esc(tripName(t).toLowerCase()==="semester"?"semestern":tripName(t))} än.</div>`)}
+      <div class="r">${b?(o.txt?`<span class="pill ${OUTCOL[o.st]}">${esc(o.txt)}</span>`:`<span class="pill ph-${p}">${PHASE_LABEL[p]}</span>`):`<span class="pill">Finns inte i listan</span>`}${over&&["missed","open","reading"].includes(o.st)?`<button class="btn small" data-planmv="${esc(it.title)}" data-to="${now}">Flytta till ${MON_SV_LONG[+now.slice(2)-1]}</button>`:""}<button class="btn small" data-act="triprm" data-t="${esc(it.title)}">Ta bort</button></div></div>`; }).join("")}</div>`:(gone.length?"":`<div class="empty">Inga böcker planerade för ${esc(tripName(t).toLowerCase()==="semester"?"semestern":tripName(t))} än.</div>`)}
   ${gone.length?`<div class="card"><div class="sec-h"><h3>Planerat, men flyttat</h3></div>${gone.map((g,ix)=>{ const b=findBook(g.title); const o=goneOut[ix];
       return `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px">${b?`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(g.title)}</button>`:`<span class="grow">${esc(g.title)}</span>`}<span class="muted">${g.to?"flyttad till "+esc(planLabel(g.to)):"borttagen ur planen"}${["read","later","early"].includes(o.st)?" · "+esc(o.txt.charAt(0).toLowerCase()+o.txt.slice(1)):""}</span></div>`; }).join("")}</div>`:""}
   <div class="card"><div class="sec-h"><h3>Lägg till</h3></div>
@@ -4089,7 +4108,7 @@ function planYearView(){
     const items=S.plans[k]||[];
     // Dot from the dates: green only if read in this month (read another month: grey, like unread).
     const started=isPlanMonth(k)&&k<=nowK; if(started){ const g=(S.planPast||{})[k]||[]; sPlanned+=items.length+g.length; sOnTime+=[...items,...g].filter(i=>planOutcome(i.title,k).st==="read").length; }
-    let pages=0; const rows=items.map(it=>{ const b=findBook(it.title); const o=planOutcome(it.title,k); const p=o.st==="read"?"read":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; if(b&&phase(b)==="read") yRead++; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
+    let pages=0; const rows=items.map(it=>{ const b=findBook(it.title); const o=planOutcome(it.title,k); const p=o.st==="read"?"read":["later","early"].includes(o.st)?"readother":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; if(b&&phase(b)==="read") yRead++; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
     yBooks+=items.length; yPages+=pages;
     const cls=k===nowK?"now":(k<nowK&&!isPlanYear(k)?"past":"");
     return `<div class="mon ${cls}" data-planmonth="${k}" data-drop="month" role="button" tabindex="0">
@@ -4100,7 +4119,7 @@ function planYearView(){
   };
   const tdy=todayISO(); const yTrips=(S.trips||[]).filter(t=>t.from.slice(0,4)<=String(Y) && t.to.slice(0,4)>=String(Y)).sort((a,b)=>a.from.localeCompare(b.from));
   const tripCard=t=>{ const items=t.items||[]; let pages=0; const L=items.length?tripLoad(t):null;
-    const rows=items.map(it=>{ const b=findBook(it.title); const o=tripOutcome(it.title,t); const p=o.st==="read"?"read":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
+    const rows=items.map(it=>{ const b=findBook(it.title); const o=tripOutcome(it.title,t); const p=o.st==="read"?"read":["later","early"].includes(o.st)?"readother":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
     if(t.from.slice(0,4)===String(Y)){ yBooks+=items.length; yPages+=pages; yRead+=items.filter(it=>{ const b=findBook(it.title); return b&&phase(b)==="read"; }).length;
       if(t.from<=tdy){ const all=[...items, ...(t.past||[])]; sPlanned+=all.length; sOnTime+=all.filter(it=>tripOutcome(it.title,t).st==="read").length; } }
     return `<div class="mon trip ${t.to<tdy?"past":""}" id="trip-${esc(t.id)}" data-planmonth="${esc(tripKey(t))}" data-drop="month" role="button" tabindex="0">
@@ -4113,13 +4132,19 @@ function planYearView(){
   <div class="tiles"><div class="tile"><div class="v">${yBooks}</div><div class="l">böcker planerade ${Y}</div></div><div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor planerade</div></div><div class="tile"><div class="v">${yBooks-yRead}</div><div class="l">kvar att läsa</div></div>${sPlanned?`<div class="tile"><div class="v">${sOnTime} / ${sPlanned}</div><div class="l">lästa i planerad månad</div></div>`:""}</div>
   ${goalCard(Y)}
   <div class="cal">${cards}</div>
-  <p class="muted small">Grön prick: läst den månaden. Blå: läser. Grå: inte läst den månaden. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den. Böcker du vill läsa i år men inte bestämt månad för lägger du i Ospecificerat.</p>
+  <p class="muted small">Grön prick: läst den månaden. Grön ring: läst en annan månad. Blå: läser. Grå: inte läst. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den. Böcker du vill läsa i år men inte bestämt månad för lägger du i Ospecificerat.</p>
   <div class="row"><button class="btn small" data-act="tripnew">Lägg till semester</button></div>`;
 }
 function prevKey(k){ let y=+k.slice(0,2), m=Math.max(1,+k.slice(2))-1; if(m<1){m=12;y--;} return String(y).padStart(2,"0")+String(m).padStart(2,"0"); }
 // Plan vs what happened, from the dates: a planned book counts as read in a month only if Läst klart is in that month.
 function readMonths(b){ return b?allReads(b).map(d=>/^\d{4}-\d{2}/.test(d)?String(d).slice(2,4)+String(d).slice(5,7):"").filter(Boolean):[]; }
 function planOutcome(title,k){ const b=findBook(title); const rm=readMonths(b); const now=yymm(new Date());
+  if(isPlanYear(k)){ const yy=k.slice(0,2), over=yy<now.slice(0,2); const rs=b?allReads(b).map(String).sort():[];   // Ospecificerat: read that year counts
+    if(!b) return {st:over?"missed":"open", txt:""};
+    const inY=rs.filter(d=>d.slice(2,4)===yy).pop(); if(inY) return {st:"read", txt:"Läst "+fmtDate(inY)};
+    const later=rs.find(d=>d.slice(2,4)>yy); if(later) return {st:"later", txt:"Läst senare ("+fmtDate(later)+")"};
+    if(phase(b)==="reading") return {st:"reading", txt:"Läser"};
+    return {st:over?"missed":"open", txt:over?"Inte läst":""}; }
   if(!b) return {st:isPlanMonth(k)&&k<now?"missed":"open", txt:""};   // planned title that isn't in the list (any more)
   if(rm.includes(k)) return {st:"read", txt:"Läst "+fmtDate(allReads(b).find(d=>String(d).slice(2,4)+String(d).slice(5,7)===k))};
   const later=allReads(b).filter(d=>String(d).slice(2,4)+String(d).slice(5,7)>k).sort()[0]; if(later && isPlanMonth(k)) return {st:"later", txt:"Läst senare ("+fmtDate(later)+")"};
@@ -4139,21 +4164,21 @@ function planMonthView(){
     <h2 class="grow" style="font-size:22px;text-align:center">${esc(planLabel(k))}</h2>
     <button class="btn" data-plan="${esc(nextKey(k))}" aria-label="Nästa månad">→</button></div>`}
   ${tripsIn(k).map(t=>`<div class="notice" data-plan="${esc(tripKey(t))}" role="button" tabindex="0" style="cursor:pointer">${esc(tripName(t))} ${esc(tripSpan(t).replace(" – ","–"))}: ${(t.items||[]).length} ${(t.items||[]).length===1?"bok":"böcker"} ›</div>`).join("")}
-  ${(()=>{ const now=yymm(new Date()); const started=isPlanMonth(k)&&k<=now, over=isPlanMonth(k)&&k<now;
+  ${(()=>{ const now=yymm(new Date()); const Yk=isPlanYear(k); const started=Yk?k.slice(0,2)<=now.slice(0,2):isPlanMonth(k)&&k<=now, over=Yk?k.slice(0,2)<now.slice(0,2):isPlanMonth(k)&&k<now;
     const gone=(S.planPast||{})[k]||[]; const out=items.map(it=>planOutcome(it.title,k)); const goneOut=gone.map(g=>planOutcome(g.title,k));
     const readN=out.filter(o=>o.st==="read").length+goneOut.filter(o=>o.st==="read").length; const planned=items.length+gone.length;
     const inPlan=new Set([...items,...gone].map(i=>norm(i.title)));
-    const unplanned=isPlanMonth(k)&&started?S.books.filter(b=>phase(b)!=="dnf" && readMonths(b).includes(k) && !inPlan.has(norm(b.title))).sort((x,y)=>String(x.read).localeCompare(String(y.read))):[];
-    const target=over?now:nextKey(k); const open=items.filter((it,ix)=>["missed","open","reading"].includes(out[ix].st));
+    const unplanned=!Yk&&isPlanMonth(k)&&started?S.books.filter(b=>phase(b)!=="dnf" && readMonths(b).includes(k) && !inPlan.has(norm(b.title))).sort((x,y)=>String(x.read).localeCompare(String(y.read))):[];
+    const target=Yk?String(+k.slice(0,2)+1).padStart(2,"0")+"00":over?now:nextKey(k); const tName=Yk?"20"+target.slice(0,2)+", ospecificerat":MON_SV_LONG[+target.slice(2)-1]; const open=items.filter((it,ix)=>["missed","open","reading"].includes(out[ix].st));
     const OUTCOL={read:"ph-read", later:"ph-tbr", early:"ph-read", reading:"ph-reading", missed:"ph-tbr", open:""};
     return `<div class="tiles"><div class="tile"><div class="v">${planned}</div><div class="l">böcker planerade</div></div><div class="tile"><div class="v">${fmtN(total)}</div><div class="l">sidor</div></div>
-    <div class="tile"><div class="v">${readN}</div><div class="l">${started?"lästa i "+MON_SV_LONG[+k.slice(2)-1]:"lästa av dem"}</div></div></div>
-  ${over&&open.length?`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small grow">${open.length} ${open.length===1?"bok":"böcker"} hann du inte läsa.</span><button class="btn" data-act="planmoveall" data-to="${target}">Flytta ${open.length===1?"den":"alla"} till ${MON_SV_LONG[+target.slice(2)-1]}</button></div>`:""}
+    <div class="tile"><div class="v">${readN}</div><div class="l">${started?(Yk?"lästa "+"20"+k.slice(0,2):"lästa i "+MON_SV_LONG[+k.slice(2)-1]):"lästa av dem"}</div></div></div>
+  ${over&&open.length?`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small grow">${open.length} ${open.length===1?"bok":"böcker"} hann du inte läsa.</span><button class="btn" data-act="planmoveall" data-to="${target}">Flytta ${open.length===1?"den":"alla"} till ${tName}</button></div>`:""}
   ${items.length?`<div class="list">${items.map((it,ix)=>{ const b=findBook(it.title); const p=b?phase(b):"tbr"; const o=out[ix];
     const from=(it.from||[]).map(m=>fromLabel(m,k)).filter(Boolean);
     return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:""}><span class="stripe ph-${p}"></span>${coverHtml(b||{title:it.title})}
       <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b&&!over&&o.st!=="read"?(["tbr","reading"].includes(p)?planAvail(b):""):"", from.length?"från "+from.join(", "):""].filter(Boolean).join(" · ")}</div></div>
-      <div class="r">${b?(o.txt?`<span class="pill ${OUTCOL[o.st]}">${esc(o.txt)}</span>`:`<span class="pill ph-${p}">${PHASE_LABEL[p]}</span>`):`<span class="pill">Finns inte i listan</span>`}${over&&["missed","open","reading"].includes(o.st)?`<button class="btn small" data-planmv="${esc(it.title)}" data-to="${target}">Flytta till ${MON_SV_LONG[+target.slice(2)-1]}</button>`:""}<button class="btn small" data-planrm="${ix}">Ta bort</button></div></div>`; }).join("")}</div>`:(gone.length?"":`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`)}
+      <div class="r">${b?(o.txt?`<span class="pill ${OUTCOL[o.st]}">${esc(o.txt)}</span>`:`<span class="pill ph-${p}">${PHASE_LABEL[p]}</span>`):`<span class="pill">Finns inte i listan</span>`}${over&&["missed","open","reading"].includes(o.st)?`<button class="btn small" data-planmv="${esc(it.title)}" data-to="${target}">Flytta till ${Yk?"20"+target.slice(0,2):tName}</button>`:""}${Yk&&over&&b&&phase(b)==="tbr"&&["missed","open"].includes(o.st)?`<button class="btn small" data-act="plandrop" data-id="${esc(b.id)}">Ta bort från listan</button>`:""}<button class="btn small" data-planrm="${esc(it.title)}">${Yk&&over?"Ta bort ur planen":"Ta bort"}</button></div></div>`; }).join("")}</div>`:(gone.length?"":`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`)}
   ${gone.length?`<div class="card"><div class="sec-h"><h3>Planerat, men flyttat</h3></div>${gone.map((g,ix)=>{ const b=findBook(g.title); const o=goneOut[ix];
       return `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px">${b?`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(g.title)}</button>`:`<span class="grow">${esc(g.title)}</span>`}<span class="muted">${g.to?"flyttad till "+esc(planLabel(g.to)):"borttagen ur planen"}${o.st==="read"||o.st==="later"?" · "+esc(o.txt.toLowerCase()):""}</span></div>`; }).join("")}</div>`:""}
   ${unplanned.length?`<div class="card"><div class="sec-h"><h3>Läst utan att vara planerat</h3><span class="muted small">${unplanned.length}</span></div>${unplanned.map(b=>`<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">läst ${esc(fmtDate(allReads(b).find(d=>String(d).slice(2,4)+String(d).slice(5,7)===k)))}</span></div>`).join("")}</div>`:""}`; })()}
@@ -4448,6 +4473,9 @@ document.addEventListener("click", async e=>{
         catch(_){ toast("Nedladdningen avbröts. Prova igen eller Kopiera all data."); }
         return; }
       case "serimport": importSeries(); return;
+      case "plandrop": { const b=S.books.find(x=>x.id===d.id); if(!b) return;   // Ospecificerat for a year that is over: off the list (Bortvalda) and out of the plan
+        if(await batchUpdate({[b.id]:{dropped:{date:todayISO(), reason:"Lockar inte längre"}}})){ try{ await movePlan(b.title,""); }catch(_){} toast(b.title+" är flyttad till Bortvalda."); } return; }
+      case "planlog": S.planLogOpen=!S.planLogOpen; render(); return;
       case "listdrill": S.listDrill=S.listDrill===d.k?null:d.k; render(); return;
       case "planmoveall": { const k=S.planKey; const months={...S.plans}; const keep=[], mv=[];
         for(const it of (months[k]||[])){ (["missed","open","reading"].includes(planOutcome(it.title,k).st)?mv:keep).push(it); }
@@ -4468,7 +4496,7 @@ document.addEventListener("click", async e=>{
         try{ if(back.length){ months[k]=[...(months[k]||[]), ...back.map(i=>({title:i.title, pages:i.pages||"", status:""}))]; await savePlans(months); }
           await saveTrips((S.trips||[]).filter(x=>x.id!==t.id)); S.planYear=+t.from.slice(0,4); S.planKey=null; S.tripEdit=null;
           toast("Semestern är borttagen."+(back.length?" "+back.length+(back.length===1?" bok flyttad":" böcker flyttade")+" till "+planLabel(k)+".":"")); render(); }catch(_){} return; }
-      case "triprm": { const list=(S.trips||[]).map(t=>({...t})); const t=list.find(x=>tripKey(x)===S.planKey); if(!t) return; const gone=(t.items||[])[+d.i]; t.items=(t.items||[]).filter((_,i)=>i!==+d.i);
+      case "triprm": { const list=(S.trips||[]).map(t=>({...t})); const t=list.find(x=>tripKey(x)===S.planKey); if(!t) return; const gone=(t.items||[]).find(i=>norm(i.title)===norm(d.t)); t.items=(t.items||[]).filter(i=>norm(i.title)!==norm(d.t));
         if(gone && t.from<=todayISO()) t.past=[...(t.past||[]).filter(x=>norm(x.title)!==norm(gone.title)), {title:gone.title, to:""}];
         try{ await saveTrips(list); render(); }catch(_){} return; }
       case "tripmoveall": { const list=(S.trips||[]).map(t=>({...t})); const t=list.find(x=>tripKey(x)===S.planKey); if(!t) return; const keep=[], mv=[];
@@ -4490,7 +4518,7 @@ document.addEventListener("click", async e=>{
         // The rating belongs to that reading: it moves along with it, and the new reading starts without one. "Mer av författaren" stays.
         if(+e.rating) Object.assign(old,{rating:+e.rating, ratingForm:e.ratingForm||{}}); if(e.ratingNote) old.ratingNote=e.ratingNote;
         if(e.source) old.source=e.source; if(e.format) old.format=e.format;
-        e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
+        e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rereadSet=todayISO(); e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
       case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
       case "finish": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await finishBook(b); return; }
       case "del": S.confirmDel=true; readForm(); renderModal(); return;
@@ -4511,7 +4539,7 @@ document.addEventListener("click", async e=>{
   if(d.serread){ const s=S.series.find(x=>x.id===d.serread); if(s){ try{ await putItem("series",s.id,{...s,read:!s.read},s._doc); }catch(_){} } return; }
   if(d.plan!=null && d.plan!==""){ S.planKey=d.plan; render(); return; }
   if(d.planmv){ try{ await movePlan(d.planmv, d.to); toast("Flyttad till "+planLabel(d.to)); }catch(_){} return; }
-  if(d.planrm!=null){ const k=S.planKey||yymm(new Date()); const months={...S.plans}; months[k]=(months[k]||[]).filter((_,i)=>i!==+d.planrm); try{ await savePlans(months); }catch(_){} return; }
+  if(d.planrm!=null){ const k=S.planKey||yymm(new Date()); const months={...S.plans}; months[k]=(months[k]||[]).filter(i=>norm(i.title)!==norm(d.planrm)); /* by title: the list can change between drawing and the click */ try{ await savePlans(months); }catch(_){} return; }
   if(d.planadd){ const b=S.books.find(x=>x.id===d.planadd); const k=S.planKey||yymm(new Date());
     const was=planOf(b);   // a book is planned in one place (a month or a trip): adding it here moves it
     if(was===k){ toast("Finns redan i planen."); return; }

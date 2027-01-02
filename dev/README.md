@@ -16,6 +16,7 @@ Används bara under utveckling. Appen läser inget härifrån.
 - `node dev/reread-list-test.js` – Läsa om och listan i år.
 - `node dev/dot-test.js` – Grön ring i årsplanen för planerad bok läst en annan månad.
 - `node dev/ospec-test.js` – Ospecificerat för förra året: Flytta till i år eller Ta bort från listan.
+- `node dev/planlog-test.js` – Ta bort på titel, och Planloggen.
 - `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
 
 Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.
