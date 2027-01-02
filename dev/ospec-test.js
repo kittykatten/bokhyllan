@@ -1,0 +1,33 @@
+// Ospecificerat for last year: each unread book can go to this year's Ospecificerat or off the list (Bortvalda).
+// This year's Ospecificerat is not treated as over. Run: node dev/ospec-test.js
+const {serve, open}=require("./lib");
+(async()=>{ const srv=await serve(); let bad=0; const ok=(c,m)=>{ console.log((c?"ok  ":"FEL ")+m); if(!c) bad++; };
+  const init=()=>{ const Y=new Date().getFullYear(); const py=String(Y-1).slice(2), cy=String(Y).slice(2); window.__py=py; window.__cy=cy; const B=window.FAKE_DOCS.books_0.items;
+    B.o1={kind:"bok", title:"Ospec läst", author:"A A", pages:300, added:"2024-01-01", started:(Y-1)+"-05-01", read:(Y-1)+"-05-20"};
+    B.o2={kind:"bok", title:"Ospec oläst", author:"B B", pages:300, added:"2024-01-01"};
+    B.o3={kind:"bok", title:"Ospec bort", author:"C C", pages:300, added:"2024-01-01"};
+    B.o4={kind:"bok", title:"Ospec i år", author:"D D", pages:300, added:"2024-01-01"};
+    window.FAKE_DOCS.plans.months[py+"00"]=[{title:"Ospec läst"},{title:"Ospec oläst"},{title:"Ospec bort"}];
+    window.FAKE_DOCS.plans.months[cy+"00"]=[{title:"Ospec i år"}]; };
+  const {browser,page,errs}=await open("beta/",{hash:"plan", init, wait:3000});
+  const py=await page.evaluate(()=>window.__py), cy=await page.evaluate(()=>window.__cy);
+  await page.locator(`[data-planmonth="${cy}00"]`).first().click(); await page.waitForTimeout(400);
+  let txt=await page.locator("#main").innerText();
+  ok(!/Inte läst/.test(txt) && !/Flytta till/.test(txt), "årets Ospecificerat räknas inte som slut");
+  await page.locator("[data-act=planback]").click(); await page.waitForTimeout(300);
+  await page.locator("[data-py]").first().click(); await page.waitForTimeout(300);
+  await page.locator(`[data-planmonth="${py}00"]`).first().click(); await page.waitForTimeout(400);
+  txt=await page.locator("#main").innerText();
+  ok(/Ospec läst[\s\S]*Läst 20 maj/.test(txt), "läst det året: Läst <datum>");
+  ok(/Ospec oläst[\s\S]*Inte läst[\s\S]*Flytta till 20\d\d[\s\S]*Ta bort från listan/.test(txt), "oläst: Flytta till <år> och Ta bort från listan");
+  ok(/Flytta alla till 20\d\d, ospecificerat/.test(txt), "Flytta alla till <år>, ospecificerat");
+  if(process.env.SHOT) await page.screenshot({path:process.env.SHOT, fullPage:true});
+  await page.locator('.item:has-text("Ospec oläst") [data-planmv]').click(); await page.waitForTimeout(600);
+  let pw=await page.evaluate(()=>(window.__writes||[]).filter(([p])=>/plans$/.test(p)).pop()[1]);
+  ok((pw.months[cy+"00"]||[]).some(i=>i.title==="Ospec oläst") && !(pw.months[py+"00"]||[]).some(i=>i.title==="Ospec oläst"), "flyttad till årets Ospecificerat");
+  await page.locator('.item:has-text("Ospec bort") [data-act=plandrop]').click(); await page.waitForTimeout(600);
+  const dw=await page.evaluate(()=>{ for(const [p,d] of (window.__writes||[]).slice().reverse()) if(d&&d.items&&d.items.o3) return d.items.o3; return null; });
+  ok(dw && dw.dropped && dw.dropped.reason, "Ta bort från listan: till Bortvalda");
+  txt=await page.locator("#main").innerText(); ok(/Planerat, men flyttat[\s\S]*Ospec bort[\s\S]*borttagen ur planen/.test(txt), "visas under Planerat, men flyttat");
+  ok(errs.length===0, "inga fel"+(errs.length?": "+errs.join(" | "):""));
+  await browser.close(); if(srv) srv.kill(); process.exit(bad?1:0); })();

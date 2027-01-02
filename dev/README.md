@@ -13,6 +13,9 @@ Används bara under utveckling. Appen läser inget härifrån.
 - `node dev/stats-list-test.js` – Statistik: klicka på romaner, noveller eller sidor för listan över lästa böcker.
 - `node dev/list-drill-test.js` – Statistik, Listan <år>: Tillagda/Lästa/Borttagna visar böckerna och varför.
 - `node dev/jan1-test.js` – ”kommer 2027” sparat som 1 januari blir kommande, inte utgiven och tillagd på nyårsdagen.
+- `node dev/reread-list-test.js` – Läsa om och listan i år.
+- `node dev/dot-test.js` – Grön ring i årsplanen för planerad bok läst en annan månad.
+- `node dev/ospec-test.js` – Ospecificerat för förra året: Flytta till i år eller Ta bort från listan.
 - `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
 
 Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.

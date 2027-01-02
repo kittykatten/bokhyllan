@@ -1975,7 +1975,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.19 beta (b181)";
+const APP_VERSION = "v1.19 beta (b182)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -4124,6 +4124,12 @@ function prevKey(k){ let y=+k.slice(0,2), m=Math.max(1,+k.slice(2))-1; if(m<1){m
 // Plan vs what happened, from the dates: a planned book counts as read in a month only if Läst klart is in that month.
 function readMonths(b){ return b?allReads(b).map(d=>/^\d{4}-\d{2}/.test(d)?String(d).slice(2,4)+String(d).slice(5,7):"").filter(Boolean):[]; }
 function planOutcome(title,k){ const b=findBook(title); const rm=readMonths(b); const now=yymm(new Date());
+  if(isPlanYear(k)){ const yy=k.slice(0,2), over=yy<now.slice(0,2); const rs=b?allReads(b).map(String).sort():[];   // Ospecificerat: read that year counts
+    if(!b) return {st:over?"missed":"open", txt:""};
+    const inY=rs.filter(d=>d.slice(2,4)===yy).pop(); if(inY) return {st:"read", txt:"Läst "+fmtDate(inY)};
+    const later=rs.find(d=>d.slice(2,4)>yy); if(later) return {st:"later", txt:"Läst senare ("+fmtDate(later)+")"};
+    if(phase(b)==="reading") return {st:"reading", txt:"Läser"};
+    return {st:over?"missed":"open", txt:over?"Inte läst":""}; }
   if(!b) return {st:isPlanMonth(k)&&k<now?"missed":"open", txt:""};   // planned title that isn't in the list (any more)
   if(rm.includes(k)) return {st:"read", txt:"Läst "+fmtDate(allReads(b).find(d=>String(d).slice(2,4)+String(d).slice(5,7)===k))};
   const later=allReads(b).filter(d=>String(d).slice(2,4)+String(d).slice(5,7)>k).sort()[0]; if(later && isPlanMonth(k)) return {st:"later", txt:"Läst senare ("+fmtDate(later)+")"};
@@ -4143,21 +4149,21 @@ function planMonthView(){
     <h2 class="grow" style="font-size:22px;text-align:center">${esc(planLabel(k))}</h2>
     <button class="btn" data-plan="${esc(nextKey(k))}" aria-label="Nästa månad">→</button></div>`}
   ${tripsIn(k).map(t=>`<div class="notice" data-plan="${esc(tripKey(t))}" role="button" tabindex="0" style="cursor:pointer">${esc(tripName(t))} ${esc(tripSpan(t).replace(" – ","–"))}: ${(t.items||[]).length} ${(t.items||[]).length===1?"bok":"böcker"} ›</div>`).join("")}
-  ${(()=>{ const now=yymm(new Date()); const started=isPlanMonth(k)&&k<=now, over=isPlanMonth(k)&&k<now;
+  ${(()=>{ const now=yymm(new Date()); const Yk=isPlanYear(k); const started=Yk?k.slice(0,2)<=now.slice(0,2):isPlanMonth(k)&&k<=now, over=Yk?k.slice(0,2)<now.slice(0,2):isPlanMonth(k)&&k<now;
     const gone=(S.planPast||{})[k]||[]; const out=items.map(it=>planOutcome(it.title,k)); const goneOut=gone.map(g=>planOutcome(g.title,k));
     const readN=out.filter(o=>o.st==="read").length+goneOut.filter(o=>o.st==="read").length; const planned=items.length+gone.length;
     const inPlan=new Set([...items,...gone].map(i=>norm(i.title)));
-    const unplanned=isPlanMonth(k)&&started?S.books.filter(b=>phase(b)!=="dnf" && readMonths(b).includes(k) && !inPlan.has(norm(b.title))).sort((x,y)=>String(x.read).localeCompare(String(y.read))):[];
-    const target=over?now:nextKey(k); const open=items.filter((it,ix)=>["missed","open","reading"].includes(out[ix].st));
+    const unplanned=!Yk&&isPlanMonth(k)&&started?S.books.filter(b=>phase(b)!=="dnf" && readMonths(b).includes(k) && !inPlan.has(norm(b.title))).sort((x,y)=>String(x.read).localeCompare(String(y.read))):[];
+    const target=Yk?String(+k.slice(0,2)+1).padStart(2,"0")+"00":over?now:nextKey(k); const tName=Yk?"20"+target.slice(0,2)+", ospecificerat":MON_SV_LONG[+target.slice(2)-1]; const open=items.filter((it,ix)=>["missed","open","reading"].includes(out[ix].st));
     const OUTCOL={read:"ph-read", later:"ph-tbr", early:"ph-read", reading:"ph-reading", missed:"ph-tbr", open:""};
     return `<div class="tiles"><div class="tile"><div class="v">${planned}</div><div class="l">böcker planerade</div></div><div class="tile"><div class="v">${fmtN(total)}</div><div class="l">sidor</div></div>
-    <div class="tile"><div class="v">${readN}</div><div class="l">${started?"lästa i "+MON_SV_LONG[+k.slice(2)-1]:"lästa av dem"}</div></div></div>
-  ${over&&open.length?`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small grow">${open.length} ${open.length===1?"bok":"böcker"} hann du inte läsa.</span><button class="btn" data-act="planmoveall" data-to="${target}">Flytta ${open.length===1?"den":"alla"} till ${MON_SV_LONG[+target.slice(2)-1]}</button></div>`:""}
+    <div class="tile"><div class="v">${readN}</div><div class="l">${started?(Yk?"lästa "+"20"+k.slice(0,2):"lästa i "+MON_SV_LONG[+k.slice(2)-1]):"lästa av dem"}</div></div></div>
+  ${over&&open.length?`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small grow">${open.length} ${open.length===1?"bok":"böcker"} hann du inte läsa.</span><button class="btn" data-act="planmoveall" data-to="${target}">Flytta ${open.length===1?"den":"alla"} till ${tName}</button></div>`:""}
   ${items.length?`<div class="list">${items.map((it,ix)=>{ const b=findBook(it.title); const p=b?phase(b):"tbr"; const o=out[ix];
     const from=(it.from||[]).map(m=>fromLabel(m,k)).filter(Boolean);
     return `<div class="item" ${b?`data-book="${esc(b.id)}" role="button" tabindex="0"`:""}><span class="stripe ph-${p}"></span>${coverHtml(b||{title:it.title})}
       <div><div class="t">${esc(it.title)}</div><div class="a">${b?authorLink(b.author):""}</div><div class="m">${[(b&&b.pages)||it.pages?((b&&b.pages)||it.pages)+" s.":"", b&&!over&&o.st!=="read"?(["tbr","reading"].includes(p)?planAvail(b):""):"", from.length?"från "+from.join(", "):""].filter(Boolean).join(" · ")}</div></div>
-      <div class="r">${b?(o.txt?`<span class="pill ${OUTCOL[o.st]}">${esc(o.txt)}</span>`:`<span class="pill ph-${p}">${PHASE_LABEL[p]}</span>`):`<span class="pill">Finns inte i listan</span>`}${over&&["missed","open","reading"].includes(o.st)?`<button class="btn small" data-planmv="${esc(it.title)}" data-to="${target}">Flytta till ${MON_SV_LONG[+target.slice(2)-1]}</button>`:""}<button class="btn small" data-planrm="${ix}">Ta bort</button></div></div>`; }).join("")}</div>`:(gone.length?"":`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`)}
+      <div class="r">${b?(o.txt?`<span class="pill ${OUTCOL[o.st]}">${esc(o.txt)}</span>`:`<span class="pill ph-${p}">${PHASE_LABEL[p]}</span>`):`<span class="pill">Finns inte i listan</span>`}${over&&["missed","open","reading"].includes(o.st)?`<button class="btn small" data-planmv="${esc(it.title)}" data-to="${target}">Flytta till ${Yk?"20"+target.slice(0,2):tName}</button>`:""}${Yk&&over&&b&&phase(b)==="tbr"&&["missed","open"].includes(o.st)?`<button class="btn small" data-act="plandrop" data-id="${esc(b.id)}">Ta bort från listan</button>`:""}<button class="btn small" data-planrm="${ix}">${Yk&&over?"Ta bort ur planen":"Ta bort"}</button></div></div>`; }).join("")}</div>`:(gone.length?"":`<div class="empty">Inget planerat för ${esc(planLabel(k))} än.</div>`)}
   ${gone.length?`<div class="card"><div class="sec-h"><h3>Planerat, men flyttat</h3></div>${gone.map((g,ix)=>{ const b=findBook(g.title); const o=goneOut[ix];
       return `<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px">${b?`<button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(g.title)}</button>`:`<span class="grow">${esc(g.title)}</span>`}<span class="muted">${g.to?"flyttad till "+esc(planLabel(g.to)):"borttagen ur planen"}${o.st==="read"||o.st==="later"?" · "+esc(o.txt.toLowerCase()):""}</span></div>`; }).join("")}</div>`:""}
   ${unplanned.length?`<div class="card"><div class="sec-h"><h3>Läst utan att vara planerat</h3><span class="muted small">${unplanned.length}</span></div>${unplanned.map(b=>`<div class="row small" style="padding:6px 0;border-bottom:1px solid var(--line);gap:8px"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">läst ${esc(fmtDate(allReads(b).find(d=>String(d).slice(2,4)+String(d).slice(5,7)===k)))}</span></div>`).join("")}</div>`:""}`; })()}
@@ -4452,6 +4458,8 @@ document.addEventListener("click", async e=>{
         catch(_){ toast("Nedladdningen avbröts. Prova igen eller Kopiera all data."); }
         return; }
       case "serimport": importSeries(); return;
+      case "plandrop": { const b=S.books.find(x=>x.id===d.id); if(!b) return;   // Ospecificerat for a year that is over: off the list (Bortvalda) and out of the plan
+        if(await batchUpdate({[b.id]:{dropped:{date:todayISO(), reason:"Lockar inte längre"}}})){ try{ await movePlan(b.title,""); }catch(_){} toast(b.title+" är flyttad till Bortvalda."); } return; }
       case "listdrill": S.listDrill=S.listDrill===d.k?null:d.k; render(); return;
       case "planmoveall": { const k=S.planKey; const months={...S.plans}; const keep=[], mv=[];
         for(const it of (months[k]||[])){ (["missed","open","reading"].includes(planOutcome(it.title,k).st)?mv:keep).push(it); }
