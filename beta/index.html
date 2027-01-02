@@ -1927,7 +1927,7 @@ function homeView(){
   const loans=avRows.filter(r=>r.e.type==="lan").sort((x,y)=>String(dueOf(x)||"9").localeCompare(String(dueOf(y)||"9")));
   const holds=avRows.filter(r=>r.e.type!=="lan").sort((x,y)=>(x.e.type==="notify")-(y.e.type==="notify") || (!!x.e.paused)-(!!y.e.paused) || String(availEst(x.e)||"9").localeCompare(String(availEst(y.e)||"9")));
   const {books,pages,nov}=monthCounts(); const sum=(a,n=12)=>(a||[]).slice(0,n).reduce((x,y)=>x+y,0);
-  const yb=sum(books[Y]), yp=sum(pages[Y]), lb=sum(books[Y-1],M+1), lp=sum(pages[Y-1],M+1), yn=sum(nov[Y]);
+  const yb=sum(books[Y]), yp=sum(pages[Y]), {b:lb, p:lp}=sameTimeLastYear(), yn=sum(nov[Y]);
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot samma tid ${Y-1} (${fmtN(b)})</div>`; };
   const k=yymm(now); const plan=S.plans[k]||[]; const planRead=plan.filter(i=>planOutcome(i.title,k).st==="read").length+((S.planPast||{})[k]||[]).filter(g=>planOutcome(g.title,k).st==="read").length;
   const nd=new Date(Y, M+1, 1); const k2=yymm(nd); const plan2=S.plans[k2]||[];
@@ -1985,7 +1985,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.20 beta (b183)";
+const APP_VERSION = "v1.20 beta (b184)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -3700,6 +3700,14 @@ async function saveBook(close=true){
 }
 
 /* --- stats --- */
+// "Mot samma tid förra året": whole months before this one, plus this month up to today's date (Kitty 2 jan 2027:
+// on 2 Jan it compared with all of January 2026). The part-month counts books with a day-exact Läst klart.
+function sameTimeLastYear(){ const {books,pages,nov}=monthCounts(); const now=new Date(), Y=now.getFullYear()-1, M=now.getMonth(), D=now.getDate();
+  const s=(a,n)=>(a||[]).slice(0,n).reduce((x,y)=>x+y,0); const r={b:s(books[Y],M), p:s(pages[Y],M), n:s(nov[Y],M)};
+  const pre=Y+"-"+String(M+1).padStart(2,"0")+"-";
+  for(const b of S.books){ if(phase(b)==="dnf") continue; for(const d of allReads(b)){ const x=String(d); if(!x.startsWith(pre) || datePrec(x)!=="day" || +x.slice(8,10)>D) continue;
+    r.b++; r.p+=(+b.pages||0); if(kindOf(b)==="novella") r.n++; } }
+  return r; }
 function monthCounts(){
   // books[y][m], pages[y][m]; history from the sheet up to import month, books' own dates after.
   const books={}, pages={};
@@ -3775,7 +3783,8 @@ function statsView(){
   const rated=(ALL?readAll:readSel).filter(b=>ratingOf(b)); const avg=rated.length?(rated.reduce((s,b)=>s+ratingOf(b),0)/rated.length):0;
   const yBooks=sum(books[sel]), yPages=sum(pages[sel]); const yNov=sum(nov[sel]);
   const upto=(a,n)=>(a||[]).slice(0,n).reduce((x,y)=>x+y,0); const nM=sel===Y?now.getMonth()+1:12;
-  const pB=upto(books[sel-1],nM), pP=upto(pages[sel-1],nM); const pNov=upto(nov[sel-1],nM);
+  let pB=upto(books[sel-1],nM), pP=upto(pages[sel-1],nM), pNov=upto(nov[sel-1],nM);
+  if(sel===Y){ const st=sameTimeLastYear(); pB=st.b; pP=st.p; pNov=st.n; }
   const delta=(a,b)=>{ if(!b) return ""; const d=a-b; return `<div class="delta">${d>0?"▲ +":d<0?"▼ −":"± "}${fmtN(Math.abs(d))} mot ${sel===Y?"samma tid ":""}${sel-1} (${fmtN(b)})</div>`; };
   const legend=`<div class="legend"><span><i style="background:var(--accent)"></i>Romaner</span><span><i style="background:var(--nov)"></i>Noveller</span></div>`;
   const monthsGone = sel===Y ? now.getMonth()+1 : 12;
