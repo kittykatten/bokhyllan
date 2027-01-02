@@ -498,7 +498,12 @@ function listYearCard(sel){
   const tile=(v,l,extra="")=>`<div class="tile"><div class="v">${v}</div><div class="l">${l}</div>${extra}</div>`;
   const row=(l,v,sub="")=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow">${l}</span><b style="font-variant-numeric:tabular-nums">${v}</b>${sub?`<span class="small muted" style="margin-left:8px">${sub}</span>`:""}</div>`;
   return `<div class="card"><div class="sec-h"><h3>Listan ${sel}</h3><span class="muted small">${sel===Y?"hittills i år":"hela året"}</span></div>
-    ${row("Tillagda",(added.length?"+":"")+fmtN(added.length))}${row("Lästa",(read.length?"−":"")+fmtN(read.length))}${row("Borttagna",(removed.length?"−":"")+fmtN(removed.length))}
+    ${[["add","Tillagda",added,"+"],["read","Lästa",read,"−"],["rm","Borttagna",removed,"−"]].map(([k,l,L,sign])=>{ const on=S.listDrill===k;
+      const why=b=>{ if(k==="read") return "läst "+fmtDate(allReads(b).filter(inY).sort().pop()); if(k==="rm") return "borttagen "+fmtDate(b.dropped.date);
+        const a=String(b.added||""), r=relDate(b); return r&&r>a?"kom ut "+fmtDate(r)+" · tillagd "+(a?fmtDate(a):"okänt datum"):"tillagd "+fmtDate(a); };
+      const sorted=L.slice().sort((x,y)=>String(k==="add"?listEntry(y):k==="read"?allReads(y).filter(inY).sort().pop():y.dropped.date).localeCompare(String(k==="add"?listEntry(x):k==="read"?allReads(x).filter(inY).sort().pop():x.dropped.date)));
+      return `<div class="row${L.length?" click":""}" ${L.length?`data-act="listdrill" data-k="${k}" role="button" tabindex="0" aria-expanded="${on}" style="padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer"`:`style="padding:7px 0;border-bottom:1px solid var(--line)"`}><span class="grow">${l}${L.length?` <span class="muted small">${on?"▴":"▾"}</span>`:""}</span><b style="font-variant-numeric:tabular-nums">${L.length?sign:""}${fmtN(L.length)}</b></div>
+        ${on?`<div style="padding:4px 0 8px">${sorted.map(b=>`<div class="row small" style="padding:4px 0;gap:8px"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(why(b))}</span></div>`).join("")}</div>`:""}`; }).join("")}
     ${a&&z?`<div class="row" style="padding:10px 0 4px"><span class="grow">På listan</span><b style="font-variant-numeric:tabular-nums">${fmtN(a.n)} → ${fmtN(z.n)}</b><span class="small muted" style="margin-left:8px">${net>0?"+":net<0?"−":"±"}${fmtN(Math.abs(net))}</span></div>`:""}
     ${a&&z&&a.end&&z.end?`<div class="row" style="padding:4px 0"><span class="grow" style="white-space:nowrap">Beräknat klart</span><b style="white-space:nowrap">${esc(endShort(a))} → ${esc(endShort(z))}</b></div><div class="small" style="color:var(--accent);margin-top:2px">${shift==="oförändrat"?"Oförändrat sedan nyår":esc(shift.charAt(0).toUpperCase()+shift.slice(1))+(sel===Y?" än vid nyår":" än vid årets början")}</div>`:""}
     <p class="muted small" style="margin:8px 0 0">Räknas från Tillagd, Läst klart och när böcker flyttades till Bortvalda. Kommande böcker räknas först när de kommit ut.</p></div>`;
@@ -1960,7 +1965,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.18 beta (b177)";
+const APP_VERSION = "v1.18 beta (b178)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -4437,6 +4442,7 @@ document.addEventListener("click", async e=>{
         catch(_){ toast("Nedladdningen avbröts. Prova igen eller Kopiera all data."); }
         return; }
       case "serimport": importSeries(); return;
+      case "listdrill": S.listDrill=S.listDrill===d.k?null:d.k; render(); return;
       case "planmoveall": { const k=S.planKey; const months={...S.plans}; const keep=[], mv=[];
         for(const it of (months[k]||[])){ (["missed","open","reading"].includes(planOutcome(it.title,k).st)?mv:keep).push(it); }
         months[k]=keep; months[d.to]=[...(months[d.to]||[]).filter(i=>!mv.some(m=>norm(m.title)===norm(i.title))), ...mv.map(i=>({title:i.title, pages:i.pages||"", status:i.status||""}))];
