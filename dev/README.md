@@ -12,6 +12,7 @@ Används bara under utveckling. Appen läser inget härifrån.
 - `node dev/trip-move-test.js` – Semester och flyttar: mellan en månad och en semester i den månaden noteras inget, andra flyttar ur en påbörjad semester minns.
 - `node dev/stats-list-test.js` – Statistik: klicka på romaner, noveller eller sidor för listan över lästa böcker.
 - `node dev/list-drill-test.js` – Statistik, Listan <år>: Tillagda/Lästa/Borttagna visar böckerna och varför.
+- `node dev/jan1-test.js` – ”kommer 2027” sparat som 1 januari blir kommande, inte utgiven och tillagd på nyårsdagen.
 - `dev/lib.js` – hjälp för egna tester: `open("beta/", {hash, mobile, init})` och `writesFor(page, id)`.
 
 Inget här skriver till den riktiga databasen: Firebase byts ut mot `dev/stub/` och all annan nätverkstrafik stoppas.

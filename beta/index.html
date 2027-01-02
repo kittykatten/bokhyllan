@@ -602,6 +602,12 @@ async function maybeEnrich(){
     // Numbers that ended up in the series field, series numbers with "/n", English titles in title case.
     if(b.series){ const ps=parseSeriesField(b.series); if(ps.name!==b.series){ const patch={series:ps.name}; if(ps.num && !b.num) patch.num=ps.num; else if(b.num) patch.num=firstNum(b.num); put(b,patch); b.series=ps.name; if(patch.num) b.num=patch.num; } }
     if(b.num && String(b.num)!==firstNum(b.num)) put(b,{num:firstNum(b.num)});
+    // Kitty 2 jan 2027: "kommer 2027" had been saved as the date 1 Jan 2027 (release and added), so on New Year's Day 11 books
+    // looked released and added. A 1 January date used as both, on a book not started, means only the year is known:
+    // it stays kommande (the weekly search looks for the real date) and joins the list when it comes out.
+    { const r=String(b.release||""), a=String(b.added||""), m=/^(\d{4})-01-01$/.exec(r||a);
+      if(m && +m[1]>=2027 && !b.relManual && !b.read && !b.started && !(b.reads||[]).length && !(b.dropped&&b.dropped.date) && (r ? r===a : a==="2027-01-01"))
+        { put(b,{release:"kommande", added:"", year:b.year||m[1]}); b.release="kommande"; b.added=""; if(!b.year) b.year=m[1]; } }
     if(norm(b.source)==="alamosa") put(b,{source:"Colorado"});   // the library is called Colorado (Kitty 26 dec 2026)
     if(Array.isArray(b.avail) && b.avail.some(e=>e&&norm(e.lib)==="alamosa")) put(b,{avail:b.avail.map(e=>e&&norm(e.lib)==="alamosa"?{...e,lib:"Colorado"}:e)});
     // A comment that only says "EPUB": drop it when Format agrees (or is empty); conflicts go to Städa.
@@ -1482,7 +1488,7 @@ async function watchAuthors(manual){
       const t=stripNovel(String(w.title||"").trim()); if(!t || SKIP.test(t) || have.has(nbKey(t)) || !titleLangOk(t,want)) continue;
       if(w.number_of_pages_median && w.number_of_pages_median<120) continue;
       if((w.subject||[]).some(x=>SKIPSUBJ.test(x))) continue;
-      const dates=(w.publish_date||[]).map(x=>{ const ms=Date.parse(x); return /\d{1,2},? \d{4}|\d{4}-\d{2}-\d{2}/.test(x)&&!isNaN(ms)?new Date(ms+12*36e5).toISOString().slice(0,10):""; }).filter(Boolean).sort();
+      const dates=(w.publish_date||[]).map(x=>{ const ms=Date.parse(x); return /\d{1,2},? \d{4}|\d{4}-\d{2}-\d{2}/.test(x)&&!isNaN(ms)?new Date(ms+12*36e5).toISOString().slice(0,10):""; }).filter(x=>x && !/-01-01$/.test(x)).sort();   // 1 January = only the year
       const first=dates[0]||"";
       if(first ? first<yearAgo : fy<Y) continue;            // last year's books only with a date that shows they are within 12 months
       const langs=(w.language||[]).filter(l=>want.includes(l));
@@ -1965,7 +1971,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.18 beta (b178)";
+const APP_VERSION = "v1.18 beta (b179)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2403,7 +2409,7 @@ async function watchMore(name, k, want, c){
   if(!watchGoogleOff){ try{ const g=await fetchJson("https://www.googleapis.com/books/v1/volumes?orderBy=newest&maxResults=20&printType=books&q="+encodeURIComponent('inauthor:"'+name+'"'));
     for(const it of g.items||[]){ const v=it.volumeInfo||{};
       if(!(v.authors||[]).some(a=>initKey(a)===initKey(k)) || (v.authors||[]).length>=3) continue;
-      const pd=String(v.publishedDate||""), date=/^\d{4}-\d{2}-\d{2}$/.test(pd)?pd:"", yy=+pd.slice(0,4)||0;
+      const pd=String(v.publishedDate||""), date=/^\d{4}-\d{2}-\d{2}$/.test(pd)&&!/-01-01$/.test(pd)?pd:"", yy=+pd.slice(0,4)||0;   // 1 January = only the year
       if(date ? date<c.yearAgo : yy<c.Y) continue;
       const t=stripNovel(String(v.title||"").trim()); if(!t || c.SKIP.test(t) || (v.subtitle && c.SKIP.test(v.subtitle)) || seen(t) || !titleLangOk(t,want)) continue;
       const L=v.language==="sv"?"swe":v.language==="en"?"eng":v.language; if(!want.includes(L)) continue;
@@ -2436,7 +2442,7 @@ async function checkReleases(){
     let date="";
     try{ const d=await fetchJson("https://www.googleapis.com/books/v1/volumes?maxResults=10&q="+encodeURIComponent('intitle:"'+b.title.split(":")[0]+'"'+(au?' inauthor:"'+au.split(" ").pop()+'"':"")));
       const ds=(d.items||[]).map(it=>it.volumeInfo||{}).filter(v=>nbKey(v.title||"")===nbKey(b.title) && (v.authors||[]).some(a=>norm(a).includes(sur)))
-        .map(v=>String(v.publishedDate||"")).filter(x=>ISO.test(x) && x>=addDaysISO(today,-60)).sort();
+        .map(v=>String(v.publishedDate||"")).filter(x=>ISO.test(x) && !/-01-01$/.test(x) && x>=addDaysISO(today,-60)).sort();   // 1 January = only the year
       date=ds[0]||""; }catch(_){ try{ await queued("cleanState",()=>S.db.doc("lib/cleanState").update({relFail:today})); (S.docs.cleanState ||= {}).relFail=today; }catch(_){} break; }
     checked[b.id]=today;
     if(date && date!==b.release){ const pt={release:date}; if(b.added===b.release || !b.added) pt.added=date; patches[b.id]=pt; changed[b.id]={title:b.title, from:b.release||"", to:date, date:today}; }
