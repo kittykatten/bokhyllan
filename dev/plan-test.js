@@ -10,6 +10,7 @@ const {serve, open}=require("./lib");
       B.p4={kind:"bok", title:"Oplanerad", author:"D D", pages:200, read:iso(new Date(p.getFullYear(), p.getMonth(), 20)), added:"2024-01-01"};
       window.FAKE_DOCS.plans.months[prev]=[{title:"Läst i tid"},{title:"Läst senare"},{title:"Inte hunnen"}]; } });
   const prev=await page.evaluate(()=>window.__prev); const now=(()=>{ const t=new Date(); return String(t.getFullYear()).slice(2)+String(t.getMonth()+1).padStart(2,"0"); })();
+  if(await page.locator(`[data-planmonth="${prev}"]`).count()===0){ await page.locator("[data-py]").first().click(); await page.waitForTimeout(300); }   // January: last month is in last year
   await page.locator(`[data-planmonth="${prev}"]`).first().click(); await page.waitForTimeout(500);
   let txt=await page.locator("#main").innerText();
   ok(/Läst i tid[\s\S]*Läst \d/.test(txt), "läst i rätt månad visas som Läst <datum>");
