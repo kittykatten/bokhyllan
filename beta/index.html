@@ -185,7 +185,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .mon ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .mon li{display:flex;gap:6px;align-items:center}
 .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--line)}
-.dot.ph-read{background:var(--good)} .dot.ph-reading{background:var(--info)} .dot.ph-dnf{background:var(--bad)}
+.dot.ph-read{background:var(--good)} .dot.ph-readother{background:transparent;box-shadow:inset 0 0 0 2px var(--good)} .dot.ph-reading{background:var(--info)} .dot.ph-dnf{background:var(--bad)}
 .q{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .q:last-child{border-bottom:0}
 .q .lab b{display:block;font-weight:600}
@@ -462,13 +462,16 @@ function listEstimate(){
 function unrelAt(b,dISO){ const r=relDate(b); if(r) return r>dISO; if(b.release==="kommande") return true; return +b.year>+String(dISO).slice(0,4); }
 // When a book joined the list: added, or its release if that came later.
 function listEntry(b){ const a=String(b.added||""), r=relDate(b); return r&&r>a?r:a; }
+// When a book was marked "läsa om". Marked before 2027 (no date saved then): counted from 1 Jan 2027, so old marks
+// don't look like growth this year (Kitty 2 jan 2027: 7 reread books made "Listan ska inte växa" red on day two).
+function rereadSince(b){ const d=String(b.rereadSet||""); return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:"2027-01-01"; }
 function listAt(dISO){
   return S.books.filter(b=>{
     const dr=b.dropped&&b.dropped.date;
     if(phase(b)==="dnf" && !dr) return false;              // removed long ago, date unknown
     if(dr && dr<=dISO) return false;
     const a=String(b.added||""); if(/^\d{4}-\d{2}-\d{2}$/.test(a) && a>dISO) return false;
-    const reads=allReads(b); if(reads.some(x=>x<=dISO) && !(b.reread && !b.read && dISO>=todayISO())) return false;   // "läsa om" counts as on the list now
+    const reads=allReads(b); if(reads.some(x=>x<=dISO) && !(b.reread && !b.read && rereadSince(b)<=dISO)) return false;   // "läsa om": on the list from when it was marked
     if(unrelAt(b,dISO)) return false;
     return true; });
 }
@@ -485,7 +488,7 @@ function estimateAt(dISO){
 function listYearCard(sel){
   const today=todayISO(); const Y=+today.slice(0,4); if(sel>Y) return "";
   const from=sel+"-01-01", to=sel===Y?today:sel+"-12-31"; const inY=d=>d && d>=from && d<=to;
-  const added=S.books.filter(b=>!unrelAt(b,to) && inY(listEntry(b)) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date)));
+  const added=S.books.filter(b=>(!unrelAt(b,to) && inY(listEntry(b)) && !(phase(b)==="dnf" && !(b.dropped&&b.dropped.date))) || (b.reread && !b.read && b.rereadSet && inY(b.rereadSet)));
   const read=S.books.filter(b=>allReads(b).some(inY));
   const removed=S.books.filter(b=>b.dropped && inY(b.dropped.date));
   const a=estimateAt(sel+"-01-01"), z=estimateAt(to);
@@ -500,8 +503,9 @@ function listYearCard(sel){
   return `<div class="card"><div class="sec-h"><h3>Listan ${sel}</h3><span class="muted small">${sel===Y?"hittills i år":"hela året"}</span></div>
     ${[["add","Tillagda",added,"+"],["read","Lästa",read,"−"],["rm","Borttagna",removed,"−"]].map(([k,l,L,sign])=>{ const on=S.listDrill===k;
       const why=b=>{ if(k==="read") return "läst "+fmtDate(allReads(b).filter(inY).sort().pop()); if(k==="rm") return "borttagen "+fmtDate(b.dropped.date);
+        if(b.reread && !b.read && b.rereadSet && inY(b.rereadSet)) return "läsa om, markerad "+fmtDate(b.rereadSet);
         const a=String(b.added||""), r=relDate(b); return r&&r>a?"kom ut "+fmtDate(r)+" · tillagd "+(a?fmtDate(a):"okänt datum"):"tillagd "+fmtDate(a); };
-      const sorted=L.slice().sort((x,y)=>String(k==="add"?listEntry(y):k==="read"?allReads(y).filter(inY).sort().pop():y.dropped.date).localeCompare(String(k==="add"?listEntry(x):k==="read"?allReads(x).filter(inY).sort().pop():x.dropped.date)));
+      const sorted=L.slice().sort((x,y)=>String(k==="add"?(y.reread&&!y.read&&y.rereadSet?y.rereadSet:listEntry(y)):k==="read"?allReads(y).filter(inY).sort().pop():y.dropped.date).localeCompare(String(k==="add"?(x.reread&&!x.read&&x.rereadSet?x.rereadSet:listEntry(x)):k==="read"?allReads(x).filter(inY).sort().pop():x.dropped.date)));
       return `<div class="row${L.length?" click":""}" ${L.length?`data-act="listdrill" data-k="${k}" role="button" tabindex="0" aria-expanded="${on}" style="padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer"`:`style="padding:7px 0;border-bottom:1px solid var(--line)"`}><span class="grow">${l}${L.length?` <span class="muted small">${on?"▴":"▾"}</span>`:""}</span><b style="font-variant-numeric:tabular-nums">${L.length?sign:""}${fmtN(L.length)}</b></div>
         ${on?`<div style="padding:4px 0 8px">${sorted.map(b=>`<div class="row small" style="padding:4px 0;gap:8px"><button type="button" class="alink grow" style="text-align:left" data-book="${esc(b.id)}">${esc(b.title)}</button><span class="muted">${esc(why(b))}</span></div>`).join("")}</div>`:""}`; }).join("")}
     ${a&&z?`<div class="row" style="padding:10px 0 4px"><span class="grow">På listan</span><b style="font-variant-numeric:tabular-nums">${fmtN(a.n)} → ${fmtN(z.n)}</b><span class="small muted" style="margin-left:8px">${net>0?"+":net<0?"−":"±"}${fmtN(Math.abs(net))}</span></div>`:""}
@@ -1971,7 +1975,7 @@ function homeView(){
 
 /* --- more --- */
 // Keep in step with VERSION in sw.js. Shown under Mer so you can check you have the latest.
-const APP_VERSION = "v1.19 beta (b179)";
+const APP_VERSION = "v1.19 beta (b181)";
 function moreView(){
   const n=cleanProposals().length+noOwnAsk().length+rateAsk().length+lwAsk()+gwAsk()+lhAsk()+newBookList().length+backlogAsk().length+avReview().length+readSrcReview().length+genreReview().length+spellReview().length+infoReview().length+relChangedList().length+coverNewList().length+phList().length+gcNewList().length+noMoreAsk().reduce((n,[,l])=>n+l.length,0);
   const it=(h,t,d)=>`<a href="#${h}"><b>${t}</b><span>${d}</span></a>`;
@@ -2106,7 +2110,7 @@ function mergePlan(list, mode){
   let text;
   if(mode==="once" && uniq.length){ const own=t.read?{started:t.started||"",read:t.read}:uniq[uniq.length-1]; patch.read=own.read; patch.started=own.started||""; patch.reads=[]; patch.reread=false; if(["Lånad","On hold","Suspended","Waitlist","Ska lånas","Ska köpas","Kanske","Backlog"].includes(t.status)) patch.status=""; if(t.kind==="removed") patch.kind="bok"; text="Läst en gång"; }
   else if(mode==="done" && uniq.length){ const last=uniq[uniq.length-1]; patch.read=last.read; patch.started=last.started||t.started||""; patch.reads=uniq.slice(0,-1); patch.reread=false; if(["Lånad","On hold","Suspended","Waitlist","Ska lånas","Ska köpas","Kanske","Backlog"].includes(t.status)) patch.status=""; if(t.kind==="removed") patch.kind="bok"; text="Färdigläst"; }
-  else if(!t.read && uniq.length){ patch.reads=uniq; patch.reread=true; text=`Läst ${uniq.map(r=>fmtDate(r.read)).join(", ")} och finns också bland Att läsa. Blir en bok som är markerad "läsa om", och den tidigare läsningen räknas fortfarande i statistiken.`; }
+  else if(!t.read && uniq.length){ patch.reads=uniq; patch.reread=true; if(!t.rereadSet) patch.rereadSet=todayISO(); text=`Läst ${uniq.map(r=>fmtDate(r.read)).join(", ")} och finns också bland Att läsa. Blir en bok som är markerad "läsa om", och den tidigare läsningen räknas fortfarande i statistiken.`; }
   else if(t.read){ const last=uniq[uniq.length-1]; patch.read=last.read; patch.started=last.started; patch.reads=uniq.slice(0,-1); text=uniq.length>1?`Läst ${uniq.length} gånger (${uniq.map(r=>fmtDate(r.read)).join(", ")}). Blir en bok med alla läsningar.`:`Samma bok ${list.length} gånger. Blir en.`; }
   else text=`Samma bok ${list.length} gånger. Blir en, och uppgifter som bara finns i den ena följer med.`;
   return {keep:t, patch, del:others.map(o=>o.id), text};
@@ -4089,7 +4093,7 @@ function planYearView(){
     const items=S.plans[k]||[];
     // Dot from the dates: green only if read in this month (read another month: grey, like unread).
     const started=isPlanMonth(k)&&k<=nowK; if(started){ const g=(S.planPast||{})[k]||[]; sPlanned+=items.length+g.length; sOnTime+=[...items,...g].filter(i=>planOutcome(i.title,k).st==="read").length; }
-    let pages=0; const rows=items.map(it=>{ const b=findBook(it.title); const o=planOutcome(it.title,k); const p=o.st==="read"?"read":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; if(b&&phase(b)==="read") yRead++; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
+    let pages=0; const rows=items.map(it=>{ const b=findBook(it.title); const o=planOutcome(it.title,k); const p=o.st==="read"?"read":["later","early"].includes(o.st)?"readother":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; if(b&&phase(b)==="read") yRead++; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
     yBooks+=items.length; yPages+=pages;
     const cls=k===nowK?"now":(k<nowK&&!isPlanYear(k)?"past":"");
     return `<div class="mon ${cls}" data-planmonth="${k}" data-drop="month" role="button" tabindex="0">
@@ -4100,7 +4104,7 @@ function planYearView(){
   };
   const tdy=todayISO(); const yTrips=(S.trips||[]).filter(t=>t.from.slice(0,4)<=String(Y) && t.to.slice(0,4)>=String(Y)).sort((a,b)=>a.from.localeCompare(b.from));
   const tripCard=t=>{ const items=t.items||[]; let pages=0; const L=items.length?tripLoad(t):null;
-    const rows=items.map(it=>{ const b=findBook(it.title); const o=tripOutcome(it.title,t); const p=o.st==="read"?"read":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
+    const rows=items.map(it=>{ const b=findBook(it.title); const o=tripOutcome(it.title,t); const p=o.st==="read"?"read":["later","early"].includes(o.st)?"readother":b&&phase(b)==="reading"?"reading":"tbr"; pages+=+(b&&b.pages)||+it.pages||0; return `<li draggable="true" data-dragtitle="${esc(it.title)}" style="cursor:grab"><span class="dot ph-${p}"></span><span>${esc(it.title)}</span></li>`; });
     if(t.from.slice(0,4)===String(Y)){ yBooks+=items.length; yPages+=pages; yRead+=items.filter(it=>{ const b=findBook(it.title); return b&&phase(b)==="read"; }).length;
       if(t.from<=tdy){ const all=[...items, ...(t.past||[])]; sPlanned+=all.length; sOnTime+=all.filter(it=>tripOutcome(it.title,t).st==="read").length; } }
     return `<div class="mon trip ${t.to<tdy?"past":""}" id="trip-${esc(t.id)}" data-planmonth="${esc(tripKey(t))}" data-drop="month" role="button" tabindex="0">
@@ -4113,7 +4117,7 @@ function planYearView(){
   <div class="tiles"><div class="tile"><div class="v">${yBooks}</div><div class="l">böcker planerade ${Y}</div></div><div class="tile"><div class="v">${fmtN(yPages)}</div><div class="l">sidor planerade</div></div><div class="tile"><div class="v">${yBooks-yRead}</div><div class="l">kvar att läsa</div></div>${sPlanned?`<div class="tile"><div class="v">${sOnTime} / ${sPlanned}</div><div class="l">lästa i planerad månad</div></div>`:""}</div>
   ${goalCard(Y)}
   <div class="cal">${cards}</div>
-  <p class="muted small">Grön prick: läst den månaden. Blå: läser. Grå: inte läst den månaden. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den. Böcker du vill läsa i år men inte bestämt månad för lägger du i Ospecificerat.</p>
+  <p class="muted small">Grön prick: läst den månaden. Grön ring: läst en annan månad. Blå: läser. Grå: inte läst. Klicka på en månad för att lägga till eller ta bort böcker. Dra en bok till en annan månad för att flytta den. Böcker du vill läsa i år men inte bestämt månad för lägger du i Ospecificerat.</p>
   <div class="row"><button class="btn small" data-act="tripnew">Lägg till semester</button></div>`;
 }
 function prevKey(k){ let y=+k.slice(0,2), m=Math.max(1,+k.slice(2))-1; if(m<1){m=12;y--;} return String(y).padStart(2,"0")+String(m).padStart(2,"0"); }
@@ -4490,7 +4494,7 @@ document.addEventListener("click", async e=>{
         // The rating belongs to that reading: it moves along with it, and the new reading starts without one. "Mer av författaren" stays.
         if(+e.rating) Object.assign(old,{rating:+e.rating, ratingForm:e.ratingForm||{}}); if(e.ratingNote) old.ratingNote=e.ratingNote;
         if(e.source) old.source=e.source; if(e.format) old.format=e.format;
-        e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
+        e.reads=[...(e.reads||[]), old]; e.started=""; e.read=""; e.reread=true; e.rereadSet=todayISO(); e.rating=0; e.ratingForm={}; setEdit({ratingNote:""}); saveBook(false).then(()=>{ renderModal(); toast("Boken ligger nu bland Att läsa som omläsning. Tidigare läsning finns kvar i statistiken."); }); return; }
       case "start": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await startReading(b); return; }
       case "finish": { readForm(); await saveBook(false); const b=S.books.find(x=>x.id===S.edit.id); if(b) await finishBook(b); return; }
       case "del": S.confirmDel=true; readForm(); renderModal(); return;
